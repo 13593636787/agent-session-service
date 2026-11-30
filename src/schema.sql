@@ -61,11 +61,10 @@ CREATE TABLE IF NOT EXISTS shared_sources (
 );
 CREATE TABLE IF NOT EXISTS private_memories (
  owner_id TEXT NOT NULL,home_id TEXT NOT NULL,agent_id TEXT NOT NULL,id TEXT NOT NULL,
- text TEXT NOT NULL,tier TEXT NOT NULL CHECK(tier IN ('profile','active','outdated')),
+ text TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind='memory'),
  created_at_ms INTEGER NOT NULL,updated_at_ms INTEGER NOT NULL,last_accessed_at_ms INTEGER NOT NULL,
  source_thread_id TEXT NOT NULL,source_turn_id TEXT NOT NULL,
  user_asserted INTEGER NOT NULL DEFAULT 0,evidence TEXT NOT NULL DEFAULT '',usage_json TEXT NOT NULL DEFAULT '{}',
- superseded_by TEXT,
  PRIMARY KEY(owner_id,home_id,agent_id,id)
 );
 CREATE TABLE IF NOT EXISTS private_sources (
@@ -76,12 +75,11 @@ CREATE TABLE IF NOT EXISTS jobs (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  owner_id TEXT NOT NULL,home_id TEXT NOT NULL,thread_id TEXT NOT NULL,agent_id TEXT NOT NULL,turn_id TEXT NOT NULL,
  message_seq INTEGER NOT NULL REFERENCES private_messages(seq) ON DELETE CASCADE,
- kind TEXT NOT NULL CHECK(kind IN ('memory','summary')),
+ kind TEXT NOT NULL CHECK(kind IN ('memory','summary','dream')),
  generation INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,
  state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','running','done','dead','canceled')),
  lease_until_ms INTEGER NOT NULL DEFAULT 0,next_at_ms INTEGER NOT NULL DEFAULT 0,
  last_error TEXT,created_at_ms INTEGER NOT NULL,updated_at_ms INTEGER NOT NULL,
- extraction_done INTEGER NOT NULL DEFAULT 0,
  dream_through_seq INTEGER,
  UNIQUE(owner_id,home_id,thread_id,agent_id,turn_id,kind,message_seq),
  FOREIGN KEY(owner_id,home_id,thread_id,agent_id,turn_id) REFERENCES turns(owner_id,home_id,thread_id,agent_id,turn_id) ON DELETE CASCADE
@@ -107,4 +105,4 @@ CREATE TABLE IF NOT EXISTS maintenance_notifications (
  code TEXT NOT NULL,created_at_ms INTEGER NOT NULL,acknowledged_at_ms INTEGER
 );
 CREATE INDEX IF NOT EXISTS jobs_partition ON jobs(owner_id,home_id,agent_id,kind,state,message_seq);
-PRAGMA user_version = 9;
+PRAGMA user_version = 10;

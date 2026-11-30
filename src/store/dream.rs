@@ -12,21 +12,21 @@ pub(super) fn cursor(c: &Connection, s: &Scope) -> Result<i64> {
 }
 pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
     let s = &job.scope;
-    if job.kind != "memory" || s.agent_id == MASTER_AGENT {
+    if job.kind != "dream" || s.agent_id == MASTER_AGENT {
         return Ok(DreamDialoguePage::default());
     }
     let after_seq = cursor(c, s)?;
-    let (extraction_done, bound): (bool, Option<i64>) = c.query_row(
-        "SELECT extraction_done,dream_through_seq FROM jobs WHERE id=?1",
+    let bound: Option<i64> = c.query_row(
+        "SELECT dream_through_seq FROM jobs WHERE id=?1",
         [job.id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
+        |r| r.get(0),
     )?;
     let through_seq = match bound {
         Some(seq) => seq.max(after_seq),
         None => c
             .query_row(
-                "SELECT coalesce(max(seq),0) FROM public_messages WHERE owner_id=?1 AND home_id=?2",
-                params![s.owner_id, s.home_id],
+                "SELECT coalesce(max(seq),0) FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND (agent_id=?3 OR agent_id='master-agent')",
+                params![s.owner_id, s.home_id, s.agent_id],
                 |r| r.get::<_, i64>(0),
             )?
             .max(after_seq),
@@ -36,14 +36,15 @@ pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
         params![through_seq, job.id],
     )?;
     let policy = crate::memory_stages::policy()?;
-    let mut stmt=c.prepare("SELECT seq,thread_id,turn_id,role,content FROM public_messages WHERE owner_id=?1 AND home_id=?2 AND seq>?3 AND seq<=?4 AND role IN ('user','assistant') ORDER BY seq LIMIT ?5")?;
+    let mut stmt=c.prepare("SELECT seq,thread_id,turn_id,role,content FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND (agent_id=?6 OR agent_id='master-agent') AND seq>?3 AND seq<=?4 AND role IN ('user','assistant') ORDER BY seq LIMIT ?5")?;
     let rows = stmt.query_map(
         params![
             s.owner_id,
             s.home_id,
             after_seq,
             through_seq,
-            policy.dream_dialogue_messages as i64
+            policy.dream_dialogue_messages as i64,
+            s.agent_id
         ],
         |r| {
             let role: String = r.get(3)?;
@@ -79,14 +80,13 @@ pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
         after_seq,
         end_seq,
         through_seq,
-        extraction_done,
         messages,
     })
 }
 pub(super) fn commit(c: &Connection, snapshot: &JobSnapshot, end_seq: i64) -> Result<bool> {
     let page = &snapshot.dream;
     let s = &snapshot.job.scope;
-    if snapshot.job.kind != "memory"
+    if snapshot.job.kind != "dream"
         || s.agent_id == MASTER_AGENT
         || end_seq != page.end_seq
         || end_seq < page.after_seq

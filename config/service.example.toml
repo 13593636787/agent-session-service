@@ -24,20 +24,17 @@ max_response_bytes = 131072
 # One syntax-correction request at most, within the caller's existing deadline.
 json_repair_retries = 1
 
+[model.slots]
+maintenance = 3
+recall = 0
+notes = 0
+
 [model.token_limits]
 extract_public_memory = 3072
 extract_private_memory = 3072
 note_refine = 2048
 note_compress = 2048
-note_verify = 128
-profile_stability = 2048
-profile_maintain = 256
-profile_verify = 256
-dream_consolidate = 512
-private_change_verify = 512
-cold_conflicts = 512
-cold_conflict_verify = 128
-context_relevance = 128
+dream_consolidate = 4096
 search_plan = 128
 select_memory = 128
 

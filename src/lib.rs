@@ -14,8 +14,8 @@ pub mod private_policy;
 
 mod notes;
 
+pub mod memory;
 pub mod memory_stages;
-pub mod tiering;
 
 mod extraction;
 pub mod retrieval;

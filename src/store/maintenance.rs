@@ -151,7 +151,7 @@ pub(super) fn finish(
     if !live || generation(&tx, s)? != job.generation {
         return Err(Error::Conflict("stale_job"));
     }
-    let stale_replay: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM dead_jobs d WHERE d.job_id=?1) AND EXISTS(SELECT 1 FROM maintenance_queues q WHERE q.owner_id=?2 AND q.home_id=?3 AND q.agent_id=?4 AND q.kind=?5 AND q.thread_key=CASE WHEN ?5='memory' THEN '' ELSE ?6 END AND q.last_completed_seq>?7)", params![job.id,s.owner_id,s.home_id,s.agent_id,job.kind,s.thread_id,job.message_seq], |r| r.get(0))?;
+    let stale_replay: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM dead_jobs d WHERE d.job_id=?1) AND EXISTS(SELECT 1 FROM maintenance_queues q WHERE q.owner_id=?2 AND q.home_id=?3 AND q.agent_id=?4 AND q.kind=?5 AND q.thread_key=CASE WHEN ?5!='summary' THEN '' ELSE ?6 END AND q.last_completed_seq>?7)", params![job.id,s.owner_id,s.home_id,s.agent_id,job.kind,s.thread_id,job.message_seq], |r| r.get(0))?;
     if stale_replay
         && (update.private.is_some() || !update.shared.is_empty() || update.summary.is_some())
     {
@@ -170,59 +170,13 @@ pub(super) fn finish(
         if current.revision != memory.revision {
             return Err(Error::Conflict("revision_conflict"));
         }
-        // A snapshot may have selected a cold row for pressure eviction before
-        // a foreground recall. Recompute from a fresh snapshot instead of losing it.
-        if current.entries.iter().any(|live| {
-            !memory.entries.iter().any(|m| m.id == live.id)
-                && snapshot.private.entries.iter().any(|old| {
-                    old.id == live.id && old.usage.recall_count < live.usage.recall_count
-                })
-        }) {
-            return Err(Error::Conflict("revision_conflict"));
-        }
-        for m in &mut memory.entries {
-            if let Some(live) = current.entries.iter().find(|old| old.id == m.id) {
-                // A model started before an actual recall must not undo its usage-score protection.
-                if m.tier == MemoryTier::Outdated
-                    && m.superseded_by.is_none()
-                    && live.tier == MemoryTier::Active
-                    && live.last_accessed_at_ms > m.last_accessed_at_ms
-                {
-                    m.tier = MemoryTier::Active;
-                    m.usage.cold_since_ms = None;
-                }
-                m.last_accessed_at_ms = m.last_accessed_at_ms.max(live.last_accessed_at_ms);
-                m.usage.recall_count = m.usage.recall_count.max(live.usage.recall_count);
-                let base = snapshot
-                    .private
-                    .entries
-                    .iter()
-                    .find(|old| old.id == m.id)
-                    .map_or(live.usage.access_count, |old| old.usage.access_count);
-                m.usage.access_count = m
-                    .usage
-                    .access_count
-                    .max(base)
-                    .saturating_add(live.usage.access_count.saturating_sub(base));
-                m.usage.last_recalled_at_ms = m
-                    .usage
-                    .last_recalled_at_ms
-                    .max(live.usage.last_recalled_at_ms);
-                m.usage.last_promoted_at_ms = m
-                    .usage
-                    .last_promoted_at_ms
-                    .max(live.usage.last_promoted_at_ms);
-                m.usage.promotion_count = m.usage.promotion_count.max(live.usage.promotion_count);
-                m.usage.demotion_count = m.usage.demotion_count.max(live.usage.demotion_count);
-            }
-        }
         crate::lifecycle::enforce_capacity(&mut memory);
         tx.execute(
             "DELETE FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
             params![s.owner_id, s.home_id, s.agent_id],
         )?;
         for m in memory.entries {
-            tx.execute("INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,tier,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,superseded_by,usage_json) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",params![s.owner_id,s.home_id,s.agent_id,m.id,m.text,tier_str(&m.tier),m.created_at_ms,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,m.superseded_by,serde_json::to_string(&m.usage)?])?;
+            tx.execute("INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,kind,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,usage_json) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",params![s.owner_id,s.home_id,s.agent_id,m.id,m.text,kind_str(&m.kind),m.created_at_ms,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,serde_json::to_string(&m.usage)?])?;
         }
         tx.execute("INSERT OR IGNORE INTO private_sources(owner_id,home_id,agent_id,thread_id) VALUES(?1,?2,?3,?4)",params![s.owner_id,s.home_id,s.agent_id,s.thread_id])?;
         tx.execute("UPDATE private_state SET revision=revision+1,changes=?1 WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4",params![memory.changes_since_review,s.owner_id,s.home_id,s.agent_id])?;
@@ -239,12 +193,12 @@ pub(super) fn finish(
         None => false,
     };
     if continued {
-        tx.execute("UPDATE jobs SET state='pending',extraction_done=1,attempts=0,lease_until_ms=0,next_at_ms=0,updated_at_ms=?1,last_error=NULL WHERE id=?2",params![now,job.id])?;
+        tx.execute("UPDATE jobs SET state='pending',attempts=0,lease_until_ms=0,next_at_ms=0,updated_at_ms=?1,last_error=NULL WHERE id=?2",params![now,job.id])?;
     } else {
         tx.execute("UPDATE jobs SET state='done',lease_until_ms=0,updated_at_ms=?1,last_error=NULL WHERE id=?2",params![now,job.id])?;
     }
     if !continued {
-        tx.execute("UPDATE maintenance_queues SET last_completed_seq=max(last_completed_seq,?1) WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4 AND kind=?5 AND thread_key=?6",params![job.message_seq,s.owner_id,s.home_id,s.agent_id,job.kind,if job.kind=="memory"{""}else{s.thread_id.as_str()}])?;
+        tx.execute("UPDATE maintenance_queues SET last_completed_seq=max(last_completed_seq,?1) WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4 AND kind=?5 AND thread_key=?6",params![job.message_seq,s.owner_id,s.home_id,s.agent_id,job.kind,if job.kind!="summary"{""}else{s.thread_id.as_str()}])?;
     }
     if continued {
         tx.execute("UPDATE jobs SET state='dead' WHERE id=?1 AND EXISTS(SELECT 1 FROM dead_jobs WHERE job_id=?1)", [job.id])?;
@@ -273,13 +227,21 @@ pub(super) fn finish(
         .messages
         .iter()
         .any(|m| m.seq == job.message_seq && m.input.final_message);
-    if !continued && (job.kind == "summary" || final_event) {
+    if !continued && job.kind != "dream" && (job.kind == "summary" || final_event) {
         let column = if job.kind == "memory" {
             "memory_done"
         } else {
             "summary_done"
         };
         tx.execute(&format!("UPDATE turns SET {column}=1 WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4 AND turn_id=?5"),params![s.owner_id,s.home_id,s.thread_id,s.agent_id,job.turn_id])?;
+    }
+    if job.kind == "memory" && final_event && s.agent_id != MASTER_AGENT {
+        let pending:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND kind='dream' AND state='pending')", params![s.owner_id,s.home_id,s.agent_id],|r|r.get(0))?;
+        if !pending {
+            queue(&tx, s, &job.turn_id, "dream", job.message_seq)?;
+        } else {
+            tx.execute("UPDATE jobs SET dream_through_seq=NULL,thread_id=?4,turn_id=?5,message_seq=?6 WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND kind='dream' AND state='pending' AND NOT EXISTS(SELECT 1 FROM jobs existing WHERE existing.owner_id=?1 AND existing.home_id=?2 AND existing.agent_id=?3 AND existing.thread_id=?4 AND existing.turn_id=?5 AND existing.kind='dream' AND existing.message_seq=?6 AND existing.id!=jobs.id)",params![s.owner_id,s.home_id,s.agent_id,s.thread_id,job.turn_id,job.message_seq])?;
+        }
     }
     prune(&tx)?;
     tx.commit()?;
@@ -289,7 +251,7 @@ pub(super) fn finish(
 }
 fn validate_update(snapshot: &JobSnapshot, update: &MaintenanceUpdate) -> Result<()> {
     if update.dream_cursor.is_some()
-        && (snapshot.job.kind != "memory" || snapshot.job.scope.agent_id == MASTER_AGENT)
+        && (snapshot.job.kind != "dream" || snapshot.job.scope.agent_id == MASTER_AGENT)
     {
         return Err(Error::Invalid("invalid_dream_cursor"));
     }
@@ -354,29 +316,15 @@ fn validate_update(snapshot: &JobSnapshot, update: &MaintenanceUpdate) -> Result
             .iter()
             .map(|m| m.evidence.len())
             .sum::<usize>()
-            > 65536
-            || memory.entries.len() > 256
-            || memory
-                .entries
-                .iter()
-                .filter(|m| m.tier == MemoryTier::Profile)
-                .count()
-                > PROFILE_ITEMS
-            || memory_bytes(&memory.entries, MemoryTier::Active) > ACTIVE_MEMORY_BYTES
-            || memory_bytes(&memory.entries, MemoryTier::Outdated) > OUTDATED_BYTES
-            || memory_bytes(&memory.entries, MemoryTier::Profile) > WINDOW_BYTES
+            > MEMORY_ITEMS * 16384
+            || memory.entries.len() > MEMORY_ITEMS
             || memory.revision != snapshot.private.revision
         {
             return Err(Error::Invalid("invalid_private_window"));
         }
         let mut ids = HashSet::new();
         for m in &memory.entries {
-            if (m.tier == MemoryTier::Profile && (!m.user_asserted || m.evidence.trim().is_empty()))
-                || (m.superseded_by.is_some() && m.tier != MemoryTier::Outdated)
-                || m.superseded_by
-                    .as_ref()
-                    .is_some_and(|id| id.is_empty() || id.len() > 128)
-                || m.usage.access_count == 0
+            if m.usage.access_count == 0
                 || m.id.is_empty()
                 || m.id.len() > 128
                 || m.text.contains('\0')
@@ -408,7 +356,7 @@ pub(super) fn fail(c: &mut Connection, job: &Job, code: &str) -> Result<()> {
 
 pub(super) fn prune(c: &Connection) -> Result<()> {
     c.execute("DELETE FROM jobs WHERE id IN (SELECT id FROM jobs WHERE state IN ('done','canceled') ORDER BY id DESC LIMIT -1 OFFSET ?1)",[MAX_FINISHED_JOBS])?;
-    c.execute("DELETE FROM maintenance_queues WHERE NOT EXISTS(SELECT 1 FROM jobs j WHERE j.owner_id=maintenance_queues.owner_id AND j.home_id=maintenance_queues.home_id AND j.agent_id=maintenance_queues.agent_id AND j.kind=maintenance_queues.kind AND (j.kind='memory' OR j.thread_id=maintenance_queues.thread_key))", [])?;
+    c.execute("DELETE FROM maintenance_queues WHERE NOT EXISTS(SELECT 1 FROM jobs j WHERE j.owner_id=maintenance_queues.owner_id AND j.home_id=maintenance_queues.home_id AND j.agent_id=maintenance_queues.agent_id AND j.kind=maintenance_queues.kind AND (j.kind!='summary' OR j.thread_id=maintenance_queues.thread_key))", [])?;
     Ok(())
 }
 
@@ -451,21 +399,11 @@ pub(super) fn retry(c: &mut Connection, s: &Scope, kind: &str, turn_id: &str) ->
     Ok(result)
 }
 
-/// Normalize the previous ten-item profile contract once during schema upgrade.
-pub(super) fn normalize_legacy(c: &Connection) -> Result<()> {
-    normalize_partitions(c, true)
-}
-
-/// Apply the smaller active window without reclassifying existing profile facts.
+/// Preserve legacy text and usage; normalize the new item capacity once.
 pub(super) fn normalize_capacity(c: &Connection) -> Result<()> {
-    normalize_partitions(c, false)
-}
-
-fn normalize_partitions(c: &Connection, reconcile_profile: bool) -> Result<()> {
-    let tx = c;
     let scopes = {
         let mut stmt =
-            tx.prepare("SELECT DISTINCT owner_id,home_id,agent_id FROM private_memories")?;
+            c.prepare("SELECT DISTINCT owner_id,home_id,agent_id FROM private_memories")?;
         let rows = stmt
             .query_map([], |r| {
                 Ok(Scope {
@@ -479,24 +417,19 @@ fn normalize_partitions(c: &Connection, reconcile_profile: bool) -> Result<()> {
         rows
     };
     for s in scopes {
-        let mut memory = queries::private(tx, &s)?;
+        let mut memory = queries::private(c, &s)?;
         let ids = memory
             .entries
             .iter()
             .map(|m| m.id.clone())
             .collect::<Vec<_>>();
-        if reconcile_profile {
-            crate::private_policy::rules()?.reconcile(&mut memory);
-        }
-        crate::lifecycle::enforce_capacity(&mut memory);
+        crate::memory::enforce_capacity(&mut memory);
         for id in ids {
-            if let Some(m) = memory.entries.iter().find(|m| m.id == id) {
-                tx.execute("UPDATE private_memories SET tier=?1,superseded_by=?2,usage_json=?3 WHERE owner_id=?4 AND home_id=?5 AND agent_id=?6 AND id=?7",params![tier_str(&m.tier),m.superseded_by,serde_json::to_string(&m.usage)?,s.owner_id,s.home_id,s.agent_id,id])?;
-            } else {
-                tx.execute("DELETE FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND id=?4",params![s.owner_id,s.home_id,s.agent_id,id])?;
+            if !memory.entries.iter().any(|m| m.id == id) {
+                c.execute("DELETE FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND id=?4",params![s.owner_id,s.home_id,s.agent_id,id])?;
             }
         }
-        tx.execute("UPDATE private_state SET revision=revision+1 WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![s.owner_id,s.home_id,s.agent_id])?;
+        c.execute("UPDATE private_state SET revision=revision+1 WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![s.owner_id,s.home_id,s.agent_id])?;
     }
     Ok(())
 }

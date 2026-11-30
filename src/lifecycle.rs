@@ -9,11 +9,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
@@ -25,41 +21,21 @@ pub(crate) fn stable_id(parts: &[&str]) -> String {
     }
     format!("m_{:x}", hash.finalize())
 }
-pub async fn admit_extraction(
+pub fn admit_extraction(
     state: &JobSnapshot,
     output: Value,
     policy: &Policy,
-    model: &dyn Model,
-    deadline: tokio::time::Instant,
 ) -> Result<MaintenanceUpdate> {
     if state.job.scope.agent_id == MASTER_AGENT {
         crate::extraction::public::admit(state, output, policy)
     } else {
-        crate::extraction::private::admit(state, output, policy, model, deadline).await
+        crate::extraction::private::admit(state, output, policy)
     }
 }
 pub(crate) fn forget_private_component(entries: &mut Vec<MemoryEntry>, requested: &[String]) {
-    // A merged fact retains its sources, and corrections retain old facts.
-    // Forgetting either side must erase the whole connected provenance graph,
-    // including cold sources, so no retained derivative can leak the fact.
-    let mut removed: BTreeSet<String> = requested.iter().cloned().collect();
-    loop {
-        let before = removed.len();
-        for entry in entries.iter() {
-            if let Some(successor) = &entry.superseded_by {
-                if removed.contains(&entry.id) || removed.contains(successor) {
-                    removed.insert(entry.id.clone());
-                    removed.insert(successor.clone());
-                }
-            }
-        }
-        if before == removed.len() {
-            break;
-        }
-    }
-    entries.retain(|entry| !removed.contains(&entry.id));
+    entries.retain(|m| !requested.contains(&m.id));
 }
-pub use crate::tiering::enforce_capacity;
+pub use crate::memory::enforce_capacity;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -93,8 +69,9 @@ impl Maintenance {
                 .await;
         }
 
-        if state.dream.extraction_done {
-            return self.drain_public_dialogue(state, deadline).await;
+        if state.job.kind == "dream" {
+            return crate::memory_stages::dream::maintain(self.model.as_ref(), state, deadline)
+                .await;
         }
         let event = state
             .turn
@@ -113,7 +90,7 @@ impl Maintenance {
                     .filter(|m| m.input.role == Role::User)
                     .all(|m| m.memory_extracted))
         {
-            return self.drain_public_dialogue(state, deadline).await;
+            return Ok(MaintenanceUpdate::default());
         }
         let users = state
             .turn
@@ -136,7 +113,7 @@ impl Maintenance {
                 crate::private_policy::rules().is_ok_and(|p| p.no_information(&m.input.content))
             })
         {
-            return self.drain_public_dialogue(state, deadline).await;
+            return Ok(MaintenanceUpdate::default());
         }
         let user_text = users
             .iter()
@@ -163,9 +140,9 @@ impl Maintenance {
                 .iter()
                 .any(|text| self.policy.forget_is_asserted(text, &user_text))
         {
-            return self.drain_public_dialogue(state, deadline).await;
+            return Ok(MaintenanceUpdate::default());
         }
-        let labels = crate::extraction::private::labels(state, &self.policy);
+        let labels = crate::extraction::private::labels(state);
         let task = if public {
             "extract_public_memory"
         } else {
@@ -175,7 +152,7 @@ impl Maintenance {
             json!({"messages":model_turn(&state.turn)["messages"],"existing_shared":state.shared,
                 "eligible_shared_upserts":eligible_shared})
         } else {
-            crate::extraction::private::context(state, &self.policy)
+            crate::extraction::private::context(state)
         };
         let mut admitted = None;
         let mut first_rejection: Option<Value> = None;
@@ -189,22 +166,13 @@ impl Maintenance {
                 Ok(mut output) => {
                     let original_output = output.clone();
                     let result = match expand_extraction_ids(&mut output, &labels) {
-                        Ok(()) => {
-                            admit_extraction(
-                                state,
-                                output,
-                                &self.policy,
-                                self.model.as_ref(),
-                                deadline,
-                            )
-                            .await
-                        }
+                        Ok(()) => admit_extraction(state, output, &self.policy),
                         Err(e) => Err(e),
                     };
                     if let Err(error) = &result {
                         if first_rejection.is_none() {
                             first_rejection = Some(
-                                json!({"original_error":error.to_string(),"schema_error":crate::extraction::schema_error(public,&original_output),"original_output":original_output}),
+                                json!({"original_error":error.to_string(),"schema_error":crate::extraction::schema_error(public,&original_output),"repair_hint":if matches!(error, Error::Invalid("private_evidence_not_verbatim")){Some("evidence必须是当前消息中连续、逐字存在的片段；不能使用省略号拼接，不要改写。只引用支持精炼事实的最短完整片段。无法提供证据的变更应省略。")}else{None},"original_output":original_output}),
                             );
                         }
                     }
@@ -225,42 +193,7 @@ impl Maintenance {
                 }
             }
         }
-        let update = admitted.ok_or(Error::ModelOutput)?;
-        self.maintain_private(state, update, deadline).await
-    }
-    async fn drain_public_dialogue(
-        &self,
-        state: &JobSnapshot,
-        deadline: tokio::time::Instant,
-    ) -> Result<MaintenanceUpdate> {
-        if state.dream.through_seq <= state.dream.after_seq {
-            return Ok(MaintenanceUpdate::default());
-        }
-        self.maintain_private(state, MaintenanceUpdate::default(), deadline)
-            .await
-    }
-    async fn maintain_private(
-        &self,
-        state: &JobSnapshot,
-        mut update: MaintenanceUpdate,
-        deadline: tokio::time::Instant,
-    ) -> Result<MaintenanceUpdate> {
-        if state.job.scope.agent_id == MASTER_AGENT {
-            return Ok(update);
-        }
-        // Relevance may change even when the current turn adds no durable fact.
-        let mut private = update
-            .private
-            .take()
-            .unwrap_or_else(|| state.private.clone());
-        let before = private.entries.clone();
-        crate::memory_stages::maintain(self.model.as_ref(), state, &mut private, deadline).await?;
-        if private.entries != state.private.entries || before != private.entries {
-            update.private = Some(private);
-        }
-        update.memory_extracted &= memory_content_changed(state, &update);
-        update.dream_cursor = Some(state.dream.end_seq);
-        Ok(update)
+        admitted.ok_or(Error::ModelOutput)
     }
     pub async fn run(self: Arc<Self>, cancel: CancellationToken, kind: &'static str) {
         loop {
@@ -340,11 +273,7 @@ pub(crate) fn memory_content_changed(state: &JobSnapshot, update: &MaintenanceUp
                     .entries
                     .iter()
                     .find(|old| old.id == entry.id)
-                    .is_none_or(|old| {
-                        old.text != entry.text
-                            || old.evidence != entry.evidence
-                            || old.superseded_by != entry.superseded_by
-                    })
+                    .is_none_or(|old| old.text != entry.text || old.evidence != entry.evidence)
             })
     })
 }

@@ -1,3 +1,5 @@
+> 版本说明：本文保留 v1 三层架构的历史设计或评测，不代表当前实现。当前单层 memory 以 [DESIGN](../DESIGN.md)、[SPEC](../SPEC.md) 和 [新评测报告](SINGLE_MEMORY_EVALUATION.md) 为准。
+
 # 结构化提示词与私有记忆维护改造
 
 ## 参考与设计原则

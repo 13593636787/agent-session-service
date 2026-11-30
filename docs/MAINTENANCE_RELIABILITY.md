@@ -54,22 +54,14 @@ flowchart TD
 - discard：取消指定失败任务，保留对话及已有记忆。
 - manual：操作者先inspect当前记忆与原话，然后提交有界私有正文/替换ID，或公共类别更新；要求当前revision且分区空闲。整个决定、记忆更新与通知确认处于同一事务。
 
-人工私有正文进入active，不绕过Dream直接创建画像。没有机器可核对的原文证据时不会打用户自述标签。summary任务仅支持重试或丢弃。普通agent不能通过retry或memory/write绕开人工接管。
+人工私有正文进入memory。没有机器可核对的原文证据时不会打用户自述标签。summary任务仅支持重试或丢弃。普通agent不能通过retry或memory/write绕开人工接管。
 
 所有管理员请求仍要求已验证owner/home，并显式选择agent；job ID必须属于该作用域。独立admin socket应绑定专用运维UID，不向普通agent授予该socket访问权。
 
-## Profile：语义判断与程序约束
+## 单层记忆维护
 
-extract新增事实先进入active，读取现有profile供理解，但不能通过upsert目标直接撤下画像。程序生成完整子句候选；Dream先以 `profile_stability` 分别判断描述对象与时间性质；程序仅允许本人且内在持久或有明确长期证据的候选，再以 `profile_maintain` 选择提升/移除/降级ID，最后由 `profile_verify` 核验操作依据。
+当前私有extract读取全部最多200条memory并提出增改删；autoDream为独立任务，参考游标后原始公共和本agent对话整理现有memory。两个任务共享分区互斥，但提取独立提交，Dream失败不回滚提取。没有profile晋升或冷热调度。
 
-稳定性目标为未来一两年仍成立，允许开放职业、出身地域、长期生活特征。爱好只有明确长期证据才可提升；短期尝试或普通“喜欢”均留active。程序不生成或改写画像文字，只移动已准入的完整子句，保留其余事实。只有稳定性阶段通过的候选允许提升；删除须有当前用户消息并通过独立审核；ID、作用域、重复操作、容量、revision和事务由程序约束。
+语义决策由模型完成，ID、证据、作用域、冲突revision、访问统计和事务由程序负责。Dream不可仅凭同轮背景删除刚更新的事实；无词面关联的删除建议忽略。上述前置条件不是语义正确性证明，仍需真实模型评测。
 
-提案纠正最多一次（maintenance_policy.profile_correction_retries=1，可设0），共享总deadline，不增加无界循环；有效语义否决保持原profile，作为不变更决定返回，不反复请求批准；格式/依赖失败才进入重试和dead。初始结构复杂的输出契约已简化为ID选择，避免文本、来源、稳定性标签互相矛盾。
-
-程序不以固定职业词表判断画像。独立阶段共享端侧模型，错误仍可能相关，因此真实语义集、人工抽查及生产监测仍有必要。
-
-## 升级和验证
-
-schema9新增调度、dead与通知表，保留schema8记忆/访问统计并导入存量任务。旧dead进入一次补偿流程；历史profile不在SQL升级时根据正则重新分类，后续Dream逐步审查。数据库版本升级不可用旧二进制直接回滚；部署前应停写并备份数据库。
-
-本地验证、真实模型结果及边界见 [RELIABILITY_VALIDATION.md](RELIABILITY_VALIDATION.md)。接口字段见 [API.md](API.md)，可执行命令见 [TESTING.md](TESTING.md)。
+schema10和升级步骤见 [存储](STORAGE.md)，测试见 [测试说明](TESTING.md)。

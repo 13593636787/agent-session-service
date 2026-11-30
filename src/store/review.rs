@@ -88,10 +88,10 @@ pub(super) fn resolve(c: &mut Connection, s: &Scope, r: ReviewDecision) -> Resul
             "discarded"
         }
         ReviewAction::Manual => {
-            if kind != "memory" {
+            if kind != "memory" && kind != "dream" {
                 return Err(Error::Invalid("manual_memory_job_required"));
             }
-            let running:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND kind='memory' AND state='running')",params![s.owner_id,s.home_id,s.agent_id],|row|row.get(0))?;
+            let running:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND kind IN ('memory','dream') AND state='running')",params![s.owner_id,s.home_id,s.agent_id],|row|row.get(0))?;
             if running {
                 return Err(Error::Conflict("partition_busy"));
             }
@@ -142,7 +142,7 @@ pub(super) fn resolve(c: &mut Connection, s: &Scope, r: ReviewDecision) -> Resul
                     memory.entries.push(MemoryEntry {
                         id,
                         text: text.clone(),
-                        tier: MemoryTier::Active,
+                        kind: MemoryKind::Memory,
                         created_at_ms: now,
                         updated_at_ms: now,
                         last_accessed_at_ms: now,
@@ -150,18 +150,17 @@ pub(super) fn resolve(c: &mut Connection, s: &Scope, r: ReviewDecision) -> Resul
                         source_turn_id: turn.clone(),
                         user_asserted: false,
                         evidence: String::new(),
-                        superseded_by: None,
                         usage: MemoryUsage::default(),
                     });
                 }
-                // Human additions remain active; only source-verified Dream may create profiles.
-                crate::tiering::enforce_capacity(&mut memory);
+                // Human changes share the same count and score capacity invariant.
+                crate::memory::enforce_capacity(&mut memory);
                 tx.execute(
                     "DELETE FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
                     params![s.owner_id, s.home_id, s.agent_id],
                 )?;
                 for m in memory.entries {
-                    tx.execute("INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,tier,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,superseded_by,usage_json) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",params![s.owner_id,s.home_id,s.agent_id,m.id,m.text,tier_str(&m.tier),m.created_at_ms,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,m.superseded_by,serde_json::to_string(&m.usage)?])?;
+                    tx.execute("INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,kind,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,usage_json) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",params![s.owner_id,s.home_id,s.agent_id,m.id,m.text,kind_str(&m.kind),m.created_at_ms,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,serde_json::to_string(&m.usage)?])?;
                 }
                 tx.execute("UPDATE private_state SET revision=revision+1 WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![s.owner_id,s.home_id,s.agent_id])?;
             }

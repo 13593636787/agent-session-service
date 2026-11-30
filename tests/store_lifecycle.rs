@@ -43,6 +43,19 @@ async fn claim_final_job(
         let Some(job) = next else {
             return Ok(None);
         };
+        if job.job.kind == "dream" {
+            let end = job.dream.end_seq;
+            store
+                .finish_job(
+                    job,
+                    MaintenanceUpdate {
+                        dream_cursor: Some(end),
+                        ..Default::default()
+                    },
+                )
+                .await?;
+            continue;
+        }
         let event = job
             .turn
             .messages
@@ -236,11 +249,11 @@ async fn restart_keeps_queued_work_and_done_jobs_do_not_duplicate() {
     assert!(claim_final_job(&store).await.unwrap().is_none());
 }
 
-fn entry(text: &str, tier: MemoryTier) -> MemoryEntry {
+fn entry(text: &str, kind: MemoryKind) -> MemoryEntry {
     MemoryEntry {
         id: "m1".into(),
         text: text.into(),
-        tier,
+        kind,
         created_at_ms: 1,
         updated_at_ms: 1,
         last_accessed_at_ms: 0,
@@ -248,7 +261,7 @@ fn entry(text: &str, tier: MemoryTier) -> MemoryEntry {
         source_turn_id: "a".into(),
         user_asserted: true,
         evidence: "原话".into(),
-        superseded_by: None,
+
         usage: Default::default(),
     }
 }
@@ -263,7 +276,7 @@ async fn actual_recall_access_survives_concurrent_maintenance_and_private_isolat
             snapshot,
             MaintenanceUpdate {
                 private: Some(MemorySnapshot {
-                    entries: vec![entry("发票按月归档", MemoryTier::Active)],
+                    entries: vec![entry("发票按月归档", MemoryKind::Memory)],
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -298,7 +311,7 @@ async fn actual_recall_access_survives_concurrent_maintenance_and_private_isolat
             },
         )
         .await
-        .unwrap();
+        .unwrap_err();
     assert_eq!(
         store.private(s).await.unwrap().entries[0].last_accessed_at_ms,
         accessed
@@ -318,7 +331,7 @@ async fn invalid_private_capacity_does_not_partially_write_shared_memory() {
             expected_revision: 0,
         }],
         private: Some(MemorySnapshot {
-            entries: vec![entry(&"x".repeat(2048), MemoryTier::Active)],
+            entries: vec![entry(&"x".repeat(2048), MemoryKind::Memory)],
             ..Default::default()
         }),
         ..Default::default()
@@ -554,13 +567,13 @@ async fn agent_enqueue_cannot_bypass_dead_review_without_operator_decision() {
 }
 
 #[tokio::test]
-async fn superseded_private_entries_cannot_be_committed_as_active() {
+async fn zero_access_count_cannot_be_committed() {
     let store = Store::open(":memory:").await.unwrap();
     let s = scope("one", "uclaw");
     complete(&store, &s, "a", "new fact").await;
     let job = claim_final_job(&store).await.unwrap().unwrap();
-    let mut old = entry("obsolete", MemoryTier::Active);
-    old.superseded_by = Some("replacement".into());
+    let mut old = entry("obsolete", MemoryKind::Memory);
+    old.usage.access_count = 0;
     assert!(store
         .finish_job(
             job,
@@ -745,7 +758,7 @@ async fn deleting_source_thread_preserves_derived_cross_thread_memory() {
             first,
             MaintenanceUpdate {
                 private: Some(MemorySnapshot {
-                    entries: vec![entry("personal fact", MemoryTier::Active)],
+                    entries: vec![entry("personal fact", MemoryKind::Memory)],
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -809,7 +822,7 @@ async fn in_flight_capacity_maintenance_cannot_demote_a_newly_recalled_hot_fact(
     let job = claim_final_job(&store).await.unwrap().unwrap();
     let mut entries = (0..4)
         .map(|i| {
-            let mut m = entry(&"事实".repeat(75), MemoryTier::Active);
+            let mut m = entry(&"事实".repeat(75), MemoryKind::Memory);
             m.id = format!("m{i}");
             m
         })
@@ -831,8 +844,8 @@ async fn in_flight_capacity_maintenance_cannot_demote_a_newly_recalled_hot_fact(
     let job = claim_final_job(&store).await.unwrap().unwrap();
     let mut update = job.private.clone();
     entries = update.entries.clone();
-    entries[0].tier = MemoryTier::Outdated;
-    let mut extra = entry(&"新事实".repeat(50), MemoryTier::Active);
+    entries[0].kind = MemoryKind::Memory;
+    let mut extra = entry(&"新事实".repeat(50), MemoryKind::Memory);
     extra.id = "new".into();
     entries.push(extra);
     update.entries = entries;
@@ -846,12 +859,12 @@ async fn in_flight_capacity_maintenance_cannot_demote_a_newly_recalled_hot_fact(
             },
         )
         .await
-        .unwrap();
+        .unwrap_err();
     let current = store.private(s).await.unwrap();
     let recalled = current.entries.iter().find(|m| m.id == "m0").unwrap();
-    assert_eq!(recalled.tier, MemoryTier::Active);
+    assert_eq!(recalled.kind, MemoryKind::Memory);
     assert_eq!(recalled.usage.recall_count, 1);
-    assert!(memory_bytes(&current.entries, MemoryTier::Active) <= ACTIVE_MEMORY_BYTES);
+    assert!(current.entries.len() <= MEMORY_ITEMS);
 }
 
 #[tokio::test]
@@ -865,7 +878,7 @@ async fn maintenance_cannot_erase_an_entry_recalled_after_snapshot() {
             first,
             MaintenanceUpdate {
                 private: Some(MemorySnapshot {
-                    entries: vec![entry("发票按月归档", MemoryTier::Active)],
+                    entries: vec![entry("发票按月归档", MemoryKind::Memory)],
                     ..Default::default()
                 }),
                 ..Default::default()

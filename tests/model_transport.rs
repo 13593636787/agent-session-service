@@ -21,6 +21,7 @@ fn config(path: PathBuf, limit: usize) -> ModelConfig {
         max_response_bytes: limit,
         json_repair_retries: 0,
         token_limits: TokenLimits::default(),
+        slots: Default::default(),
     }
 }
 
@@ -38,7 +39,9 @@ async fn fixture(
         let (header_len, length) = loop {
             let mut buffer = [0_u8; 1024];
             let count = stream.read(&mut buffer).await.unwrap();
-            assert!(count > 0);
+            if count == 0 {
+                return Value::Null;
+            }
             bytes.extend_from_slice(&buffer[..count]);
             if let Some(end) = bytes.windows(4).position(|v| v == b"\r\n\r\n") {
                 let header = String::from_utf8_lossy(&bytes[..end]);
@@ -59,7 +62,9 @@ async fn fixture(
         while bytes.len() < header_len + length {
             let mut buffer = [0_u8; 1024];
             let count = stream.read(&mut buffer).await.unwrap();
-            assert!(count > 0);
+            if count == 0 {
+                return Value::Null;
+            }
             bytes.extend_from_slice(&buffer[..count]);
         }
         let request: Value =
@@ -100,11 +105,12 @@ async fn sends_bounded_json_protocol_and_accepts_whole_fenced_json() {
     assert_eq!(request["max_tokens"], 128);
     assert_eq!(request["n_predict"], 128);
     assert_eq!(request["stream"], false);
+    assert_eq!(request["id_slot"], 0);
     assert!(request.get("tools").is_none());
 }
 
 #[tokio::test]
-async fn factual_review_uses_small_configured_output_budget() {
+async fn dream_uses_bounded_configured_output_budget() {
     let (_temp, model, server) = fixture(
         response("{\"accepted_ids\":[\"p0\"]}", "stop"),
         200,
@@ -113,7 +119,7 @@ async fn factual_review_uses_small_configured_output_budget() {
     .await;
     let output = model
         .complete(
-            "private_change_verify",
+            "dream_consolidate",
             json!({"changes":[]}),
             Duration::from_secs(1),
         )
@@ -121,8 +127,9 @@ async fn factual_review_uses_small_configured_output_budget() {
         .unwrap();
     assert_eq!(output, json!({"accepted_ids":["p0"]}));
     let request = server.await.unwrap();
-    assert_eq!(request["max_tokens"], 512);
-    assert_eq!(request["n_predict"], 512);
+    assert_eq!(request["id_slot"], 3);
+    assert_eq!(request["max_tokens"], 4096);
+    assert_eq!(request["n_predict"], 4096);
     assert!(request["messages"][0]["content"]
         .as_str()
         .unwrap()
@@ -196,7 +203,7 @@ async fn input_capacity_and_unknown_task_fail_before_connecting() {
         model
             .complete(
                 "search_plan",
-                json!({"input":"a".repeat(128*1024)}),
+                json!({"input":"a".repeat(1024*1024)}),
                 Duration::from_secs(1)
             )
             .await,
@@ -456,4 +463,16 @@ async fn repair_retry_has_shared_deadline_and_never_loops() {
     ));
     assert!(started.elapsed() < Duration::from_millis(120));
     server.await.unwrap();
+}
+
+#[tokio::test]
+async fn extract_public_and_private_use_maintenance_slot() {
+    for task in ["extract_public_memory", "extract_private_memory"] {
+        let (_temp, model, server) = fixture(response("{}", "stop"), 200, Duration::ZERO).await;
+        model
+            .complete(task, json!({}), Duration::from_secs(1))
+            .await
+            .unwrap();
+        assert_eq!(server.await.unwrap()["id_slot"], 3);
+    }
 }

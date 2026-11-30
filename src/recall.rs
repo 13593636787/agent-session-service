@@ -1,6 +1,6 @@
 //! Read projections and bounded semantic recall. Model failures are explicit in
 //! the result; historical text is never fabricated or interpreted as authority.
-use crate::contract::{now_ms, MemoryEntry, MemoryTier, Scope, SearchPlan, Turn};
+use crate::contract::{now_ms, MemoryEntry, Scope, SearchPlan, Turn};
 use crate::dates::Calendar;
 use crate::error::{Error, Result};
 use crate::model::Model;
@@ -372,55 +372,16 @@ impl Recall {
         let deadline = started + Duration::from_millis(self.config.timeout_ms.min(2000) + 100);
         if crate::private_policy::rules()?.skip_recall(query) {
             return Ok(
-                json!({"profile":[],"memories":[],"retrieval_required":false,"degraded":false,"elapsed_ms":elapsed(started)}),
+                json!({"memories":[],"retrieval_required":false,"degraded":false,"elapsed_ms":elapsed(started)}),
             );
         }
         let snapshot = before(deadline, self.store.private(scope.clone())).await?;
-        let profile = snapshot
-            .entries
-            .iter()
-            .filter(|m| m.tier == MemoryTier::Profile)
-            .cloned()
-            .collect::<Vec<_>>();
-        let mut candidates = snapshot
-            .entries
-            .iter()
-            .filter(|m| m.tier == MemoryTier::Active)
-            .cloned()
-            .collect::<Vec<_>>();
+        let candidates = crate::retrieval::candidates(query, &snapshot.entries, now_ms());
         let recent = before(deadline, self.store.recent(scope.clone(), false, 3)).await;
-        let cold = snapshot
-            .entries
-            .iter()
-            .filter(|m| m.tier == MemoryTier::Outdated && m.superseded_by.is_none())
-            .cloned()
-            .collect::<Vec<_>>();
-        let cold_query = match &recent {
-            Ok(turns) => format!(
-                "{} {}",
-                query,
-                turns
-                    .iter()
-                    .flat_map(|t| &t.messages)
-                    .filter(|m| m.input.role == crate::contract::Role::User)
-                    .rev()
-                    .take(3)
-                    .map(|m| m.input.content.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            ),
-            Err(_) => query.to_owned(),
-        };
-        let cold = crate::retrieval::rank(&cold_query, &cold, false, now_ms(), 5);
-        candidates.extend(cold);
         if candidates.is_empty() {
-            return Ok(
-                json!({"profile":profile,"memories":[],"revision":snapshot.revision,
-                "degraded":false,"elapsed_ms":elapsed(started)}),
-            );
+            return Ok(json!({"memories":[],"revision":snapshot.revision,
+                "degraded":false,"elapsed_ms":elapsed(started)}));
         }
-        // Exactly all active + BM25 top five cold. Storage already bounds the
-        // texts to at most 2KiB + 10KiB; never prune active for model speed.
         let model_deadline = (Instant::now()
             + Duration::from_millis(self.config.timeout_ms.min(2000)))
         .min(deadline - Duration::from_millis(50));
@@ -434,18 +395,7 @@ impl Recall {
         let (mut memories, mut degraded, mut reason) = match selected {
             Ok(memories) => (memories, false, None),
             Err(error) => (
-                crate::retrieval::rank(
-                    query,
-                    &snapshot
-                        .entries
-                        .iter()
-                        .filter(|m| m.tier != MemoryTier::Profile)
-                        .cloned()
-                        .collect::<Vec<_>>(),
-                    true,
-                    now_ms(),
-                    5,
-                ),
+                crate::retrieval::rank(query, &snapshot.entries, true, now_ms(), 5),
                 true,
                 Some(error.to_string()),
             ),
@@ -453,12 +403,7 @@ impl Recall {
         crate::retrieval::disambiguate(query, &mut memories, &candidates);
         let current = before(deadline, self.store.private(scope.clone())).await?;
         if current.revision != snapshot.revision {
-            let current_candidates = current
-                .entries
-                .iter()
-                .filter(|m| m.tier != MemoryTier::Profile && m.superseded_by.is_none())
-                .cloned()
-                .collect::<Vec<_>>();
+            let current_candidates = current.entries.clone();
             memories = crate::retrieval::rank(query, &current_candidates, true, now_ms(), 5);
             degraded = true;
             reason = Some("memory_changed_during_recall".to_owned());
@@ -474,31 +419,19 @@ impl Recall {
                 .is_ok()
         };
         let after = before(deadline, self.store.private(scope.clone())).await?;
-        let profile = after
-            .entries
-            .iter()
-            .filter(|m| m.tier == MemoryTier::Profile)
-            .cloned()
-            .collect::<Vec<_>>();
         memories.retain_mut(|m| {
-            if let Some(live) = after
-                .entries
-                .iter()
-                .find(|e| e.id == m.id && e.superseded_by.is_none())
-            {
+            if let Some(live) = after.entries.iter().find(|e| e.id == m.id) {
                 *m = live.clone();
                 true
             } else {
                 false
             }
         });
-        Ok(
-            json!({"profile":profile,"memories":memories,"revision":after.revision,
+        Ok(json!({"memories":memories,"revision":after.revision,
             "degraded":degraded,"reason":reason,"access_recorded":access_recorded,
             "retrieval_method":if degraded {"bm25_decay_fallback"} else {"model"},
             "model_candidate_count":candidates.len(),"model_candidate_content_bytes":candidates.iter().map(|m|m.text.len()).sum::<usize>(),
-            "elapsed_ms":elapsed(started)}),
-        )
+            "elapsed_ms":elapsed(started)}))
     }
 
     fn deadline(&self, started: Instant) -> Instant {
@@ -725,7 +658,7 @@ mod tests {
             .map(|n| MemoryEntry {
                 id: format!("m{n}"),
                 text: "测试记忆".into(),
-                tier: MemoryTier::Active,
+                kind: crate::contract::MemoryKind::Memory,
                 created_at_ms: 1,
                 updated_at_ms: 1,
                 last_accessed_at_ms: 0,
@@ -733,7 +666,6 @@ mod tests {
                 source_turn_id: "turn".into(),
                 user_asserted: true,
                 evidence: "测试记忆".into(),
-                superseded_by: None,
                 usage: Default::default(),
             })
             .collect::<Vec<_>>();

@@ -89,7 +89,7 @@ python3 scripts/audit_public_bench_retrieval.py \
   --output reports/public-bench/raw-bm25-audit
 ```
 
-它只评估 BM25 返回块是否覆盖来源标注，不是服务三层记忆评分。LoCoMo 的证据单位为 dialogue ID，LongMemEval 为 session ID；两者不能直接横向比较，也不能把 session 命中等同于找回正确事实。可回答与弃答题分别汇总。
+它只评估 BM25 返回块是否覆盖来源标注，不是服务记忆维护评分。LoCoMo 的证据单位为 dialogue ID，LongMemEval 为 session ID；两者不能直接横向比较，也不能把 session 命中等同于找回正确事实。可回答与弃答题分别汇总。
 
 ## 5. 数据适配与可比性
 
@@ -120,7 +120,7 @@ python3 scripts/audit_public_bench_retrieval.py \
 
 | 方案 | 实际给回答器的证据 |
 |---|---|
-| service | 私有记忆接口实际 profile + memories，含正文及服务记录时间 |
+| service | 私有记忆接口实际 memories，含正文及服务记录时间 |
 | bm25 | 原始历史英文词级 BM25，k1=1.2、b=0.75，正文总预算 4096 bytes |
 | recent | 最新完整原始消息，在 4096 bytes 内逆向收集后按时间顺序组装 |
 | none | 无证据 |

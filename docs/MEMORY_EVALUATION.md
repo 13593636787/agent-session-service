@@ -1,3 +1,5 @@
+> 版本说明：本文保留 v1 三层架构的历史设计或评测，不代表当前实现。当前单层 memory 以 [DESIGN](../DESIGN.md)、[SPEC](../SPEC.md) 和 [新评测报告](SINGLE_MEMORY_EVALUATION.md) 为准。
+
 > 本文包含历史版本的评测结果，不能作为当前提示词与统一提取改造的验收结果。现行评测协议见 `evaluation/README.md` 和 `docs/TESTING.md`；本次实测报告在 `reports/prompt-redesign-final-report.md`。
 
 # 三层记忆评测协议

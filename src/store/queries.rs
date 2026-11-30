@@ -104,18 +104,13 @@ pub(super) fn shared(c: &Connection, s: &Scope) -> Result<Vec<SharedCategory>> {
 }
 pub(super) fn private(c: &Connection, s: &Scope) -> Result<MemorySnapshot> {
     let (revision,changes)=c.query_row("SELECT revision,changes FROM private_state WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![s.owner_id,s.home_id,s.agent_id],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,u32>(1)?))).optional()?.unwrap_or((0,0));
-    let mut stmt=c.prepare("SELECT id,text,tier,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,superseded_by,usage_json FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 ORDER BY id")?;
+    let mut stmt=c.prepare("SELECT id,text,kind,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,usage_json FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 ORDER BY id")?;
     let entries = stmt
         .query_map(params![s.owner_id, s.home_id, s.agent_id], |r| {
-            let tier: String = r.get(2)?;
             Ok(MemoryEntry {
                 id: r.get(0)?,
                 text: r.get(1)?,
-                tier: match tier.as_str() {
-                    "profile" => MemoryTier::Profile,
-                    "active" => MemoryTier::Active,
-                    _ => MemoryTier::Outdated,
-                },
+                kind: MemoryKind::Memory,
                 created_at_ms: r.get(3)?,
                 updated_at_ms: r.get(4)?,
                 last_accessed_at_ms: r.get(5)?,
@@ -123,10 +118,9 @@ pub(super) fn private(c: &Connection, s: &Scope) -> Result<MemorySnapshot> {
                 source_turn_id: r.get(7)?,
                 user_asserted: r.get(8)?,
                 evidence: r.get(9)?,
-                superseded_by: r.get(10)?,
-                usage: serde_json::from_str(&r.get::<_, String>(11)?).map_err(|e| {
+                usage: serde_json::from_str(&r.get::<_, String>(10)?).map_err(|e| {
                     rusqlite::Error::FromSqlConversionFailure(
-                        11,
+                        10,
                         rusqlite::types::Type::Text,
                         Box::new(e),
                     )

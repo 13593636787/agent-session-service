@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure real-model recall near the 2 KiB active-memory limit.
+"""Legacy v1 2KiB diagnostic fixture; not the current 200-item capacity contract.
 
 Seeds only a disposable local SQLite database; this is a recall diagnostic,
 not an extraction/dream quality test. No NAS database or service is changed.
@@ -66,9 +66,9 @@ def seed(path, facts):
                            (owner, "capacity-home", "uclaw"))
         for index, text in enumerate(facts):
             connection.execute(
-                "INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,tier,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,superseded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (owner, "capacity-home", "uclaw", f"memory-{index:03}", text, "active",
-                 now, now, 0, "seed-thread", "seed-turn", 1, text, None))
+                "INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,kind,created_at_ms,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (owner, "capacity-home", "uclaw", f"memory-{index:03}", text, "memory",
+                 now, now, 0, "seed-thread", "seed-turn", 1, text))
 
 
 def evaluate(args, config):

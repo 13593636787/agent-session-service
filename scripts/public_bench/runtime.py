@@ -102,7 +102,7 @@ class Service:
             jobs = dict(db.execute("SELECT state,COUNT(*) FROM jobs GROUP BY state"))
             dead = dict(db.execute("SELECT status,COUNT(*) FROM dead_jobs GROUP BY status"))
             tiers = {tier: {"count": count, "bytes": size} for tier, count, size in db.execute(
-                "SELECT tier,COUNT(*),SUM(length(CAST(text AS BLOB))) FROM private_memories GROUP BY tier")}
+                "SELECT kind,COUNT(*),SUM(length(CAST(text AS BLOB))) FROM private_memories GROUP BY kind")}
             errors = dict(db.execute("SELECT last_error,COUNT(*) FROM jobs WHERE last_error IS NOT NULL GROUP BY last_error"))
             messages, timestamp = db.execute("SELECT COUNT(*),MAX(created_at_ms) FROM private_messages").fetchone()
             return {"jobs": jobs, "dead": dead, "tiers": tiers, "errors": errors,

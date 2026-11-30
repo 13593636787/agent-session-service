@@ -403,34 +403,14 @@ async fn private_state(
     h: HeaderMap,
     Input(r): Input<ContextRequest>,
 ) -> Result<Json<Value>> {
-    use crate::contract::{MemoryTier, ACTIVE_MEMORY_BYTES, OUTDATED_BYTES, PROFILE_ITEMS};
     let snapshot = s
         .store
         .private(scope(&s, &h, r.thread_id, r.agent_id)?)
         .await?;
-    let profile: Vec<_> = snapshot
-        .entries
-        .iter()
-        .filter(|m| m.tier == MemoryTier::Profile)
-        .collect();
-    let active: Vec<_> = snapshot
-        .entries
-        .iter()
-        .filter(|m| m.tier == MemoryTier::Active)
-        .collect();
-    let outdated: Vec<_> = snapshot
-        .entries
-        .iter()
-        .filter(|m| m.tier == MemoryTier::Outdated)
-        .collect();
-    let active_text = active
-        .iter()
-        .map(|m| format!("{}\n", m.text))
-        .collect::<String>();
     Ok(Json(
-        json!({"revision":snapshot.revision,"profile":profile,"active":active,"outdated":outdated,
-        "active_bytes":active_text.len(),"active_text":active_text,
-        "limits":{"active_bytes":ACTIVE_MEMORY_BYTES,"outdated_bytes":OUTDATED_BYTES,"profile_items":PROFILE_ITEMS}}),
+        json!({"revision":snapshot.revision,"memory":snapshot.entries,
+        "content_bytes":crate::contract::memory_bytes(&snapshot.entries),
+        "limits":{"memory_items":crate::contract::MEMORY_ITEMS,"new_memory_text_bytes":crate::contract::MEMORY_TEXT_BYTES}}),
     ))
 }
 

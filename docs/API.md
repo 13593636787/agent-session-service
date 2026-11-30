@@ -55,9 +55,9 @@
 | `/v1/context/private/recent` | `turn_count` 可选 | 当前 Agent 最近指定数量完整轮，默认2轮 |
 | `/v1/context/private/search` | `query`、可选 `max_turns` / `max_bytes` | 命中消息所属完整轮次，按时间升序展平 |
 | `/v1/memory/public/recall` | `query` | 按类别组织的命中公共记忆与 revision |
-| `/v1/memory/private/recall` | `query` | profile + 最多 5 条 active 记忆 |
+| `/v1/memory/private/recall` | `query` | 最多 5 条 memory |
 | `/v1/memory/public/state` | 无 | 全部已存公共类别及版本 |
-| `/v1/memory/private/state` | 无 | 当前 Agent 三层完整快照及窗口字节数 |
+| `/v1/memory/private/state` | 无 | 当前 Agent memory 快照及正文大小 |
 | `/v1/memory/write` | `turn_id` | 触发/重试已完成轮次的异步抽取 |
 | `/v1/maintenance/status` | 无 | 当前 thread/Agent 的任务状态 |
 | `/v1/maintenance/retry` | `turn_id`, `kind` | 重试 dead 任务 |
@@ -192,41 +192,25 @@ GET 探活无需用户 headers，但仍经过 Socket 的 UID 检查。`/readyz` 
 
 ## 私有记忆与状态视图
 
-私有召回对无信息输入短路为空，其余加载 profile，再让 Qwen 从 active 和相关、未被更正的 outdated 候选中选最多5条。命中冷条目后原子升层。返回字段为：
+私有召回从最多200条 memory 中，取 BM25最多20条正分候选，再按时间/次数score补充最多10条不重复候选；LLM选择最多5条。无匹配可为空，不再直接加载profile。
 
 ```json
-{"profile":[],"memories":[],"revision":3,"degraded":false,"reason":null,"access_recorded":true,"elapsed_ms":450}
+{"memories":[],"revision":3,"degraded":false,"reason":null,"access_recorded":true,"retrieval_method":"model","model_candidate_count":30,"model_candidate_content_bytes":6000,"elapsed_ms":450}
 ```
 
-每条 `MemoryEntry` 含 id、text、tier、创建/更新/最近访问毫秒时间、source_thread_id、source_turn_id、user_asserted、evidence、superseded_by 和 usage。实际命中会更新访问时间及usage统计；读取全量候选和注入profile不算访问。
+MemoryEntry 包含 `id`、`text`、`kind:"memory"`、创建/更新/访问时间、来源thread/turn、`user_asserted`、`evidence`，以及 `usage`（access_count、recall_count、last_recalled_at_ms）。没有 tier 或 superseded_by。来源thread不是所有权，删会话不删记忆。
 
-维护算法详见[MEMORY_LIFECYCLE.md](MEMORY_LIFECYCLE.md)：profile、active和冷热调度分别执行，公共笔记分精炼与超限压缩两阶段；旧dream/keep_ids协议已移除。
+模型失败或超过2s，按全量 memory 的0.7归一化BM25+0.3归一化score检索，标记降级。总内部预算默认2100ms。完成选择后复查revision，实际命中才更新统计；没有候选或明确无需检索的快速响应不含全部诊断字段。
 
-明确要求忘记某条私有记忆时，异步维护会删除该条目以及通过 `superseded_by` 关联的全部旧来源、合并结果和更正版本，防止遗留衍生副本。这可能连带删除同一合并项中的其他事实；无关记忆保留。原始对话仍受上下文接口管理，若需要一起删除，使用 `/v1/threads/delete`。
-
-模型失败时，可以返回有明确词面依据的降级匹配，必须同时有 `degraded:true` 与 `reason`；无可靠命中可以返回空列表。服务会在模型完成后复查当前记忆版本；并发修改/删除时重新使用当前快照并标记 `memory_changed_during_recall`。`access_recorded:false` 表示结果已选出，但访问时间未能在预算内持久化。没有 active 候选的短路响应不含 reason/access_recorded 字段。
-
-两个 state 接口用于查看完整持久状态，不调用模型、不根据 query 筛选、也不更新 LRU：
+state接口不调用模型、不增加使用次数：
 
 ```json
-{"categories":[{"category":"volume_preference","value":{"defaultVolumeCap":"40"},"revision":1,"updated_at_ms":1795500000000}]}
+{"revision":2,"memory":[],"content_bytes":0,"limits":{"memory_items":200,"new_memory_text_bytes":512}}
 ```
 
-`/v1/memory/public/state` 返回所有**已保存**类别，包括内部 null 墓碑；未保存类别不补空记录。
+`/v1/memory/private/state` 返回调用agent跨thread的全部memory，`content_bytes` 为正文加每条尾换行的UTF-8总长度。新条目每条最多512字节，旧迁移较长条目保留原文。公共state仍返回 `categories`，包含已保存的null删除墓碑。
 
-```json
-{
-  "revision":2,
-  "profile":[],
-  "active":[],
-  "outdated":[],
-  "active_text":"",
-  "active_bytes":0,
-  "limits":{"active_bytes":2048,"outdated_bytes":10240,"profile_items":5}
-}
-```
-
-`/v1/memory/private/state` 仅返回调用 Agent 的三层快照。`active_text` 是每条 active.text 后加换行拼成的文本投影，含最后一条的尾换行；`active_bytes` 是实际 UTF-8 长度。它不是额外权威文件；SQL 仍是事实来源。
+明确遗忘从当前memory删除命中的条目，已经合并的条目应由extract参考全文保留不相关的独立事实或删除相应整体。原始对话与记忆分别管理，Dream不允许从背景新增已遗忘的事实。
 
 ## 异步写入、状态与重试
 
@@ -307,35 +291,13 @@ curl --silent --show-error --fail-with-body \
 
 UDS 入口是给可信同机服务使用的接口；普通浏览器页面不应直接访问，也不应通过不鉴权的 TCP 代理公开此 Socket。
 
-## 私有记忆与统计（schema 8）
+## 维护元数据（schema 10）
 
-profile最多5条（由Dream语义判断长期稳定信息，无固定字段白名单）；active正文加换行分隔符最多2048字节；outdated最多10240字节。只有master-agent维护公共六类记忆，其他身份只维护本owner/home/agent私有记忆。旧master_agent身份需迁移配置，不接受为公共别名。
+usage只记录真实召回次数与时间，新增access_count=1；Dream不增加次数，合并继承最高score同一来源的统计。memory状态最多200条，不存在升降层。
 
-每条usage包含access_count（初始1）、recall_count、last_recalled_at_ms、context_hits、last_context_hit_at_ms、cold_since_ms、last_promoted_at_ms、promotion_count、demotion_count。实际选中召回后access_count和recall_count各+1；Dream选中后access_count和context_hits各+1，recall_count不变。容量压力按 `access_count * exp(-0.1 * floor(age/24h))` 从低到高降层/删除，Dream升层/降层保持全局访问时间与age；没有七天TTL或额外优先级。
+`/v1/maintenance/status` 的 dream_cursor 是 owner/home/agent 共享的原始消息seq，覆盖公共及当前agent私有user/assistant消息。任务kind包括memory、dream、summary。游标与整理结果同事务提交，见 [Dream游标](DREAM_CURSOR.md)。
 
-私有召回模型输入为全部active加BM25最多5条outdated；输出最多5条。不存在40条固定候选数，也不再按4096字节裁剪active。无信息问候、即时设备命令等直接返回空profile/memories。其余请求直接加载profile。超过2秒模型等待或输出失败，完整冷热集合做0.7 BM25+0.3衰减使用分归一化检索，返回degraded/reason；正文无词面匹配的条目不能靠高频入选。
-
-完成候选选择的响应还返回retrieval_method（model或bm25_decay_fallback）、model_candidate_count、model_candidate_content_bytes、access_recorded。跳过召回或空候选的快速路径不含候选诊断字段。候选数量和正文bytes是本次请求观测，不是存储限制。完整算法、并发复核及失败路径见MEMORY_LIFECYCLE.md。
-
-单条正文加分隔符超过active上限时，召回更新访问统计但条目保留在outdated，不截断正文。公共笔记维护前旧文本大于4096才压缩，当前轮次精炼后程序截断到200字节（含...）再追加，实际落库/返回最多4297字节。
-
-## 笔记与分层维护元数据
-
-公共context的summary.document版本2含has_sections、summaries/refined（text、消息序号范围）、compression_count。首次压缩前是逐轮精炼，压缩后程序添加两个固定区段标题。旧version0/1可读并惰性迁移；旧anchors/omission字段仅保留历史格式，不代表新流程有逐事实审计。详见[MESSAGE_NOTE_FLOWS.md](MESSAGE_NOTE_FLOWS.md)。
-
-私有state各条目的usage区分真实召回与上下文预热：recall_count/last_recalled_at_ms和context_hits/last_context_hit_at_ms；promotion_count/demotion_count统计实际层级变化。只读取候选不增加计数。active上限2048字节、profile最多5项、outdated压力淘汰完全由程序执行。
-
-`/v1/threads/delete`仅master-agent可调用，删除该owner/home/thread下所有agent上下文、公共笔记和关联任务；保留全部跨thread公共/私有记忆、revision和访问统计。其它thread原始记录保留。返回`{"status":"deleted"}`。
-
-私有上下文检索：有检索主题但 `date_term=[]` 时，仅检索 `recall.timezone` 的当天（当地零点至次日零点，左闭右开）；不再跨所有历史日期。仅含今天日期可省略，明确的非当天日期不可丢失。两个数组均空表示无需检索。询问今天全部对话而无关键词时保留 `date_term:["今天"]` 以避免与无需检索混淆。整轮返回可能包含跨午夜的相邻消息，范围约束作用于命中的消息。
-
-JSON模型输出恢复：严格解析 → 有界语法修复 → 必要根字段完整提取 → 最多一次模型格式纠正。重复键/不完整值/竞争对象不做猜测；首个解析错误与首个原文仅在当前调用内存中保留并作为纠正数据传回同模型，不写日志或HTTP错误。`model.json_repair_retries` 支持0或1，默认1；纠正和原调用共享总deadline，搜索/召回预算未增加。最终输出仍须通过调用方schema及证据校验。摘要压缩的纯文本输出不走JSON恢复。
-
-检索词匹配：`recall.context_attributes` 为启动校验的通用属性后缀列表。模型把实体和属性拼接时（例如“青溪项目预算”），程序转换为同一消息内同时出现“青溪项目”和“预算”的字面条件；不会退化成只匹配“预算”。其余关键词仍逐字匹配，多个关键词组之间为OR。响应 `keyword_groups` 展示实际条件，日期/身份/整轮字节限制不变。
-
-上下文搜索中，配置内的属性词若被模型作为独立关键词返回，会与同次提取的实体词组合检索；不会把“实体、预算”解释成“实体或任意预算”。多实体或多属性形成有界的候选组合，组合内AND、组合间OR。检索结果仍按完整轮次和内容字节上限裁剪。
-
-维护状态 `/v1/maintenance/status` 新增 `dream_cursor`（整数 seq），按 owner/home/agent 持久保存；跨 thread 共享。它表示已提交处理的公共对话位置，不是私有消息位置或时间戳。分页与失败语义见 [Dream 游标合同](DREAM_CURSOR.md)。
+公共笔记document继续保留压缩次数与消息范围，见 [消息与笔记](MESSAGE_NOTE_FLOWS.md)。JSON恢复仍为首次load、局部修复、完整字段恢复、最多一次模型格式纠正，见 [JSON恢复](JSON_RECOVERY.md)。
 
 ## 人工维护接口（独立 admin socket）
 
@@ -360,7 +322,7 @@ JSON模型输出恢复：严格解析 → 有界语法修复 → 必要根字段
 {"agent_id":"uclaw","decision":{"job_id":42,"action":"manual","note":"已核对原始用户陈述","expected_revision":7,"private_texts":["旅行凭证存放在书房文件柜"],"replace_ids":[],"shared":[]}}
 ```
 
-`private_texts` 最多16条，每条≤512字节；`replace_ids` 最多32个，必须存在于当前分区。操作者需提供读取到的 `expected_revision`，并在该分区没有运行任务时提交，否则409。手动正文进入 active，不直接创建 profile；没有可验证用户证据的人工正文不冒充用户自述。公共手动维护只允许 master-agent 分区，使用 `shared:[{"category":"...","value":...,"expected_revision":...}]`，同样校验六类schema与类别revision。summary任务只允许重试/丢弃，不走手动记忆接口。
+`private_texts` 最多16条，每条≤512字节；`replace_ids` 最多32个，必须存在于当前分区。操作者需提供读取到的 `expected_revision`，并在该分区没有运行任务时提交，否则409。手动正文进入 memory；没有可验证用户证据的人工正文不冒充用户自述。公共手动维护只允许 master-agent 分区，使用 `shared:[{"category":"...","value":...,"expected_revision":...}]`，同样校验六类schema与类别revision。summary任务只允许重试/丢弃，不走手动记忆接口。
 
 `/v1/maintenance/retry` 和 `/v1/memory/write` 不能绕过 review 自动恢复 dead；前者对 dead 返回409 `human_review_required`，后者返回现状。通知拉取不自动确认；成功的人工作业会确认，人工重试再次失败则重新打开通知。外部作业台需轮询该接口；本服务未绑定邮件或聊天收件人。
 

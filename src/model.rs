@@ -34,6 +34,26 @@ pub struct ModelConfig {
     pub json_repair_retries: u8,
     #[serde(default)]
     pub token_limits: TokenLimits,
+    #[serde(default)]
+    pub slots: SlotRouting,
+}
+
+/// Deployment-owned slot routing; all JSON repair requests retain their task slot.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SlotRouting {
+    pub maintenance: u8,
+    pub recall: u8,
+    pub notes: u8,
+}
+impl Default for SlotRouting {
+    fn default() -> Self {
+        Self {
+            maintenance: 3,
+            recall: 0,
+            notes: 0,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -41,17 +61,9 @@ pub struct ModelConfig {
 pub struct TokenLimits {
     pub extract_public_memory: u32,
     pub extract_private_memory: u32,
-    pub private_change_verify: u32,
     pub note_refine: u32,
     pub note_compress: u32,
-    pub note_verify: u32,
-    pub profile_stability: u32,
-    pub profile_maintain: u32,
-    pub profile_verify: u32,
     pub dream_consolidate: u32,
-    pub cold_conflicts: u32,
-    pub cold_conflict_verify: u32,
-    pub context_relevance: u32,
     pub search_plan: u32,
     pub select_memory: u32,
 }
@@ -60,17 +72,9 @@ impl Default for TokenLimits {
         Self {
             extract_public_memory: 3072,
             extract_private_memory: 3072,
-            private_change_verify: 512,
             note_refine: 2048,
             note_compress: 2048,
-            note_verify: 128,
-            profile_stability: 2048,
-            profile_maintain: 256,
-            profile_verify: 256,
-            dream_consolidate: 512,
-            cold_conflicts: 512,
-            cold_conflict_verify: 128,
-            context_relevance: 128,
+            dream_consolidate: 4096,
             search_plan: 128,
             select_memory: 128,
         }
@@ -98,7 +102,14 @@ impl QwenModel {
         if !(1..=4).contains(&workers) {
             return Err(Error::Invalid("maintenance_workers"));
         }
-        if config.json_repair_retries > 1
+        if [
+            config.slots.maintenance,
+            config.slots.recall,
+            config.slots.notes,
+        ]
+        .into_iter()
+        .any(|slot| slot > 63)
+            || config.json_repair_retries > 1
             || !config.socket_path.is_absolute()
             || config.socket_path.as_os_str().is_empty()
             || !config.endpoint.starts_with('/')
@@ -110,17 +121,9 @@ impl QwenModel {
             || [
                 config.token_limits.extract_public_memory,
                 config.token_limits.extract_private_memory,
-                config.token_limits.private_change_verify,
                 config.token_limits.note_refine,
                 config.token_limits.note_compress,
-                config.token_limits.note_verify,
-                config.token_limits.profile_stability,
-                config.token_limits.profile_maintain,
-                config.token_limits.profile_verify,
                 config.token_limits.dream_consolidate,
-                config.token_limits.cold_conflicts,
-                config.token_limits.cold_conflict_verify,
-                config.token_limits.context_relevance,
                 config.token_limits.search_plan,
                 config.token_limits.select_memory,
             ]
@@ -170,17 +173,9 @@ impl QwenModel {
         let tokens = match task {
             "extract_public_memory" => self.config.token_limits.extract_public_memory,
             "extract_private_memory" => self.config.token_limits.extract_private_memory,
-            "private_change_verify" => self.config.token_limits.private_change_verify,
             "note_refine" => self.config.token_limits.note_refine,
             "note_compress" => self.config.token_limits.note_compress,
-            "note_verify" => self.config.token_limits.note_verify,
-            "profile_stability" => self.config.token_limits.profile_stability,
-            "profile_maintain" => self.config.token_limits.profile_maintain,
-            "profile_verify" => self.config.token_limits.profile_verify,
             "dream_consolidate" => self.config.token_limits.dream_consolidate,
-            "cold_conflicts" => self.config.token_limits.cold_conflicts,
-            "cold_conflict_verify" => self.config.token_limits.cold_conflict_verify,
-            "context_relevance" => self.config.token_limits.context_relevance,
 
             "search_plan" => self.config.token_limits.search_plan,
             "select_memory" => self.config.token_limits.select_memory,
@@ -198,7 +193,7 @@ impl QwenModel {
         let _total_permit = self.total.acquire().await.map_err(|_| Error::Model)?;
         let queue_ms = queued_at.elapsed().as_millis();
         let input = serde_json::to_string(&input)?;
-        if input.len() > 128 * 1024 {
+        if input.len() > 1024 * 1024 {
             return Err(Error::Capacity);
         }
         tracing::debug!(
@@ -209,7 +204,15 @@ impl QwenModel {
             prompt_bytes = prompt.len(),
             max_tokens = tokens
         );
+        let slot = if foreground {
+            self.config.slots.recall
+        } else if matches!(task, "note_refine" | "note_compress") {
+            self.config.slots.notes
+        } else {
+            self.config.slots.maintenance
+        };
         let body = json!({
+            "id_slot": slot,
             "model": self.config.model, "stream": false,
             "temperature": 0, "reasoning_effort": "none",
             "chat_template_kwargs": {"enable_thinking": false},
@@ -349,21 +352,13 @@ impl Model for QwenModel {
 
 fn prompt(task: &str) -> Result<(&'static str, bool)> {
     match task {
-        "cold_conflicts" => Ok((include_str!("../prompts/cold_conflicts.md"), false)),
-        "cold_conflict_verify" => Ok((include_str!("../prompts/cold_conflict_verify.md"), false)),
         "extract_public_memory" => Ok((include_str!("../prompts/extract_public_memory.md"), false)),
         "extract_private_memory" => {
             Ok((include_str!("../prompts/extract_private_memory.md"), false))
         }
-        "private_change_verify" => Ok((include_str!("../prompts/private_change_verify.md"), false)),
         "note_refine" => Ok((include_str!("../prompts/note_refine.md"), false)),
         "note_compress" => Ok((include_str!("../prompts/note_compress.md"), false)),
-        "note_verify" => Ok((include_str!("../prompts/note_verify.md"), false)),
-        "profile_stability" => Ok((include_str!("../prompts/profile_stability.md"), false)),
-        "profile_maintain" => Ok((include_str!("../prompts/profile_maintain.md"), false)),
-        "profile_verify" => Ok((include_str!("../prompts/profile_verify.md"), false)),
         "dream_consolidate" => Ok((include_str!("../prompts/dream_consolidate.md"), false)),
-        "context_relevance" => Ok((include_str!("../prompts/context_relevance.md"), false)),
 
         "search_plan" => Ok((include_str!("../prompts/search_plan.md"), true)),
         "select_memory" => Ok((include_str!("../prompts/select_memory.md"), true)),

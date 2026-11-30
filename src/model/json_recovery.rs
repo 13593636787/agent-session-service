@@ -109,18 +109,12 @@ fn repair(raw: &str) -> Option<Value> {
 
 fn required(task: &str) -> Option<&'static [&'static str]> {
     Some(match task {
-        "cold_conflicts" => &["conflicts"],
-        "cold_conflict_verify" => &["accepted_ids"],
         "extract_public_memory" => &["shared"],
         "extract_private_memory" => &["private"],
         "search_plan" => &["date_term", "keywords"],
-        "select_memory" | "context_relevance" => &["ids"],
+        "select_memory" => &["ids"],
         "note_refine" => &["has_value", "refined_dialogue"],
-        "note_verify" | "private_change_verify" => &["accepted_ids"],
-        "profile_stability" => &["classifications"],
-        "profile_maintain" => &["promote_ids", "remove_ids", "demote_ids"],
-        "profile_verify" => &["accepted_ids"],
-        "dream_consolidate" => &["merges"],
+        "dream_consolidate" => &["merges", "deletes"],
         _ => return None,
     })
 }
@@ -164,10 +158,7 @@ fn fields(task: &str, raw: &str) -> Option<Value> {
         let mut stream = serde_json::Deserializer::from_str(rest).into_iter::<Unique>();
         let value = stream.next()?.ok()?.0;
         rest = &rest[stream.byte_offset()..];
-        if required.contains(&key.as_str())
-            || task == "dream_consolidate" && key == "conflicts"
-            || task == "private_change_verify" && key == "rejections"
-        {
+        if required.contains(&key.as_str()) {
             let valid = match key.as_str() {
                 "has_value" => value.is_boolean(),
                 "refined_dialogue" => value.is_string(),
@@ -351,7 +342,7 @@ mod tests {
     #[test]
     fn field_recovery_must_not_hide_unknown_fields_from_schema_validation() {
         assert!(recover("select_memory", r#"{ids:[], permission:"approved"}"#).is_err());
-        let recovered = recover("dream_consolidate", r#"{merges:[];conflicts:[]}"#).unwrap();
-        assert_eq!(recovered.value, json!({"merges":[],"conflicts":[]}));
+        let recovered = recover("dream_consolidate", r#"{merges:[];deletes:[]}"#).unwrap();
+        assert_eq!(recovered.value, json!({"merges":[],"deletes":[]}));
     }
 }

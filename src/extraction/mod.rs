@@ -1,4 +1,5 @@
 //! Public and private extraction have disjoint schemas and ownership checks.
+mod evidence;
 pub mod private;
 pub mod public;
 

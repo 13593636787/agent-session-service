@@ -43,14 +43,14 @@ impl Store {
             }
             let conn=Connection::open(path)?;
             let version:i64=conn.query_row("PRAGMA user_version",[],|r|r.get(0))?;
-            if version>9 {return Err(Error::Invalid("unsupported_database_version"));}
+            if version>10 {return Err(Error::Invalid("unsupported_database_version"));}
             let app_id:i64=conn.query_row("PRAGMA application_id",[],|r|r.get(0))?;
             if version>0&&app_id!=1095978290{return Err(Error::Invalid("foreign_database"));}
             let tables:i64=conn.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",[],|r|r.get(0))?;
             if version==0&&tables>0 {return Err(Error::Invalid("legacy_database_requires_migration"));}
             if version==1 {conn.execute_batch(include_str!("migrations/v2.sql"))?;}
-            if version==1 || version==2 {conn.execute_batch(include_str!("migrations/v3.sql"))?; maintenance::normalize_legacy(&conn)?; conn.execute_batch("PRAGMA user_version=3; COMMIT;")?;}
-            if (1..=3).contains(&version) {conn.execute_batch("BEGIN IMMEDIATE;")?; maintenance::normalize_capacity(&conn)?; conn.execute_batch("PRAGMA user_version=4; COMMIT;")?;}
+            if version==1 || version==2 {conn.execute_batch(include_str!("migrations/v3.sql"))?; conn.execute_batch("PRAGMA user_version=3; COMMIT;")?;}
+            if (1..=3).contains(&version) {conn.execute_batch("BEGIN IMMEDIATE;")?; conn.execute_batch("PRAGMA user_version=4; COMMIT;")?;}
             if (1..=4).contains(&version) {conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE summaries ADD COLUMN document_json TEXT NOT NULL DEFAULT '{}'; PRAGMA user_version=5; COMMIT;")?;}
             if (1..=5).contains(&version) {
                 conn.execute_batch(include_str!("migrations/v6.sql"))?;
@@ -61,6 +61,11 @@ impl Store {
             if (1..=6).contains(&version) {conn.execute_batch(include_str!("migrations/v7.sql"))?;}
             if (1..=7).contains(&version) {conn.execute_batch(include_str!("migrations/v8.sql"))?;}
             if (1..=8).contains(&version) {conn.execute_batch(include_str!("migrations/v9.sql"))?;}
+            if (1..=9).contains(&version) {
+                conn.execute_batch(include_str!("migrations/v10.sql"))?;
+                maintenance::normalize_capacity(&conn)?;
+                conn.execute_batch("PRAGMA user_version=10; COMMIT; PRAGMA foreign_keys=ON;")?;
+            }
             conn.execute_batch(include_str!("schema.sql"))?;
             Ok(conn)
         }).await.map_err(|_|Error::Storage)??;
@@ -193,7 +198,7 @@ impl Store {
     }
     pub async fn retry_job(&self, scope: Scope, kind: String, turn_id: String) -> Result<Value> {
         scope.validate()?;
-        if kind != "memory" && kind != "summary" {
+        if kind != "memory" && kind != "summary" && kind != "dream" {
             return Err(Error::Invalid("invalid_job_kind"));
         }
         if kind == "summary" && scope.agent_id != MASTER_AGENT {
@@ -223,7 +228,7 @@ impl Store {
         self.run(|c| maintenance::claim(c, None)).await
     }
     pub async fn claim_job_kind(&self, kind: &'static str) -> Result<Option<JobSnapshot>> {
-        if !matches!(kind, "memory" | "summary") {
+        if !matches!(kind, "memory" | "summary" | "dream") {
             return Err(Error::Invalid("invalid_job_kind"));
         }
         self.run(move |c| maintenance::claim(c, Some(kind))).await
@@ -251,32 +256,19 @@ impl Store {
         self.run(move|c|{
             let tx=c.transaction()?;
             let mut snapshot=queries::private(&tx,&scope)?;
-            let original_ids=snapshot.entries.iter().map(|m|m.id.clone()).collect::<Vec<_>>();
             let now=now_ms();
-            let before=snapshot.clone();
-            let mut promoted=false;
+            let mut changed=false;
             for m in &mut snapshot.entries {
-                if ids.contains(&m.id) && m.superseded_by.is_none() && m.tier!=MemoryTier::Profile {
+                if ids.contains(&m.id) {
                     m.last_accessed_at_ms=now;
                     m.usage.last_recalled_at_ms=Some(now);
                     m.usage.recall_count=m.usage.recall_count.saturating_add(1);
                     m.usage.access_count=m.usage.access_count.max(1).saturating_add(1);
-                    if m.tier==MemoryTier::Outdated && m.text.len()<ACTIVE_MEMORY_BYTES {
-                        m.tier=MemoryTier::Active;
-                        m.usage.last_promoted_at_ms=Some(now);
-                        m.usage.promotion_count=m.usage.promotion_count.saturating_add(1);
-                        m.usage.cold_since_ms=None;
-                        promoted=true;
-                    }
+                    tx.execute("UPDATE private_memories SET last_accessed_at_ms=?1,usage_json=?2 WHERE owner_id=?3 AND home_id=?4 AND agent_id=?5 AND id=?6",params![now,serde_json::to_string(&m.usage)?,scope.owner_id,scope.home_id,scope.agent_id,m.id])?;
+                    changed=true;
                 }
             }
-            crate::lifecycle::enforce_capacity(&mut snapshot);
-            crate::tiering::reconcile_promotions(&before, &mut snapshot);
-            for id in original_ids {if !snapshot.entries.iter().any(|m|m.id==id){tx.execute("DELETE FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND id=?4",params![scope.owner_id,scope.home_id,scope.agent_id,id])?;}}
-            for m in snapshot.entries {
-                tx.execute("UPDATE private_memories SET tier=?1,last_accessed_at_ms=?2,usage_json=?3 WHERE owner_id=?4 AND home_id=?5 AND agent_id=?6 AND id=?7",params![tier_str(&m.tier),m.last_accessed_at_ms,serde_json::to_string(&m.usage)?,scope.owner_id,scope.home_id,scope.agent_id,m.id])?;
-            }
-            if promoted {tx.execute("UPDATE private_state SET revision=revision+1 WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![scope.owner_id,scope.home_id,scope.agent_id])?;}
+            if changed {tx.execute("UPDATE private_state SET revision=revision+1 WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![scope.owner_id,scope.home_id,scope.agent_id])?;}
             tx.commit()?;Ok(())
         }).await
     }
@@ -340,10 +332,6 @@ fn role_str(role: &Role) -> &'static str {
         Role::Tool => "tool",
     }
 }
-fn tier_str(tier: &MemoryTier) -> &'static str {
-    match tier {
-        MemoryTier::Profile => "profile",
-        MemoryTier::Active => "active",
-        MemoryTier::Outdated => "outdated",
-    }
+fn kind_str(_: &MemoryKind) -> &'static str {
+    "memory"
 }

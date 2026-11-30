@@ -1,3 +1,5 @@
+> 版本说明：本文保留 v1 三层架构的历史设计或评测，不代表当前实现。当前单层 memory 以 [DESIGN](../DESIGN.md)、[SPEC](../SPEC.md) 和 [新评测报告](SINGLE_MEMORY_EVALUATION.md) 为准。
+
 # 历史测试过程与复现记录
 
 > 本页保留历次开发与失败诊断，部分叙述属于当时契约；当前流程以 [TESTING.md](TESTING.md)、[RUNBOOK.md](RUNBOOK.md) 和 [SPEC.md](../SPEC.md) 为准。

@@ -1,12 +1,8 @@
 # Validated at startup. Capacities remain typed public contracts.
 memory_text_bytes = 512
-candidate_items = 12
-candidate_bytes = 3072
-context_bytes = 2048
 dream_dialogue_bytes = 32768
 dream_dialogue_messages = 64
 stage_timeout_ms = 15000
-profile_correction_retries = 1
 note_target_bytes = 3072
 
 # Summary must not invent recurrence or completed state absent from source notes.

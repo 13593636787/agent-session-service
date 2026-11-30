@@ -410,7 +410,7 @@ async fn incomplete_dead_user_retry_and_schema_five_event_recovery_survive_resta
     assert_eq!(
         c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        9
+        10
     );
     assert!(c
         .prepare("PRAGMA foreign_key_check")

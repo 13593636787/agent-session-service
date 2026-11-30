@@ -1,3 +1,5 @@
+> 版本说明：本文保留 v1 三层架构的历史设计或评测，不代表当前实现。当前单层 memory 以 [DESIGN](../DESIGN.md)、[SPEC](../SPEC.md) 和 [新评测报告](SINGLE_MEMORY_EVALUATION.md) 为准。
+
 # 召回延迟、端侧资源与验收口径
 
 ## 1. 2秒是前台目标，不是后台维护预算

@@ -102,7 +102,7 @@ pub(super) fn clear_memory(c: &mut Connection, s: &Scope, shared: bool) -> Resul
             "DELETE FROM shared_memories WHERE owner_id=?1 AND home_id=?2",
             params![s.owner_id, s.home_id],
         )?;
-        tx.execute("UPDATE jobs SET state='canceled',updated_at_ms=?1 WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4 AND kind='memory' AND state IN ('pending','running','dead')",params![now_ms(),s.owner_id,s.home_id,MASTER_AGENT])?;
+        tx.execute("UPDATE jobs SET state='canceled',updated_at_ms=?1 WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4 AND kind IN ('memory','dream') AND state IN ('pending','running','dead')",params![now_ms(),s.owner_id,s.home_id,MASTER_AGENT])?;
     } else {
         tx.execute("UPDATE private_state SET revision=revision+1,changes=0,barrier=?1,dream_cursor=max(dream_cursor,?1) WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4",params![barrier,s.owner_id,s.home_id,s.agent_id])?;
         tx.execute(
@@ -113,7 +113,7 @@ pub(super) fn clear_memory(c: &mut Connection, s: &Scope, shared: bool) -> Resul
             "DELETE FROM private_sources WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
             params![s.owner_id, s.home_id, s.agent_id],
         )?;
-        tx.execute("UPDATE jobs SET state='canceled',updated_at_ms=?1 WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4 AND kind='memory' AND state IN ('pending','running','dead')",params![now_ms(),s.owner_id,s.home_id,s.agent_id])?;
+        tx.execute("UPDATE jobs SET state='canceled',updated_at_ms=?1 WHERE owner_id=?2 AND home_id=?3 AND agent_id=?4 AND kind IN ('memory','dream') AND state IN ('pending','running','dead')",params![now_ms(),s.owner_id,s.home_id,s.agent_id])?;
     }
     invalidate_remaining(&tx, s)?;
     maintenance::prune(&tx)?;

@@ -8,7 +8,7 @@ pub(super) fn register(c: &Connection, s: &Scope, kind: &str) -> Result<()> {
         ""
     };
     c.execute("INSERT OR IGNORE INTO maintenance_queues(owner_id,home_id,agent_id,kind,thread_key) VALUES(?1,?2,?3,?4,?5)", params![s.owner_id,s.home_id,s.agent_id,kind,thread])?;
-    let count:i64=c.query_row("SELECT count(*) FROM jobs WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND kind=?4 AND (?4='memory' OR thread_id=?5) AND state IN ('pending','running','dead')",params![s.owner_id,s.home_id,s.agent_id,kind,thread],|r|r.get(0))?;
+    let count:i64=c.query_row("SELECT count(*) FROM jobs WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND kind=?4 AND (?4!='summary' OR thread_id=?5) AND state IN ('pending','running','dead')",params![s.owner_id,s.home_id,s.agent_id,kind,thread],|r|r.get(0))?;
     if count >= 128 {
         return Err(Error::Capacity);
     }
@@ -47,14 +47,14 @@ fn row_job(r: &rusqlite::Row<'_>) -> rusqlite::Result<Job> {
 pub(super) fn select(c: &Connection, kind: Option<&str>, now: i64) -> Result<Option<Job>> {
     // Normal work wins globally. FIFO is local to each owner/home/agent queue.
     // A retry delay blocks only that partition; dead tasks do not block normal work.
-    let base="SELECT j.id,j.owner_id,j.home_id,j.thread_id,j.agent_id,j.turn_id,j.kind,j.generation,j.attempts,j.message_seq FROM jobs j JOIN maintenance_queues q ON q.owner_id=j.owner_id AND q.home_id=j.home_id AND q.agent_id=j.agent_id AND q.kind=j.kind AND q.thread_key=CASE WHEN j.kind='summary' THEN j.thread_id ELSE '' END WHERE (?2 IS NULL OR j.kind=?2) AND NOT EXISTS(SELECT 1 FROM jobs p WHERE p.owner_id=j.owner_id AND p.home_id=j.home_id AND p.agent_id=j.agent_id AND p.kind=j.kind AND (j.kind='memory' OR p.thread_id=j.thread_id) AND p.state='running')";
-    let normal=format!("{base} AND j.state='pending' AND j.next_at_ms<=?1 AND NOT EXISTS(SELECT 1 FROM dead_jobs d WHERE d.job_id=j.id) AND NOT EXISTS(SELECT 1 FROM jobs p WHERE p.owner_id=j.owner_id AND p.home_id=j.home_id AND p.agent_id=j.agent_id AND p.kind=j.kind AND (j.kind='memory' OR p.thread_id=j.thread_id) AND p.state='pending' AND (p.message_seq<j.message_seq OR (p.message_seq=j.message_seq AND p.id<j.id))) ORDER BY q.last_dispatch,j.message_seq,j.id LIMIT 1");
+    let base="SELECT j.id,j.owner_id,j.home_id,j.thread_id,j.agent_id,j.turn_id,j.kind,j.generation,j.attempts,j.message_seq FROM jobs j JOIN maintenance_queues q ON q.owner_id=j.owner_id AND q.home_id=j.home_id AND q.agent_id=j.agent_id AND q.kind=j.kind AND q.thread_key=CASE WHEN j.kind='summary' THEN j.thread_id ELSE '' END WHERE (?2 IS NULL OR j.kind=?2 OR (?2='memory' AND j.kind='dream')) AND NOT EXISTS(SELECT 1 FROM jobs p WHERE p.owner_id=j.owner_id AND p.home_id=j.home_id AND p.agent_id=j.agent_id AND ((j.kind='summary' AND p.kind='summary' AND p.thread_id=j.thread_id) OR (j.kind!='summary' AND p.kind!='summary')) AND p.state='running')";
+    let normal=format!("{base} AND j.state='pending' AND j.next_at_ms<=?1 AND (j.kind!='dream' OR NOT EXISTS(SELECT 1 FROM jobs e WHERE e.owner_id=j.owner_id AND e.home_id=j.home_id AND e.agent_id=j.agent_id AND e.kind='memory' AND e.state IN ('pending','running'))) AND NOT EXISTS(SELECT 1 FROM dead_jobs d WHERE d.job_id=j.id) AND NOT EXISTS(SELECT 1 FROM jobs p WHERE p.owner_id=j.owner_id AND p.home_id=j.home_id AND p.agent_id=j.agent_id AND p.kind=j.kind AND (j.kind!='summary' OR p.thread_id=j.thread_id) AND p.state='pending' AND (p.message_seq<j.message_seq OR (p.message_seq=j.message_seq AND p.id<j.id))) ORDER BY CASE WHEN j.kind='dream' THEN 1 ELSE 0 END,q.last_dispatch,j.message_seq,j.id LIMIT 1");
     let mut job = c
         .query_row(&normal, params![now, kind], row_job)
         .optional()?;
     if job.is_none() {
         // Never replay old failed work while its normal partition still has work.
-        let cold=format!("{base} AND j.state='dead' AND j.next_at_ms<=?1 AND EXISTS(SELECT 1 FROM dead_jobs d WHERE d.job_id=j.id AND d.status='pending') AND NOT EXISTS(SELECT 1 FROM jobs p WHERE p.owner_id=j.owner_id AND p.home_id=j.home_id AND p.agent_id=j.agent_id AND p.kind=j.kind AND (j.kind='memory' OR p.thread_id=j.thread_id) AND p.state IN ('pending','running')) ORDER BY q.last_dispatch,j.message_seq,j.id LIMIT 1");
+        let cold=format!("{base} AND j.state='dead' AND j.next_at_ms<=?1 AND EXISTS(SELECT 1 FROM dead_jobs d WHERE d.job_id=j.id AND d.status='pending') AND NOT EXISTS(SELECT 1 FROM jobs p WHERE p.owner_id=j.owner_id AND p.home_id=j.home_id AND p.agent_id=j.agent_id AND p.kind=j.kind AND (j.kind!='summary' OR p.thread_id=j.thread_id) AND p.state IN ('pending','running')) ORDER BY CASE WHEN j.kind='dream' THEN 1 ELSE 0 END,q.last_dispatch,j.message_seq,j.id LIMIT 1");
         job = c.query_row(&cold, params![now, kind], row_job).optional()?;
         if let Some(j) = &job {
             c.execute("UPDATE dead_jobs SET status='retrying',recovery_attempts=recovery_attempts+1 WHERE job_id=?1",[j.id])?;

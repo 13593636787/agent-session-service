@@ -1,3 +1,5 @@
+> 版本说明：本文保留 v1 三层架构的历史设计或评测，不代表当前实现。当前单层 memory 以 [DESIGN](../DESIGN.md)、[SPEC](../SPEC.md) 和 [新评测报告](SINGLE_MEMORY_EVALUATION.md) 为准。
+
 # 当前记忆维护设计
 
 本文件描述现行实现；完整合同以 [MEMORY_LIFECYCLE.md](MEMORY_LIFECYCLE.md) 为准。

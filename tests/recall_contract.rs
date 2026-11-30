@@ -1,6 +1,6 @@
 use agent_session_service::{
     contract::{
-        now_ms, MaintenanceUpdate, MemoryEntry, MemorySnapshot, MemoryTier, MessageInput, Role,
+        now_ms, MaintenanceUpdate, MemoryEntry, MemoryKind, MemorySnapshot, MessageInput, Role,
         Scope, SharedUpdate,
     },
     error::Result,
@@ -70,12 +70,12 @@ fn model(reply: Value) -> Arc<ReplyModel> {
         delay: Duration::ZERO,
     })
 }
-fn memory(id: &str, text: &str, tier: MemoryTier) -> MemoryEntry {
+fn memory(id: &str, text: &str, kind: MemoryKind) -> MemoryEntry {
     let now = now_ms();
     MemoryEntry {
         id: id.into(),
         text: text.into(),
-        tier,
+        kind,
         created_at_ms: now,
         updated_at_ms: now,
         last_accessed_at_ms: 0,
@@ -83,7 +83,6 @@ fn memory(id: &str, text: &str, tier: MemoryTier) -> MemoryEntry {
         source_turn_id: "one".into(),
         user_asserted: true,
         evidence: text.into(),
-        superseded_by: None,
         usage: Default::default(),
     }
 }
@@ -199,7 +198,7 @@ async fn selection_uses_compact_candidate_map_without_changing_ids_or_text() {
         vec![memory(
             "fact",
             "我周四去青桐工坊学习木工，需带护目镜。",
-            MemoryTier::Active,
+            MemoryKind::Memory,
         )],
         vec![],
     )
@@ -293,17 +292,17 @@ async fn memory_is_cross_thread_but_private_to_agent_and_owner_and_updates_only_
         &store,
         &s,
         vec![
-            memory("profile", "我是工程师", MemoryTier::Profile),
-            memory("music", "用户喜欢民谣音乐", MemoryTier::Active),
-            memory("files", "文件按年份归档", MemoryTier::Active),
-            memory("old", "用户曾喜欢摇滚", MemoryTier::Outdated),
+            memory("profile", "我是工程师", MemoryKind::Memory),
+            memory("music", "用户喜欢民谣音乐", MemoryKind::Memory),
+            memory("files", "文件按年份归档", MemoryKind::Memory),
+            memory("old", "用户曾喜欢摇滚", MemoryKind::Memory),
         ],
         vec![],
     )
     .await;
     let recall = Recall::new(
         store.clone(),
-        model(json!({"ids":["c1"]})),
+        model(json!({"ids":["c0"]})),
         RecallConfig::default(),
     )
     .unwrap();
@@ -313,7 +312,7 @@ async fn memory_is_cross_thread_but_private_to_agent_and_owner_and_updates_only_
         .private_memory(another, "民谣音乐偏好")
         .await
         .unwrap();
-    assert_eq!(result["profile"].as_array().unwrap().len(), 1);
+    assert!(result.get("profile").is_none());
     assert_eq!(result["memories"][0]["id"], "music");
     let snapshot = store.private(s.clone()).await.unwrap();
     assert!(
@@ -351,7 +350,7 @@ async fn memory_is_cross_thread_but_private_to_agent_and_owner_and_updates_only_
         .private_memory(isolated, "民谣音乐偏好")
         .await
         .unwrap();
-    assert!(result["profile"].as_array().unwrap().is_empty());
+    assert!(result.get("profile").is_none());
 }
 
 #[tokio::test]
@@ -361,7 +360,7 @@ async fn invalid_model_ids_are_rejected_and_timeout_is_bounded_and_explicit() {
     seed_memories(
         &store,
         &s,
-        vec![memory("music", "用户喜欢民谣音乐", MemoryTier::Active)],
+        vec![memory("music", "用户喜欢民谣音乐", MemoryKind::Memory)],
         vec![],
     )
     .await;
@@ -481,8 +480,8 @@ async fn deletion_while_model_runs_does_not_return_deleted_memories_or_profile()
         &store,
         &s,
         vec![
-            memory("music", "用户喜欢民谣音乐", MemoryTier::Active),
-            memory("profile", "我是工程师", MemoryTier::Profile),
+            memory("music", "用户喜欢民谣音乐", MemoryKind::Memory),
+            memory("profile", "我是工程师", MemoryKind::Memory),
         ],
         vec![],
     )
@@ -499,7 +498,7 @@ async fn deletion_while_model_runs_does_not_return_deleted_memories_or_profile()
     let result = recall.private_memory(s, "音乐偏好").await.unwrap();
     assert_eq!(result["degraded"], true);
     assert!(result["memories"].as_array().unwrap().is_empty());
-    assert!(result["profile"].as_array().unwrap().is_empty());
+    assert!(result.get("profile").is_none());
 }
 
 #[tokio::test]
@@ -532,7 +531,7 @@ async fn full_window_recall_does_not_return_generic_topic_distractors_when_model
                 memory(
                     &format!("m{i}"),
                     &format!("我的{t}学习资料每月整理一次，相关清单统一保存在书柜中。"),
-                    MemoryTier::Active,
+                    MemoryKind::Memory,
                 )
             })
             .collect(),
@@ -558,7 +557,7 @@ async fn cold_fact_larger_than_active_window_remains_recallable_without_truncati
     seed_memories(
         &store,
         &s,
-        vec![memory("cold", &text, MemoryTier::Outdated)],
+        vec![memory("cold", &text, MemoryKind::Memory)],
         vec![],
     )
     .await;
@@ -572,11 +571,9 @@ async fn cold_fact_larger_than_active_window_remains_recallable_without_truncati
     assert_eq!(response["memories"][0]["text"], text);
     assert_eq!(model.calls.load(Ordering::SeqCst), 1);
     let state = store.private(s).await.unwrap();
-    assert_eq!(state.entries[0].tier, MemoryTier::Outdated);
+    assert_eq!(state.entries[0].kind, MemoryKind::Memory);
     assert_eq!(state.entries[0].usage.recall_count, 1);
-    assert!(
-        agent_session_service::contract::memory_bytes(&state.entries, MemoryTier::Active) <= 2048
-    );
+    assert!(state.entries.len() <= agent_session_service::contract::MEMORY_ITEMS);
 }
 
 #[tokio::test]

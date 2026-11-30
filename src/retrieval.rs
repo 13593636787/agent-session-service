@@ -1,5 +1,5 @@
 //! Bounded BM25 over a memory partition, with relevance-gated decay fallback.
-use crate::{contract::MemoryEntry, tiering};
+use crate::{contract::MemoryEntry, memory};
 use std::collections::{BTreeMap, BTreeSet};
 
 const K1: f64 = 1.2;
@@ -44,12 +44,16 @@ pub fn bm25_scores(query: &str, entries: &[MemoryEntry]) -> Vec<f64> {
         .collect::<BTreeMap<_, _>>();
     let specific = frequencies
         .iter()
-        .filter(|(_, df)| **df > 0 && **df * 2 < docs.len())
+        .filter(|(_, df)| **df > 0 && **df * 2 <= docs.len())
         .map(|(term, _)| *term)
         .collect::<Vec<_>>();
     docs.iter()
         .map(|doc| {
-            if !specific.is_empty() && !specific.iter().any(|term| doc.contains(term)) {
+            // Common corpus vocabulary alone is not evidence for an answer.
+            // Small partitions have too little data for a document-frequency stop rule.
+            if (docs.len() >= 10 && specific.is_empty())
+                || (!specific.is_empty() && !specific.iter().any(|term| doc.contains(term)))
+            {
                 return 0.0;
             }
             frequencies
@@ -74,29 +78,23 @@ pub fn rank(
     now: i64,
     limit: usize,
 ) -> Vec<MemoryEntry> {
-    let eligible = entries
-        .iter()
-        .filter(|m| m.superseded_by.is_none())
-        .cloned()
-        .collect::<Vec<_>>();
-    let entries = eligible.as_slice();
     let scores = bm25_scores(query, entries);
     let max_bm25 = scores.iter().copied().fold(0.0_f64, f64::max);
     let max_log = entries
         .iter()
         .zip(&scores)
-        .filter(|(m, s)| **s > 0.0 && m.superseded_by.is_none())
-        .map(|(m, _)| tiering::log_score(m, now))
+        .filter(|(_, s)| **s > 0.0)
+        .map(|(m, _)| memory::log_score(m, now))
         .fold(f64::NEG_INFINITY, f64::max);
     let mut ranked = entries
         .iter()
         .zip(scores)
         .filter_map(|(m, bm25)| {
-            if bm25 <= 0.0 || m.superseded_by.is_some() {
+            if bm25 <= 0.0 {
                 return None;
             }
             let score = if hybrid {
-                0.7 * bm25 / max_bm25 + 0.3 * (tiering::log_score(m, now) - max_log).exp()
+                0.7 * bm25 / max_bm25 + 0.3 * (memory::log_score(m, now) - max_log).exp()
             } else {
                 bm25
             };
@@ -105,7 +103,7 @@ pub fn rank(
         .collect::<Vec<_>>();
     ranked.sort_by(|(a, x), (b, y)| {
         y.total_cmp(x)
-            .then_with(|| tiering::compare(b, a, now))
+            .then_with(|| memory::compare(b, a, now))
             .then_with(|| a.id.cmp(&b.id))
     });
     ranked
@@ -137,22 +135,19 @@ pub fn disambiguate(query: &str, selected: &mut Vec<MemoryEntry>, candidates: &[
     };
     selected.retain(|item| {
         let a = item.text.to_lowercase().chars().collect::<Vec<_>>();
-        !candidates
-            .iter()
-            .filter(|m| m.id != item.id && m.superseded_by.is_none())
-            .any(|other| {
-                let Some((left, right)) =
-                    near_identical_substitution(&a.iter().collect::<String>(), &other.text)
-                else {
-                    return false;
-                };
-                let left = left.as_str();
-                let right = right.as_str();
-                left.chars().count() >= 2
-                    && right.chars().count() >= 2
-                    && mentions(right)
-                    && !mentions(left)
-            })
+        !candidates.iter().filter(|m| m.id != item.id).any(|other| {
+            let Some((left, right)) =
+                near_identical_substitution(&a.iter().collect::<String>(), &other.text)
+            else {
+                return false;
+            };
+            let left = left.as_str();
+            let right = right.as_str();
+            left.chars().count() >= 2
+                && right.chars().count() >= 2
+                && mentions(right)
+                && !mentions(left)
+        })
     });
 }
 
@@ -186,4 +181,36 @@ pub(crate) fn near_identical_substitution(a: &str, b: &str) -> Option<(String, S
         && left.chars().all(char::is_alphanumeric)
         && right.chars().all(char::is_alphanumeric))
     .then_some((left, right))
+}
+
+/// Twenty lexical hits plus ten distinct usage-score candidates (at most thirty).
+pub fn candidates(query: &str, entries: &[MemoryEntry], now: i64) -> Vec<MemoryEntry> {
+    let mut chosen = rank(query, entries, false, now, 20);
+    let mut remaining = entries
+        .iter()
+        .filter(|m| !chosen.iter().any(|c| c.id == m.id))
+        .collect::<Vec<_>>();
+    remaining.sort_by(|a, b| memory::compare(b, a, now));
+    chosen.extend(remaining.into_iter().take(10).cloned());
+    chosen
+}
+
+/// A destructive operation needs an anchor beyond vocabulary shared by every
+/// memory in the partition. This is a conservative precondition, not proof of entailment.
+pub fn has_partition_anchor(query: &str, entries: &[MemoryEntry], index: usize) -> bool {
+    let Some(entry) = entries.get(index) else {
+        return false;
+    };
+    let terms = tokens(query).into_iter().collect::<BTreeSet<_>>();
+    let target = tokens(&entry.text);
+    let others = entries.iter().map(|m| tokens(&m.text)).collect::<Vec<_>>();
+    let shared = terms
+        .iter()
+        .filter(|term| target.contains(term))
+        .collect::<Vec<_>>();
+    shared.len() >= 2
+        || shared.iter().any(|term| {
+            entries.len() == 1
+                || others.iter().filter(|doc| doc.contains(term)).count() < entries.len()
+        })
 }

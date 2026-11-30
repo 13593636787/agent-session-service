@@ -28,7 +28,7 @@ fn memory(s: &Scope, id: &str) -> MemoryEntry {
     MemoryEntry {
         id: id.into(),
         text: format!("独立事实{id}"),
-        tier: MemoryTier::Active,
+        kind: MemoryKind::Memory,
         created_at_ms: 1,
         updated_at_ms: 1,
         last_accessed_at_ms: 1,
@@ -36,7 +36,6 @@ fn memory(s: &Scope, id: &str) -> MemoryEntry {
         source_turn_id: "t".into(),
         user_asserted: true,
         evidence: "独立事实".into(),
-        superseded_by: None,
         usage: MemoryUsage::default(),
     }
 }
@@ -233,7 +232,7 @@ async fn dead_replay_cannot_overwrite_newer_state_and_manual_review_is_revision_
         .unwrap();
     let state = store.private(s.clone()).await.unwrap();
     assert_eq!(state.entries.len(), 2);
-    assert!(state.entries.iter().all(|m| m.tier == MemoryTier::Active));
+    assert!(state.entries.iter().all(|m| m.kind == MemoryKind::Memory));
     assert_eq!(
         store.inspect_dead_job(s, id).await.unwrap()["status"],
         "resolved"

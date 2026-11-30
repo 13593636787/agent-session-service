@@ -6,9 +6,8 @@ pub const WINDOW_BYTES: usize = 4096;
 pub const NOTE_REFINED_BYTES: usize = 200;
 // A maintenance pass checks the existing note before appending one line.
 pub const NOTE_STORAGE_BYTES: usize = WINDOW_BYTES + NOTE_REFINED_BYTES + 1;
-pub const ACTIVE_MEMORY_BYTES: usize = 2048;
-pub const OUTDATED_BYTES: usize = 10240;
-pub const PROFILE_ITEMS: usize = 5;
+pub const MEMORY_ITEMS: usize = 200;
+pub const MEMORY_TEXT_BYTES: usize = 512;
 pub const MASTER_AGENT: &str = "master-agent";
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
@@ -131,10 +130,8 @@ pub struct SharedCategory {
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum MemoryTier {
-    Profile,
-    Active,
-    Outdated,
+pub enum MemoryKind {
+    Memory,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -143,7 +140,7 @@ pub struct MemoryEntry {
     pub usage: MemoryUsage,
     pub id: String,
     pub text: String,
-    pub tier: MemoryTier,
+    pub kind: MemoryKind,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
     pub last_accessed_at_ms: i64,
@@ -153,22 +150,14 @@ pub struct MemoryEntry {
     pub user_asserted: bool,
     #[serde(default)]
     pub evidence: String,
-    #[serde(default)]
-    pub superseded_by: Option<String>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct MemoryUsage {
     #[serde(default = "initial_access_count")]
     pub access_count: u64,
-    pub context_hits: u64,
-    pub last_context_hit_at_ms: Option<i64>,
     pub last_recalled_at_ms: Option<i64>,
-    pub promotion_count: u64,
-    pub demotion_count: u64,
     pub recall_count: u64,
-    pub cold_since_ms: Option<i64>,
-    pub last_promoted_at_ms: Option<i64>,
 }
 fn initial_access_count() -> u64 {
     1
@@ -177,14 +166,8 @@ impl Default for MemoryUsage {
     fn default() -> Self {
         Self {
             access_count: 1,
-            context_hits: 0,
-            last_context_hit_at_ms: None,
             last_recalled_at_ms: None,
-            promotion_count: 0,
-            demotion_count: 0,
             recall_count: 0,
-            cold_since_ms: None,
-            last_promoted_at_ms: None,
         }
     }
 }
@@ -215,13 +198,12 @@ pub struct JobSnapshot {
     pub shared: Vec<SharedCategory>,
     pub private: MemorySnapshot,
 }
-/// A bounded prefix of the public dialogue interval captured for this job.
+/// A bounded page of shared and this agent's private raw dialogue.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct DreamDialoguePage {
     pub after_seq: i64,
     pub end_seq: i64,
     pub through_seq: i64,
-    pub extraction_done: bool,
     pub messages: Vec<DreamDialogueMessage>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -259,10 +241,6 @@ pub struct SearchPlan {
 pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
-pub fn memory_bytes(entries: &[MemoryEntry], tier: MemoryTier) -> usize {
-    entries
-        .iter()
-        .filter(|m| m.tier == tier)
-        .map(|m| m.text.len() + 1)
-        .sum()
+pub fn memory_bytes(entries: &[MemoryEntry]) -> usize {
+    entries.iter().map(|m| m.text.len() + 1).sum()
 }

@@ -1,3 +1,5 @@
+> 版本说明：本文保留 v1 三层架构的历史设计或评测，不代表当前实现。当前单层 memory 以 [DESIGN](../DESIGN.md)、[SPEC](../SPEC.md) 和 [新评测报告](SINGLE_MEMORY_EVALUATION.md) 为准。
+
 # 冻结POC验证报告
 
 > 本页为 schema8 历史基线，不代表 schema9 风险改进版本的全量复测结果。最新实际验证见 [RELIABILITY_VALIDATION.md](RELIABILITY_VALIDATION.md)。

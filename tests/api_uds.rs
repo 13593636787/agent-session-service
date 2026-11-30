@@ -567,7 +567,7 @@ async fn request_body_limit_and_stale_socket_lifecycle_are_enforced() {
 #[tokio::test]
 async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scoped() {
     use agent_session_service::contract::{
-        MaintenanceUpdate, MemoryEntry, MemorySnapshot, MemoryTier, Scope, SharedUpdate,
+        MaintenanceUpdate, MemoryEntry, MemoryKind, MemorySnapshot, Scope, SharedUpdate,
     };
     use sha2::{Digest, Sha256};
     let (dir, store, _model) = setup().await;
@@ -610,7 +610,7 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
     let entry = MemoryEntry {
         id: "private-item".into(),
         text: "归档事实".into(),
-        tier: MemoryTier::Active,
+        kind: MemoryKind::Memory,
         created_at_ms: 1,
         updated_at_ms: 1,
         last_accessed_at_ms: 0,
@@ -618,7 +618,7 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
         source_turn_id: "a".into(),
         user_asserted: true,
         evidence: "记住私有归档事实".into(),
-        superseded_by: None,
+
         usage: Default::default(),
     };
     store
@@ -678,10 +678,9 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
     )
     .await;
     assert_eq!(state.0, 200);
-    assert_eq!(state.1["active"].as_array().unwrap().len(), 1);
-    assert_eq!(state.1["active_text"], "归档事实\n");
-    assert_eq!(state.1["active_bytes"], "归档事实\n".len());
-    assert_eq!(state.1["limits"]["active_bytes"], 2048);
+    assert_eq!(state.1["memory"].as_array().unwrap().len(), 1);
+    assert_eq!(state.1["content_bytes"], "归档事实\n".len());
+    assert_eq!(state.1["limits"]["memory_items"], 200);
     assert!(request(
         &master.path,
         "/v1/memory/private/state",
@@ -689,7 +688,7 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
         Some(query.clone())
     )
     .await
-    .1["active"]
+    .1["memory"]
         .as_array()
         .unwrap()
         .is_empty());
@@ -715,7 +714,7 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
             Some(query.clone())
         )
         .await
-        .1["active"]
+        .1["memory"]
             .as_array()
             .unwrap()
             .is_empty());
