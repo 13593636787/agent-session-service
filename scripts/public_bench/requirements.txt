@@ -1,0 +1,9 @@
+# Frozen Python 3.10 environment used for upstream LoCoMo F1.
+nltk==3.10.4
+regex==2026.9.29
+numpy==2.2.6
+click==8.5.1
+joblib==1.6.0
+cloudpickle==3.1.3
+defusedxml==0.7.1
+tqdm==4.70.1

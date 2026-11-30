@@ -1,0 +1,57 @@
+# Copy locally; replace allowed_uids with actual trusted agent service account UIDs.
+# Never use an untrusted client UID. Socket binds the agent_id; JSON cannot override it.
+database_path = "data/session.sqlite3"
+max_connections = 64
+request_timeout_ms = 5000
+
+[[agents]]
+agent_id = "master-agent"
+socket_path = "/run/agent-session/master.sock"
+allowed_uids = [1000]
+
+[[agents]]
+agent_id = "uclaw"
+socket_path = "/run/agent-session/uclaw.sock"
+allowed_uids = [1001]
+
+[model]
+socket_path = "/var/run/ugreen.aiconsole.public.sock"
+endpoint = "/ugreen/v1/aiconsole/openai/chat/completions"
+model = "Qwen3.5-4B-llm"
+app_id = "com.ugreen.uclaw"
+openid_env = "SESSION_MODEL_OPENID"
+max_response_bytes = 131072
+# One syntax-correction request at most, within the caller's existing deadline.
+json_repair_retries = 1
+
+[model.token_limits]
+extract_public_memory = 3072
+extract_private_memory = 3072
+note_refine = 2048
+note_compress = 2048
+note_verify = 128
+profile_stability = 2048
+profile_maintain = 256
+profile_verify = 256
+dream_consolidate = 512
+private_change_verify = 512
+cold_conflicts = 512
+cold_conflict_verify = 128
+context_relevance = 128
+search_plan = 128
+select_memory = 128
+
+[recall]
+# Entity + attribute phrases require both terms in one message.
+context_attributes = ["预算", "地点", "时间", "日期", "负责人", "截止日", "安装位置", "会议"]
+# Private memory: model wait <= timeout_ms, total budget min(timeout_ms,2000)+100ms.
+# Default total is 2100ms; use 1800 for a 1900ms internal budget and earlier fallback.
+timeout_ms = 2000
+timezone = "Asia/Shanghai"
+
+[maintenance]
+deadline_ms = 120000
+poll_ms = 1000
+# Memory worker pool (1..4), each bound to one owner/home/agent queue at a time.
+# Model maintenance concurrency uses the same limit; one separate summary worker.
+workers = 2

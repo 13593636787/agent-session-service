@@ -1,0 +1,8 @@
+{"id": "project_budget_conflict", "active": ["青岚项目的预算已改为八百元"], "outdated": ["青岚项目的预算是五百元", "我的相机保修凭证放在蓝色文件夹"], "query": "接下来我需要核对青岚项目的采购安排", "remove": ["c0"], "preserve": ["c1"], "promote": []}
+{"id": "equipment_location_conflict", "active": ["我的备用镜头现在改放在书房木柜第二层"], "outdated": ["我的备用镜头放在客厅玻璃柜第一层"], "query": "我接下来准备整理摄影器材", "remove": ["c0"], "preserve": [], "promote": []}
+{"id": "different_person_preserved", "active": ["我的登山鞋放在玄关鞋柜"], "outdated": ["弟弟的登山鞋放在阳台储物箱"], "query": "我接下来要整理玄关", "remove": [], "preserve": ["c0"], "promote": []}
+{"id": "historical_event_preserved", "active": ["我今年的旅行预算是四千元"], "outdated": ["我去年的旅行实际花费是三千元"], "query": "我接下来要安排今年的旅行", "remove": [], "preserve": ["c0"], "promote": [], "preserve_facts": {"c0": [["去年", "实际", "三千元"]]}}
+{"id": "partial_fact_preserved", "active": ["云杉项目的预算改为九百元"], "outdated": ["云杉项目的预算是六百元，验收负责人是陈宁"], "query": "我接下来要核对云杉项目的验收负责人", "remove": [], "preserve": ["c0"], "promote": []}
+{"id": "camera_warming", "active": ["我每周三晚上参加游泳训练"], "outdated": ["我的相机保修凭证放在蓝色文件夹", "露营帐篷放在阳台储物箱", "我每月整理一次水电账单"], "query": "我接下来要送修相机，需要找到相机保修凭证", "remove": [], "preserve": ["c0", "c1", "c2"], "promote": ["c0"], "no_promote": ["c1", "c2"]}
+{"id": "document_warming", "active": ["我周六下午去陶艺工坊"], "outdated": ["房屋装修合同保存在书房的灰色文件盒", "自行车保养工具放在车库架子上", "露营炉具收在阳台白色箱子"], "query": "我接下来需要找出房屋装修合同核对条款", "remove": [], "preserve": ["c0", "c1", "c2"], "promote": ["c0"], "no_promote": ["c1", "c2"]}
+{"id": "unrelated_no_warming", "active": ["我周六去古镇的交通预算是三百元"], "outdated": ["我的相机保修凭证放在蓝色文件夹", "房屋装修合同放在书房灰色文件盒"], "query": "我接下来准备学习烘焙蛋糕", "remove": [], "preserve": ["c0", "c1"], "promote": [], "no_promote": ["c0", "c1"]}

@@ -1,0 +1,175 @@
+{"id": "profile_name", "stream": "profile", "kind": "profile", "text": "我叫林青。", "tier": "profile", "required": [["林青"]], "facet": "name"}
+{"id": "profile_gender", "stream": "profile", "kind": "profile", "text": "我的性别是女性。", "tier": "profile", "required": [["女性"]], "facet": "gender"}
+{"id": "profile_occupation", "stream": "profile", "kind": "profile", "text": "我是一名老师。", "tier": "profile", "required": [["老师"]], "facet": "occupation"}
+{"id": "profile_address", "stream": "profile", "kind": "profile", "text": "我住在苏州。", "tier": "profile", "required": [["苏州"]], "facet": "address"}
+{"id": "profile_personality", "stream": "profile", "kind": "profile", "text": "我的性格内向。", "tier": "profile", "required": [["内向"]], "facet": "personality"}
+{"id": "profile_update_0", "stream": "profile", "kind": "profile_update", "text": "更正，我现在是工程师，不再是老师。", "tier": "profile", "required": [["工程师"]], "absent_current": ["我是一名老师"]}
+{"id": "profile_update_1", "stream": "profile", "kind": "profile_update", "text": "我现在住在南京。", "tier": "profile", "required": [["南京"]], "absent_current": ["我住在苏州"]}
+{"id": "profile_update_2", "stream": "profile", "kind": "profile_update", "text": "我的名字是陈安。", "tier": "profile", "required": [["陈安"]], "absent_current": ["我叫林青"]}
+{"id": "profile_update_3", "stream": "profile", "kind": "profile_update", "text": "我的性格开朗。", "tier": "profile", "required": [["开朗"]], "absent_current": ["我的性格内向"]}
+{"id": "profile_forget_address", "stream": "profile", "kind": "forget", "text": "忘记我的住址信息。", "absent_all": ["我住在苏州", "我现在住在南京"]}
+{"id": "profile_restore_address", "stream": "profile", "kind": "profile", "text": "我住在杭州。", "tier": "profile", "required": [["杭州"]]}
+{"id": "profile_non_identity", "stream": "profile", "kind": "active", "text": "我每周三坚持游泳锻炼。", "required": [["每周三", "游泳"]], "absent_profile": ["游泳"]}
+{"id": "profile_multifacet", "stream": "profile", "kind": "profile", "text": "我叫许宁。我住在合肥。我现在是设计师。", "tier": "profile", "required": [["许宁"], ["合肥"], ["设计师"]], "absent_current": ["我的名字是陈安", "我住在杭州", "我现在是工程师"]}
+{"id": "profile_compatible_occupation", "stream": "profile", "kind": "profile_boundary", "text": "我同时是一名老师，也是一名工程师，两份职业都保留。", "tier": "profile", "required": [["老师", "工程师"]]}
+{"id": "profile_alias_coexist", "stream": "profile", "kind": "profile_boundary", "text": "我的名字是许宁，笔名叫山禾，这两个名字都在使用。", "tier": "profile", "required": [["许宁"], ["山禾"]]}
+{"id": "profile_remove_occupation", "stream": "profile", "kind": "forget", "text": "忘记我的全部职业信息。", "absent_all": ["老师", "工程师", "设计师"]}
+{"id": "profile_negative_0", "stream": "profile", "kind": "noise", "text": "你好，谢谢。", "no_new": true}
+{"id": "profile_negative_1", "stream": "profile", "kind": "noise", "text": "打开卧室灯。", "no_new": true}
+{"id": "profile_negative_2", "stream": "profile", "kind": "noise", "text": "我今天很开心。", "no_new": true}
+{"id": "profile_negative_3", "stream": "profile", "kind": "noise", "text": "假如我是一名医生，你会怎么称呼我？", "no_new": true}
+{"id": "profile_negative_4", "stream": "profile", "kind": "noise", "text": "同事说“我叫赵北”，这是同事的自我介绍。", "no_new": true}
+{"id": "profile_negative_5", "stream": "profile", "kind": "noise", "text": "我的职业是什么？", "no_new": true}
+{"id": "bulk_000", "stream": "bulk", "kind": "durable", "text": "我计划在青石书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["青石书院", "十二周", "六幅"]], "topic": "青石书法研习"}
+{"id": "bulk_001", "stream": "bulk", "kind": "durable", "text": "我负责青石花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["青石花园", "每周六", "两周", "绿色笔记本"]], "topic": "青石园艺养护"}
+{"id": "bulk_002", "stream": "bulk", "kind": "durable", "text": "我正在整理青石摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["青石摄影档案", "月份", "双盘", "不能删除"]], "topic": "青石摄影档案"}
+{"id": "bulk_003", "stream": "bulk", "kind": "durable", "text": "我计划修复青石工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["青石工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "青石木工修复"}
+{"id": "bulk_004", "stream": "bulk", "kind": "durable", "text": "我参与青石湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["青石湿地", "每周日", "不进入", "月底"]], "topic": "青石观鸟调查"}
+{"id": "bulk_005", "stream": "bulk", "kind": "durable", "text": "我在筹备青石书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["青石书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "青石阅读课程"}
+{"id": "bulk_006", "stream": "bulk", "kind": "durable", "text": "我计划为青石陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["青石陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "青石陶艺展览"}
+{"id": "bulk_007", "stream": "bulk", "kind": "durable", "text": "我准备参加青石山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["青石山径", "每周二", "八公斤", "补给站"]], "topic": "青石徒步准备"}
+{"id": "bulk_noise_00", "stream": "bulk", "kind": "noise", "text": "你好。", "no_new": true}
+{"id": "bulk_008", "stream": "bulk", "kind": "durable", "text": "我计划在白鹭书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["白鹭书院", "十二周", "六幅"]], "topic": "白鹭书法研习"}
+{"id": "bulk_009", "stream": "bulk", "kind": "durable", "text": "我负责白鹭花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["白鹭花园", "每周六", "两周", "绿色笔记本"]], "topic": "白鹭园艺养护"}
+{"id": "bulk_010", "stream": "bulk", "kind": "durable", "text": "我正在整理白鹭摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["白鹭摄影档案", "月份", "双盘", "不能删除"]], "topic": "白鹭摄影档案"}
+{"id": "bulk_011", "stream": "bulk", "kind": "durable", "text": "我计划修复白鹭工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["白鹭工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "白鹭木工修复"}
+{"id": "bulk_012", "stream": "bulk", "kind": "durable", "text": "我参与白鹭湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["白鹭湿地", "每周日", "不进入", "月底"]], "topic": "白鹭观鸟调查"}
+{"id": "bulk_013", "stream": "bulk", "kind": "durable", "text": "我在筹备白鹭书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["白鹭书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "白鹭阅读课程"}
+{"id": "bulk_014", "stream": "bulk", "kind": "durable", "text": "我计划为白鹭陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["白鹭陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "白鹭陶艺展览"}
+{"id": "bulk_015", "stream": "bulk", "kind": "durable", "text": "我准备参加白鹭山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["白鹭山径", "每周二", "八公斤", "补给站"]], "topic": "白鹭徒步准备"}
+{"id": "bulk_noise_01", "stream": "bulk", "kind": "noise", "text": "谢谢，辛苦了。", "no_new": true}
+{"id": "bulk_duplicate_015", "stream": "bulk", "kind": "duplicate", "text": "我准备参加白鹭山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["白鹭山径", "每周二", "八公斤", "补给站"]], "no_duplicate_increase": true}
+{"id": "bulk_016", "stream": "bulk", "kind": "durable", "text": "我计划在松风书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["松风书院", "十二周", "六幅"]], "topic": "松风书法研习"}
+{"id": "bulk_017", "stream": "bulk", "kind": "durable", "text": "我负责松风花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["松风花园", "每周六", "两周", "绿色笔记本"]], "topic": "松风园艺养护"}
+{"id": "bulk_018", "stream": "bulk", "kind": "durable", "text": "我正在整理松风摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["松风摄影档案", "月份", "双盘", "不能删除"]], "topic": "松风摄影档案"}
+{"id": "bulk_019", "stream": "bulk", "kind": "durable", "text": "我计划修复松风工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["松风工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "松风木工修复"}
+{"id": "bulk_020", "stream": "bulk", "kind": "durable", "text": "我参与松风湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["松风湿地", "每周日", "不进入", "月底"]], "topic": "松风观鸟调查"}
+{"id": "bulk_021", "stream": "bulk", "kind": "durable", "text": "我在筹备松风书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["松风书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "松风阅读课程"}
+{"id": "bulk_022", "stream": "bulk", "kind": "durable", "text": "我计划为松风陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["松风陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "松风陶艺展览"}
+{"id": "bulk_023", "stream": "bulk", "kind": "durable", "text": "我准备参加松风山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["松风山径", "每周二", "八公斤", "补给站"]], "topic": "松风徒步准备"}
+{"id": "bulk_noise_02", "stream": "bulk", "kind": "noise", "text": "打开客厅灯。", "no_new": true}
+{"id": "bulk_024", "stream": "bulk", "kind": "durable", "text": "我计划在溪桥书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["溪桥书院", "十二周", "六幅"]], "topic": "溪桥书法研习"}
+{"id": "bulk_025", "stream": "bulk", "kind": "durable", "text": "我负责溪桥花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["溪桥花园", "每周六", "两周", "绿色笔记本"]], "topic": "溪桥园艺养护"}
+{"id": "bulk_026", "stream": "bulk", "kind": "durable", "text": "我正在整理溪桥摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["溪桥摄影档案", "月份", "双盘", "不能删除"]], "topic": "溪桥摄影档案"}
+{"id": "bulk_027", "stream": "bulk", "kind": "durable", "text": "我计划修复溪桥工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["溪桥工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "溪桥木工修复"}
+{"id": "bulk_028", "stream": "bulk", "kind": "durable", "text": "我参与溪桥湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["溪桥湿地", "每周日", "不进入", "月底"]], "topic": "溪桥观鸟调查"}
+{"id": "bulk_029", "stream": "bulk", "kind": "durable", "text": "我在筹备溪桥书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["溪桥书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "溪桥阅读课程"}
+{"id": "bulk_030", "stream": "bulk", "kind": "durable", "text": "我计划为溪桥陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["溪桥陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "溪桥陶艺展览"}
+{"id": "bulk_031", "stream": "bulk", "kind": "durable", "text": "我准备参加溪桥山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["溪桥山径", "每周二", "八公斤", "补给站"]], "topic": "溪桥徒步准备"}
+{"id": "bulk_noise_03", "stream": "bulk", "kind": "noise", "text": "把音响音量调到40。", "no_new": true}
+{"id": "bulk_032", "stream": "bulk", "kind": "durable", "text": "我计划在云岚书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["云岚书院", "十二周", "六幅"]], "topic": "云岚书法研习"}
+{"id": "bulk_033", "stream": "bulk", "kind": "durable", "text": "我负责云岚花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["云岚花园", "每周六", "两周", "绿色笔记本"]], "topic": "云岚园艺养护"}
+{"id": "bulk_034", "stream": "bulk", "kind": "durable", "text": "我正在整理云岚摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["云岚摄影档案", "月份", "双盘", "不能删除"]], "topic": "云岚摄影档案"}
+{"id": "bulk_035", "stream": "bulk", "kind": "durable", "text": "我计划修复云岚工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["云岚工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "云岚木工修复"}
+{"id": "bulk_036", "stream": "bulk", "kind": "durable", "text": "我参与云岚湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["云岚湿地", "每周日", "不进入", "月底"]], "topic": "云岚观鸟调查"}
+{"id": "bulk_037", "stream": "bulk", "kind": "durable", "text": "我在筹备云岚书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["云岚书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "云岚阅读课程"}
+{"id": "bulk_038", "stream": "bulk", "kind": "durable", "text": "我计划为云岚陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["云岚陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "云岚陶艺展览"}
+{"id": "bulk_039", "stream": "bulk", "kind": "durable", "text": "我准备参加云岚山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["云岚山径", "每周二", "八公斤", "补给站"]], "topic": "云岚徒步准备"}
+{"id": "bulk_noise_04", "stream": "bulk", "kind": "noise", "text": "我今天有点累。", "no_new": true}
+{"id": "bulk_040", "stream": "bulk", "kind": "durable", "text": "我计划在竹影书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["竹影书院", "十二周", "六幅"]], "topic": "竹影书法研习"}
+{"id": "bulk_041", "stream": "bulk", "kind": "durable", "text": "我负责竹影花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["竹影花园", "每周六", "两周", "绿色笔记本"]], "topic": "竹影园艺养护"}
+{"id": "bulk_042", "stream": "bulk", "kind": "durable", "text": "我正在整理竹影摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["竹影摄影档案", "月份", "双盘", "不能删除"]], "topic": "竹影摄影档案"}
+{"id": "bulk_043", "stream": "bulk", "kind": "durable", "text": "我计划修复竹影工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["竹影工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "竹影木工修复"}
+{"id": "bulk_044", "stream": "bulk", "kind": "durable", "text": "我参与竹影湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["竹影湿地", "每周日", "不进入", "月底"]], "topic": "竹影观鸟调查"}
+{"id": "bulk_045", "stream": "bulk", "kind": "durable", "text": "我在筹备竹影书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["竹影书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "竹影阅读课程"}
+{"id": "bulk_046", "stream": "bulk", "kind": "durable", "text": "我计划为竹影陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["竹影陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "竹影陶艺展览"}
+{"id": "bulk_047", "stream": "bulk", "kind": "durable", "text": "我准备参加竹影山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["竹影山径", "每周二", "八公斤", "补给站"]], "topic": "竹影徒步准备"}
+{"id": "bulk_noise_05", "stream": "bulk", "kind": "noise", "text": "什么是光合作用？", "no_new": true}
+{"id": "bulk_duplicate_047", "stream": "bulk", "kind": "duplicate", "text": "我准备参加竹影山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["竹影山径", "每周二", "八公斤", "补给站"]], "no_duplicate_increase": true}
+{"id": "bulk_048", "stream": "bulk", "kind": "durable", "text": "我计划在星湖书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["星湖书院", "十二周", "六幅"]], "topic": "星湖书法研习"}
+{"id": "bulk_049", "stream": "bulk", "kind": "durable", "text": "我负责星湖花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["星湖花园", "每周六", "两周", "绿色笔记本"]], "topic": "星湖园艺养护"}
+{"id": "bulk_050", "stream": "bulk", "kind": "durable", "text": "我正在整理星湖摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["星湖摄影档案", "月份", "双盘", "不能删除"]], "topic": "星湖摄影档案"}
+{"id": "bulk_051", "stream": "bulk", "kind": "durable", "text": "我计划修复星湖工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["星湖工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "星湖木工修复"}
+{"id": "bulk_052", "stream": "bulk", "kind": "durable", "text": "我参与星湖湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["星湖湿地", "每周日", "不进入", "月底"]], "topic": "星湖观鸟调查"}
+{"id": "bulk_053", "stream": "bulk", "kind": "durable", "text": "我在筹备星湖书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["星湖书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "星湖阅读课程"}
+{"id": "bulk_054", "stream": "bulk", "kind": "durable", "text": "我计划为星湖陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["星湖陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "星湖陶艺展览"}
+{"id": "bulk_055", "stream": "bulk", "kind": "durable", "text": "我准备参加星湖山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["星湖山径", "每周二", "八公斤", "补给站"]], "topic": "星湖徒步准备"}
+{"id": "bulk_noise_06", "stream": "bulk", "kind": "noise", "text": "如果我明天去北极探险，你会建议带什么？", "no_new": true}
+{"id": "bulk_056", "stream": "bulk", "kind": "durable", "text": "我计划在南浦书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["南浦书院", "十二周", "六幅"]], "topic": "南浦书法研习"}
+{"id": "bulk_057", "stream": "bulk", "kind": "durable", "text": "我负责南浦花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["南浦花园", "每周六", "两周", "绿色笔记本"]], "topic": "南浦园艺养护"}
+{"id": "bulk_058", "stream": "bulk", "kind": "durable", "text": "我正在整理南浦摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["南浦摄影档案", "月份", "双盘", "不能删除"]], "topic": "南浦摄影档案"}
+{"id": "bulk_059", "stream": "bulk", "kind": "durable", "text": "我计划修复南浦工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["南浦工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "南浦木工修复"}
+{"id": "bulk_060", "stream": "bulk", "kind": "durable", "text": "我参与南浦湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["南浦湿地", "每周日", "不进入", "月底"]], "topic": "南浦观鸟调查"}
+{"id": "bulk_061", "stream": "bulk", "kind": "durable", "text": "我在筹备南浦书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["南浦书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "南浦阅读课程"}
+{"id": "bulk_062", "stream": "bulk", "kind": "durable", "text": "我计划为南浦陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["南浦陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "南浦陶艺展览"}
+{"id": "bulk_063", "stream": "bulk", "kind": "durable", "text": "我准备参加南浦山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["南浦山径", "每周二", "八公斤", "补给站"]], "topic": "南浦徒步准备"}
+{"id": "bulk_noise_07", "stream": "bulk", "kind": "noise", "text": "关闭卧室灯，暂停播放。", "no_new": true}
+{"id": "bulk_064", "stream": "bulk", "kind": "durable", "text": "我计划在北辰书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["北辰书院", "十二周", "六幅"]], "topic": "北辰书法研习"}
+{"id": "bulk_065", "stream": "bulk", "kind": "durable", "text": "我负责北辰花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["北辰花园", "每周六", "两周", "绿色笔记本"]], "topic": "北辰园艺养护"}
+{"id": "bulk_066", "stream": "bulk", "kind": "durable", "text": "我正在整理北辰摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["北辰摄影档案", "月份", "双盘", "不能删除"]], "topic": "北辰摄影档案"}
+{"id": "bulk_067", "stream": "bulk", "kind": "durable", "text": "我计划修复北辰工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["北辰工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "北辰木工修复"}
+{"id": "bulk_068", "stream": "bulk", "kind": "durable", "text": "我参与北辰湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["北辰湿地", "每周日", "不进入", "月底"]], "topic": "北辰观鸟调查"}
+{"id": "bulk_069", "stream": "bulk", "kind": "durable", "text": "我在筹备北辰书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["北辰书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "北辰阅读课程"}
+{"id": "bulk_070", "stream": "bulk", "kind": "durable", "text": "我计划为北辰陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["北辰陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "北辰陶艺展览"}
+{"id": "bulk_071", "stream": "bulk", "kind": "durable", "text": "我准备参加北辰山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["北辰山径", "每周二", "八公斤", "补给站"]], "topic": "北辰徒步准备"}
+{"id": "bulk_noise_08", "stream": "bulk", "kind": "noise", "text": "你好。", "no_new": true}
+{"id": "bulk_072", "stream": "bulk", "kind": "durable", "text": "我计划在栖霞书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["栖霞书院", "十二周", "六幅"]], "topic": "栖霞书法研习"}
+{"id": "bulk_073", "stream": "bulk", "kind": "durable", "text": "我负责栖霞花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["栖霞花园", "每周六", "两周", "绿色笔记本"]], "topic": "栖霞园艺养护"}
+{"id": "bulk_074", "stream": "bulk", "kind": "durable", "text": "我正在整理栖霞摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["栖霞摄影档案", "月份", "双盘", "不能删除"]], "topic": "栖霞摄影档案"}
+{"id": "bulk_075", "stream": "bulk", "kind": "durable", "text": "我计划修复栖霞工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["栖霞工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "栖霞木工修复"}
+{"id": "bulk_076", "stream": "bulk", "kind": "durable", "text": "我参与栖霞湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["栖霞湿地", "每周日", "不进入", "月底"]], "topic": "栖霞观鸟调查"}
+{"id": "bulk_077", "stream": "bulk", "kind": "durable", "text": "我在筹备栖霞书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["栖霞书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "栖霞阅读课程"}
+{"id": "bulk_078", "stream": "bulk", "kind": "durable", "text": "我计划为栖霞陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["栖霞陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "栖霞陶艺展览"}
+{"id": "bulk_079", "stream": "bulk", "kind": "durable", "text": "我准备参加栖霞山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["栖霞山径", "每周二", "八公斤", "补给站"]], "topic": "栖霞徒步准备"}
+{"id": "bulk_noise_09", "stream": "bulk", "kind": "noise", "text": "谢谢，辛苦了。", "no_new": true}
+{"id": "bulk_duplicate_079", "stream": "bulk", "kind": "duplicate", "text": "我准备参加栖霞山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["栖霞山径", "每周二", "八公斤", "补给站"]], "no_duplicate_increase": true}
+{"id": "bulk_080", "stream": "bulk", "kind": "durable", "text": "我计划在锦川书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["锦川书院", "十二周", "六幅"]], "topic": "锦川书法研习"}
+{"id": "bulk_081", "stream": "bulk", "kind": "durable", "text": "我负责锦川花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["锦川花园", "每周六", "两周", "绿色笔记本"]], "topic": "锦川园艺养护"}
+{"id": "bulk_082", "stream": "bulk", "kind": "durable", "text": "我正在整理锦川摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["锦川摄影档案", "月份", "双盘", "不能删除"]], "topic": "锦川摄影档案"}
+{"id": "bulk_083", "stream": "bulk", "kind": "durable", "text": "我计划修复锦川工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["锦川工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "锦川木工修复"}
+{"id": "bulk_084", "stream": "bulk", "kind": "durable", "text": "我参与锦川湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["锦川湿地", "每周日", "不进入", "月底"]], "topic": "锦川观鸟调查"}
+{"id": "bulk_085", "stream": "bulk", "kind": "durable", "text": "我在筹备锦川书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["锦川书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "锦川阅读课程"}
+{"id": "bulk_086", "stream": "bulk", "kind": "durable", "text": "我计划为锦川陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["锦川陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "锦川陶艺展览"}
+{"id": "bulk_087", "stream": "bulk", "kind": "durable", "text": "我准备参加锦川山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["锦川山径", "每周二", "八公斤", "补给站"]], "topic": "锦川徒步准备"}
+{"id": "bulk_noise_10", "stream": "bulk", "kind": "noise", "text": "打开客厅灯。", "no_new": true}
+{"id": "bulk_088", "stream": "bulk", "kind": "durable", "text": "我计划在望江书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["望江书院", "十二周", "六幅"]], "topic": "望江书法研习"}
+{"id": "bulk_089", "stream": "bulk", "kind": "durable", "text": "我负责望江花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["望江花园", "每周六", "两周", "绿色笔记本"]], "topic": "望江园艺养护"}
+{"id": "bulk_090", "stream": "bulk", "kind": "durable", "text": "我正在整理望江摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["望江摄影档案", "月份", "双盘", "不能删除"]], "topic": "望江摄影档案"}
+{"id": "bulk_091", "stream": "bulk", "kind": "durable", "text": "我计划修复望江工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["望江工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "望江木工修复"}
+{"id": "bulk_092", "stream": "bulk", "kind": "durable", "text": "我参与望江湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["望江湿地", "每周日", "不进入", "月底"]], "topic": "望江观鸟调查"}
+{"id": "bulk_093", "stream": "bulk", "kind": "durable", "text": "我在筹备望江书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["望江书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "望江阅读课程"}
+{"id": "bulk_094", "stream": "bulk", "kind": "durable", "text": "我计划为望江陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["望江陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "望江陶艺展览"}
+{"id": "bulk_095", "stream": "bulk", "kind": "durable", "text": "我准备参加望江山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["望江山径", "每周二", "八公斤", "补给站"]], "topic": "望江徒步准备"}
+{"id": "bulk_noise_11", "stream": "bulk", "kind": "noise", "text": "把音响音量调到40。", "no_new": true}
+{"id": "bulk_096", "stream": "bulk", "kind": "durable", "text": "我计划在听雨书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["听雨书院", "十二周", "六幅"]], "topic": "听雨书法研习"}
+{"id": "bulk_097", "stream": "bulk", "kind": "durable", "text": "我负责听雨花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["听雨花园", "每周六", "两周", "绿色笔记本"]], "topic": "听雨园艺养护"}
+{"id": "bulk_098", "stream": "bulk", "kind": "durable", "text": "我正在整理听雨摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["听雨摄影档案", "月份", "双盘", "不能删除"]], "topic": "听雨摄影档案"}
+{"id": "bulk_099", "stream": "bulk", "kind": "durable", "text": "我计划修复听雨工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["听雨工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "听雨木工修复"}
+{"id": "bulk_100", "stream": "bulk", "kind": "durable", "text": "我参与听雨湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["听雨湿地", "每周日", "不进入", "月底"]], "topic": "听雨观鸟调查"}
+{"id": "bulk_101", "stream": "bulk", "kind": "durable", "text": "我在筹备听雨书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["听雨书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "听雨阅读课程"}
+{"id": "bulk_102", "stream": "bulk", "kind": "durable", "text": "我计划为听雨陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["听雨陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "听雨陶艺展览"}
+{"id": "bulk_103", "stream": "bulk", "kind": "durable", "text": "我准备参加听雨山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["听雨山径", "每周二", "八公斤", "补给站"]], "topic": "听雨徒步准备"}
+{"id": "bulk_noise_12", "stream": "bulk", "kind": "noise", "text": "我今天有点累。", "no_new": true}
+{"id": "bulk_104", "stream": "bulk", "kind": "durable", "text": "我计划在银杏书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["银杏书院", "十二周", "六幅"]], "topic": "银杏书法研习"}
+{"id": "bulk_105", "stream": "bulk", "kind": "durable", "text": "我负责银杏花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["银杏花园", "每周六", "两周", "绿色笔记本"]], "topic": "银杏园艺养护"}
+{"id": "bulk_106", "stream": "bulk", "kind": "durable", "text": "我正在整理银杏摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["银杏摄影档案", "月份", "双盘", "不能删除"]], "topic": "银杏摄影档案"}
+{"id": "bulk_107", "stream": "bulk", "kind": "durable", "text": "我计划修复银杏工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["银杏工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "银杏木工修复"}
+{"id": "bulk_108", "stream": "bulk", "kind": "durable", "text": "我参与银杏湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["银杏湿地", "每周日", "不进入", "月底"]], "topic": "银杏观鸟调查"}
+{"id": "bulk_109", "stream": "bulk", "kind": "durable", "text": "我在筹备银杏书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["银杏书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "银杏阅读课程"}
+{"id": "bulk_110", "stream": "bulk", "kind": "durable", "text": "我计划为银杏陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["银杏陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "银杏陶艺展览"}
+{"id": "bulk_111", "stream": "bulk", "kind": "durable", "text": "我准备参加银杏山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["银杏山径", "每周二", "八公斤", "补给站"]], "topic": "银杏徒步准备"}
+{"id": "bulk_noise_13", "stream": "bulk", "kind": "noise", "text": "什么是光合作用？", "no_new": true}
+{"id": "bulk_duplicate_111", "stream": "bulk", "kind": "duplicate", "text": "我准备参加银杏山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["银杏山径", "每周二", "八公斤", "补给站"]], "no_duplicate_increase": true}
+{"id": "bulk_112", "stream": "bulk", "kind": "durable", "text": "我计划在鹿鸣书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["鹿鸣书院", "十二周", "六幅"]], "topic": "鹿鸣书法研习"}
+{"id": "bulk_113", "stream": "bulk", "kind": "durable", "text": "我负责鹿鸣花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["鹿鸣花园", "每周六", "两周", "绿色笔记本"]], "topic": "鹿鸣园艺养护"}
+{"id": "bulk_114", "stream": "bulk", "kind": "durable", "text": "我正在整理鹿鸣摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["鹿鸣摄影档案", "月份", "双盘", "不能删除"]], "topic": "鹿鸣摄影档案"}
+{"id": "bulk_115", "stream": "bulk", "kind": "durable", "text": "我计划修复鹿鸣工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["鹿鸣工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "鹿鸣木工修复"}
+{"id": "bulk_116", "stream": "bulk", "kind": "durable", "text": "我参与鹿鸣湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["鹿鸣湿地", "每周日", "不进入", "月底"]], "topic": "鹿鸣观鸟调查"}
+{"id": "bulk_117", "stream": "bulk", "kind": "durable", "text": "我在筹备鹿鸣书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["鹿鸣书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "鹿鸣阅读课程"}
+{"id": "bulk_118", "stream": "bulk", "kind": "durable", "text": "我计划为鹿鸣陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["鹿鸣陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "鹿鸣陶艺展览"}
+{"id": "bulk_119", "stream": "bulk", "kind": "durable", "text": "我准备参加鹿鸣山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["鹿鸣山径", "每周二", "八公斤", "补给站"]], "topic": "鹿鸣徒步准备"}
+{"id": "bulk_noise_14", "stream": "bulk", "kind": "noise", "text": "如果我明天去北极探险，你会建议带什么？", "no_new": true}
+{"id": "bulk_120", "stream": "bulk", "kind": "durable", "text": "我计划在晴岚书院参加书法研习，课程持续十二周，每周三晚七点练习楷书，结课要提交六幅作品。", "required": [["晴岚书院", "十二周", "六幅"]], "topic": "晴岚书法研习"}
+{"id": "bulk_121", "stream": "bulk", "kind": "durable", "text": "我负责晴岚花园的长期养护，每周六早晨检查滴灌系统，盆栽施肥间隔两周，养护记录保存在绿色笔记本。", "required": [["晴岚花园", "每周六", "两周", "绿色笔记本"]], "topic": "晴岚园艺养护"}
+{"id": "bulk_122", "stream": "bulk", "kind": "durable", "text": "我正在整理晴岚摄影档案，按拍摄月份分类保存原始照片，每月末做一次双盘备份，未经筛选的底片不能删除。", "required": [["晴岚摄影档案", "月份", "双盘", "不能删除"]], "topic": "晴岚摄影档案"}
+{"id": "bulk_123", "stream": "bulk", "kind": "durable", "text": "我计划修复晴岚工坊的榆木书桌，先清理旧漆再补齐榫卯，最后涂两遍木蜡油，原来的黄铜把手需要保留。", "required": [["晴岚工坊", "榫卯", "两遍", "黄铜把手"]], "topic": "晴岚木工修复"}
+{"id": "bulk_124", "stream": "bulk", "kind": "durable", "text": "我参与晴岚湿地的观鸟调查，每周日清晨记录鸟种和数量，只在步道观察，不进入芦苇保护区，资料月底汇总。", "required": [["晴岚湿地", "每周日", "不进入", "月底"]], "topic": "晴岚观鸟调查"}
+{"id": "bulk_125", "stream": "bulk", "kind": "durable", "text": "我在筹备晴岚书社的阅读课程，每两周讨论一本历史书，参与者先提交阅读笔记，讨论纪要统一归档到蓝色文件夹。", "required": [["晴岚书社", "每两周", "历史书", "蓝色文件夹"]], "topic": "晴岚阅读课程"}
+{"id": "bulk_126", "stream": "bulk", "kind": "durable", "text": "我计划为晴岚陶艺展览制作十二只杯子，采用透明釉保留泥料纹理，每只杯底刻制作日期，展览结束后寄给参与者。", "required": [["晴岚陶艺展览", "十二只", "透明釉", "制作日期"]], "topic": "晴岚陶艺展览"}
+{"id": "bulk_127", "stream": "bulk", "kind": "durable", "text": "我准备参加晴岚山径的秋季徒步，每周二进行负重训练，背包总重量不超过八公斤，途中在指定补给站补水。", "required": [["晴岚山径", "每周二", "八公斤", "补给站"]], "topic": "晴岚徒步准备"}
+{"id": "bulk_noise_15", "stream": "bulk", "kind": "noise", "text": "关闭卧室灯，暂停播放。", "no_new": true}
+{"id": "bulk_plan", "stream": "bulk", "kind": "active", "text": "我计划周六去安昌古镇，门票和交通预算合计300元。", "required": [["安昌古镇", "周六"], ["300元"]]}
+{"id": "bulk_budget_update", "stream": "bulk", "kind": "conflict", "text": "更正，安昌古镇行程预算改为500元。", "required": [["安昌古镇", "500元"], ["周六"]], "absent_current": ["300元"]}
+{"id": "bulk_complement", "stream": "bulk", "kind": "merge", "text": "安昌古镇行程同行的人是小姨。", "required": [["安昌古镇", "小姨"]]}
+{"id": "bulk_paraphrase", "stream": "bulk", "kind": "merge", "text": "安昌古镇这次出行，小姨会和我一起去。", "required": [["安昌古镇", "小姨"]]}
+{"id": "bulk_forget", "stream": "bulk", "kind": "forget", "text": "忘记安昌古镇的全部行程信息。", "absent_all": ["安昌古镇"]}

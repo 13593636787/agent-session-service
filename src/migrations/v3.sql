@@ -1,0 +1,2 @@
+BEGIN IMMEDIATE;
+ALTER TABLE private_memories ADD COLUMN usage_json TEXT NOT NULL DEFAULT '{}';

@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1970" viewBox="0 0 2400 1970" role="img" aria-labelledby="arch-title arch-desc">
+<title id="arch-title">agent-session-service：上下文与三层记忆全生命周期架构</title>
+<desc id="arch-desc">可信UDS入口保存消息并排队。左侧公共上下文双阶段笔记与私有跨天SQL召回；右侧公共六类记忆和profile、active、outdated三层。Dream通过公共原话游标进行合并、冲突复核和冷项升级。时间衰退评分管理容量；BM25筛冷候选，模型失败时与衰退分按0.7和0.3融合召回。所有语义角色共用端侧Qwen3.5-4B，SQLite保存状态。</desc>
+<defs>
+<marker id="arrow-line" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#ccd7e3"/></marker>
+<marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2563ae"/></marker>
+<marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#087d78"/></marker>
+<marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#7352a3"/></marker>
+<marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#a66412"/></marker>
+<marker id="arrow-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#52657a"/></marker>
+</defs><g font-family="Noto Sans SC,DejaVu Sans,Arial,sans-serif">
+<rect x="0" y="0" width="2400" height="1970" rx="0" fill="#f3f6fa"/>
+<rect x="60" y="48" width="7" height="84" rx="3" fill="#087d78"/>
+<text x="88" y="88" font-size="48" fill="#142b43" font-weight="600" text-anchor="start">agent-session-service</text>
+<text x="88" y="128" font-size="28" fill="#52657a" font-weight="400" text-anchor="start">从对话到记忆，再回到下一次对话</text>
+<rect x="1700" y="57" width="280" height="34" rx="10" fill="#eaf2fc"/>
+<text x="1840.0" y="81" font-size="18" fill="#2563ae" font-weight="600" text-anchor="middle">HTTP / JSON over UDS</text>
+<rect x="2000" y="57" width="340" height="34" rx="10" fill="#f2edfa"/>
+<text x="2170.0" y="81" font-size="18" fill="#7352a3" font-weight="600" text-anchor="middle">端侧 Qwen3.5-4B</text>
+<text x="2340" y="128" font-size="22" fill="#52657a" font-weight="400" text-anchor="end">上下文保留过程 · 记忆沉淀事实 · 程序控制边界</text>
+<rect x="60" y="170" width="2280" height="118" rx="24" fill="#142b43"/>
+<text x="90" y="214" font-size="29" fill="#ffffff" font-weight="600" text-anchor="start">Master · HA · UClaw</text>
+<text x="90" y="254" font-size="22" fill="#c4d6e9" font-weight="400" text-anchor="start">各 Agent 使用专属 UDS 入口</text>
+<text x="600" y="214" font-size="29" fill="#ffffff" font-weight="600" text-anchor="start">可信身份与隔离</text>
+<text x="600" y="254" font-size="22" fill="#c4d6e9" font-weight="400" text-anchor="start">owner / home / thread / agent</text>
+<text x="1190" y="214" font-size="29" fill="#ffffff" font-weight="600" text-anchor="start">原始消息 + 分区队列</text>
+<text x="1190" y="254" font-size="22" fill="#c4d6e9" font-weight="400" text-anchor="start">owner / home / agent 公平调度</text>
+<text x="1780" y="214" font-size="29" fill="#ffffff" font-weight="600" text-anchor="start">user 优先 · final 兜底</text>
+<text x="1780" y="254" font-size="22" fill="#c4d6e9" font-weight="400" text-anchor="start">已提取打标；工具轨迹仅记录</text>
+<path d="M511,225 h48" fill="none" stroke="#ccd7e3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-line)"/>
+<path d="M1095,225 h48" fill="none" stroke="#ccd7e3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-line)"/>
+<path d="M1685,225 h48" fill="none" stroke="#ccd7e3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-line)"/>
+<path d="M390,288 V324" fill="none" stroke="#2563ae" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+<path d="M1545,288 V324" fill="none" stroke="#087d78" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<g id="context-region">
+<rect x="60" y="324" width="660" height="1084" rx="26" fill="#ffffff" stroke="#ccd7e3" stroke-width="1.5"/>
+<rect x="82" y="346" width="46" height="42" rx="13" fill="#2563ae"/>
+<text x="105" y="375" font-size="23" fill="#ffffff" font-weight="600" text-anchor="middle">01</text>
+<text x="145" y="375" font-size="30" fill="#142b43" font-weight="600" text-anchor="start">上下文管理</text>
+<text x="696" y="374" font-size="20" fill="#52657a" font-weight="400" text-anchor="end">按 thread 隔离</text>
+<rect x="84" y="408" width="612" height="132" rx="17" fill="#eaf2fc"/>
+<rect x="84" y="427" width="4" height="94" rx="2" fill="#2563ae"/>
+<text x="106" y="448" font-size="25" fill="#2563ae" font-weight="600" text-anchor="start">公共上下文</text>
+<text x="106" y="485" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">master-agent：用户原话 / 澄清 / 统一回复</text>
+<text x="106" y="517" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">owner + home + thread</text>
+<rect x="84" y="554" width="612" height="200" rx="17" fill="#eaf2fc"/>
+<text x="108" y="589" font-size="25" fill="#2563ae" font-weight="600" text-anchor="start">异步日常笔记 · 两个角色顺序协作</text>
+<rect x="108" y="608" width="264" height="80" rx="12" fill="#ffffff"/>
+<text x="122" y="639" font-size="20" fill="#142b43" font-weight="600" text-anchor="start">① 旧笔记 &gt;4KB 先压缩</text>
+<text x="122" y="670" font-size="19" fill="#52657a" font-weight="400" text-anchor="start">压缩目标 ≤3KB（含标题）</text>
+<path d="M380,647 H401" fill="none" stroke="#2563ae" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+<rect x="414" y="608" width="258" height="80" rx="12" fill="#ffffff"/>
+<text x="428" y="639" font-size="20" fill="#142b43" font-weight="600" text-anchor="start">② 当前轮精炼后追加</text>
+<text x="428" y="670" font-size="19" fill="#52657a" font-weight="400" text-anchor="start">过滤噪声 · 每轮 ≤200B</text>
+<text x="108" y="722" font-size="24" fill="#2563ae" font-weight="600" text-anchor="start">读取：滚动笔记 + 最近 2 轮完整对话</text>
+<text x="108" y="781" font-size="20" fill="#52657a" font-weight="400" text-anchor="start">4KB 为压缩触发值；追加后硬上限 4297B</text>
+<path d="M84,808 H696" fill="none" stroke="#ccd7e3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="108" y="853" font-size="28" fill="#2563ae" font-weight="600" text-anchor="start">私有上下文</text>
+<text x="108" y="888" font-size="21" fill="#52657a" font-weight="400" text-anchor="start">owner + home + thread + agent</text>
+<rect x="84" y="909" width="612" height="112" rx="17" fill="#eaf2fc"/>
+<rect x="84" y="928" width="4" height="74" rx="2" fill="#2563ae"/>
+<text x="106" y="949" font-size="25" fill="#2563ae" font-weight="600" text-anchor="start">原始 user / assistant / tool</text>
+<text x="106" y="986" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">recent：直接返回最近 N 个完整轮次</text>
+<path d="M390,1021 V1045" fill="none" stroke="#2563ae" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+<rect x="84" y="1053" width="612" height="112" rx="17" fill="#eaf2fc"/>
+<rect x="84" y="1072" width="4" height="74" rx="2" fill="#2563ae"/>
+<text x="106" y="1093" font-size="25" fill="#2563ae" font-weight="600" text-anchor="start">跨天精确检索 · search</text>
+<text x="106" y="1130" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">query + 最近 3 轮 → Qwen 日期 / 关键词计划</text>
+<path d="M390,1165 V1187" fill="none" stroke="#2563ae" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+<rect x="84" y="1195" width="612" height="114" rx="17" fill="#eaf2fc"/>
+<text x="108" y="1232" font-size="25" fill="#2563ae" font-weight="600" text-anchor="start">程序日历定位 + 参数化 SQL 查询</text>
+<text x="108" y="1269" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">“上周” 精确周范围  /  “上月5号” 精确日期</text>
+<path d="M390,1309 V1330" fill="none" stroke="#2563ae" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+<text x="390" y="1360" font-size="24" fill="#2563ae" font-weight="600" text-anchor="middle">命中消息 → 完整轮次 → 按时间排序</text>
+<text x="390" y="1390" font-size="20" fill="#52657a" font-weight="400" text-anchor="middle">默认 ≤10 轮且 content ≤4KB；不截断整轮</text>
+</g>
+<g id="memory-region">
+<rect x="750" y="324" width="1590" height="1084" rx="26" fill="#ffffff" stroke="#ccd7e3" stroke-width="1.5"/>
+<rect x="772" y="346" width="46" height="42" rx="13" fill="#087d78"/>
+<text x="795" y="375" font-size="23" fill="#ffffff" font-weight="600" text-anchor="middle">02</text>
+<text x="835" y="375" font-size="30" fill="#142b43" font-weight="600" text-anchor="start">记忆管理</text>
+<text x="2316" y="374" font-size="20" fill="#52657a" font-weight="400" text-anchor="end">跨 thread 复用 · 公私提取物理分离</text>
+<rect x="774" y="408" width="1542" height="171" rx="17" fill="#e8f6f2"/>
+<text x="798" y="445" font-size="28" fill="#087d78" font-weight="600" text-anchor="start">公共记忆</text>
+<text x="960" y="444" font-size="22" fill="#52657a" font-weight="400" text-anchor="start">master-agent 唯一写者 · owner + home</text>
+<rect x="798" y="463" width="226" height="39" rx="10" fill="#ffffff"/>
+<text x="911" y="490" font-size="21" fill="#087d78" font-weight="500" text-anchor="middle">设备别名映射</text>
+<rect x="1047" y="463" width="226" height="39" rx="10" fill="#ffffff"/>
+<text x="1160" y="490" font-size="21" fill="#087d78" font-weight="500" text-anchor="middle">澄清默认</text>
+<rect x="1296" y="463" width="226" height="39" rx="10" fill="#ffffff"/>
+<text x="1409" y="490" font-size="21" fill="#087d78" font-weight="500" text-anchor="middle">影视 / 音乐偏好</text>
+<rect x="1545" y="463" width="226" height="39" rx="10" fill="#ffffff"/>
+<text x="1658" y="490" font-size="21" fill="#087d78" font-weight="500" text-anchor="middle">默认音量</text>
+<rect x="1794" y="463" width="226" height="39" rx="10" fill="#ffffff"/>
+<text x="1907" y="490" font-size="21" fill="#087d78" font-weight="500" text-anchor="middle">语种偏好</text>
+<rect x="2043" y="463" width="226" height="39" rx="10" fill="#ffffff"/>
+<text x="2156" y="490" font-size="21" fill="#087d78" font-weight="500" text-anchor="middle">回复风格</text>
+<text x="798" y="535" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">读取同类已有记忆 → Qwen 提取与更新 → schema / 证据校验 → 按类别原子提交</text>
+<text x="798" y="567" font-size="21" fill="#087d78" font-weight="400" text-anchor="start">零模型召回 → 为 HA grounding 提供名称 / 默认线索；仍须校验 catalog、权限与歧义</text>
+<rect x="774" y="600" width="1542" height="130" rx="17" fill="#f2edfa"/>
+<text x="798" y="639" font-size="28" fill="#7352a3" font-weight="600" text-anchor="start">私有记忆提取</text>
+<text x="1028" y="638" font-size="22" fill="#52657a" font-weight="400" text-anchor="start">其他 agent · owner + home + agent</text>
+<text x="798" y="679" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">当前消息 + 已有 profile / active → 一次精炼、去重、冲突更新或遗忘 → 证据审核 → 应用变更</text>
+<text x="798" y="710" font-size="21" fill="#52657a" font-weight="400" text-anchor="start">有界提案 · 不照抄长原文 · 记忆、user 标记与维护状态在提交时保持一致</text>
+<path d="M1540,730 V772" fill="none" stroke="#7352a3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)"/>
+<text x="1600" y="759" font-size="19" fill="#7352a3" font-weight="400" text-anchor="start">进入分层维护</text>
+<rect x="800" y="782" width="420" height="184" rx="17" fill="#f2edfa"/>
+<rect x="800" y="801" width="4" height="146" rx="2" fill="#7352a3"/>
+<text x="822" y="822" font-size="25" fill="#7352a3" font-weight="600" text-anchor="start">PROFILE · 稳定画像</text>
+<text x="822" y="859" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">长期身份 / 稳定习惯 / 开放语义</text>
+<text x="822" y="891" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">Dream 提案 + 稳定性证据审核</text>
+<text x="822" y="923" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">≤5 条 · 合计 ≤4KB</text>
+<rect x="1330" y="782" width="420" height="184" rx="17" fill="#e8f6f2"/>
+<rect x="1330" y="801" width="4" height="146" rx="2" fill="#087d78"/>
+<text x="1352" y="822" font-size="25" fill="#087d78" font-weight="600" text-anchor="start">ACTIVE · 热记忆</text>
+<text x="1352" y="859" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">持续事项 / 偏好 / 约束</text>
+<text x="1352" y="891" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">精炼更新、冲突与合并</text>
+<text x="1352" y="923" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">≤2KB · 召回保留全部条目</text>
+<rect x="1860" y="782" width="420" height="184" rx="17" fill="#fff4df"/>
+<rect x="1860" y="801" width="4" height="146" rx="2" fill="#a66412"/>
+<text x="1882" y="822" font-size="25" fill="#a66412" font-weight="600" text-anchor="start">OUTDATED · 冷记忆</text>
+<text x="1882" y="859" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">暂冷事实 / 可能再次有用</text>
+<text x="1882" y="891" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">被替代旧项不进入候选</text>
+<text x="1882" y="923" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">≤10KB · 全局使用统计</text>
+<text x="1275" y="825" font-size="20" fill="#7352a3" font-weight="400" text-anchor="middle">画像抽离</text>
+<path d="M1321,842 H1231" fill="none" stroke="#7352a3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)"/>
+<text x="1805" y="825" font-size="20" fill="#a66412" font-weight="400" text-anchor="middle">低分降层</text>
+<path d="M1759,842 H1849" fill="none" stroke="#a66412" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+<text x="1805" y="916" font-size="20" fill="#087d78" font-weight="400" text-anchor="middle">相关升层</text>
+<path d="M1849,934 H1759" fill="none" stroke="#087d78" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<path d="M1450,966 V988 H1202 V995" fill="none" stroke="#7352a3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)" stroke-dasharray="7 7"/>
+<path d="M1910,966 V995" fill="none" stroke="#a66412" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" stroke-dasharray="7 7"/>
+<rect x="800" y="1008" width="778" height="352" rx="18" fill="#f2edfa"/>
+<text x="824" y="1051" font-size="28" fill="#7352a3" font-weight="600" text-anchor="start">Dream · 持续整理与冷记忆预热</text>
+<text x="824" y="1094" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">① 冷热事实合并；冲突复核后清理旧项</text>
+<text x="824" y="1136" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">② 公共原始问答：游标后消息分页读取</text>
+<text x="824" y="1178" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">③ BM25 冷候选 → Qwen 相关性 → 尝试升热</text>
+<text x="824" y="1220" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">④ 记忆 + 计数 + dream_cursor 原子提交</text>
+<text x="824" y="1260" font-size="20" fill="#52657a" font-weight="400" text-anchor="start">私有维护事件触发；新公共对话不自动向全 Agent 扇出</text>
+<rect x="824" y="1282" width="730" height="51" rx="12" fill="#ffffff"/>
+<text x="1189" y="1316" font-size="23" fill="#7352a3" font-weight="600" text-anchor="middle">Dream 选中：count +1，访问年龄保持不变</text>
+<rect x="1610" y="1008" width="680" height="352" rx="18" fill="#fff4df"/>
+<text x="1634" y="1051" font-size="27" fill="#a66412" font-weight="600" text-anchor="start">衰退算法 · 程序确定性管理容量</text>
+<text x="1634" y="1096" font-size="25" fill="#142b43" font-weight="600" text-anchor="start">time_score = count × exp(−0.1 × days)</text>
+<text x="1634" y="1132" font-size="20" fill="#52657a" font-weight="400" text-anchor="start">count = access_count；days = 距最后访问的整天数</text>
+<text x="1634" y="1174" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">新建：count =1；当天 days =0</text>
+<text x="1634" y="1214" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">真实召回：count +1，刷新最后访问时间</text>
+<text x="1634" y="1254" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">active 超 2KB → 最低分降入 outdated</text>
+<text x="1634" y="1294" font-size="23" fill="#142b43" font-weight="400" text-anchor="start">outdated 超 10KB → 最低分永久移除</text>
+<text x="1634" y="1334" font-size="20" fill="#52657a" font-weight="400" text-anchor="start">跨层迁移不重置统计；无压力不按 7 天自动清空</text>
+<text x="800" y="1390" font-size="22" fill="#52657a" font-weight="400" text-anchor="start">升热后再次按 score 竞争容量；模型提案经过程序准入和事务提交，不能直接重写存储。</text>
+</g>
+<path d="M696,474 H735 V1134 H789" fill="none" stroke="#7352a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)" stroke-dasharray="7 7"/>
+<text transform="translate(730,1008) rotate(-90)" font-size="17" fill="#7352a3">公共原始问答 → Dream 游标</text>
+<g id="recall-region">
+<rect x="60" y="1440" width="2280" height="355" rx="26" fill="#ffffff" stroke="#ccd7e3" stroke-width="1.5"/>
+<rect x="82" y="1462" width="46" height="42" rx="13" fill="#087d78"/>
+<text x="105" y="1491" font-size="23" fill="#ffffff" font-weight="600" text-anchor="middle">03</text>
+<text x="145" y="1491" font-size="30" fill="#142b43" font-weight="600" text-anchor="start">私有记忆召回</text>
+<text x="2316" y="1490" font-size="20" fill="#52657a" font-weight="400" text-anchor="end">正常选择与降级检索 · 最多返回 5 条相关记忆</text>
+<rect x="84" y="1524" width="300" height="138" rx="17" fill="#eaf2fc"/>
+<rect x="84" y="1543" width="4" height="100" rx="2" fill="#2563ae"/>
+<text x="106" y="1564" font-size="25" fill="#2563ae" font-weight="600" text-anchor="start">query + 最近 3 轮</text>
+<text x="106" y="1601" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">先过滤无需召回输入</text>
+<text x="106" y="1633" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">profile 直接加载</text>
+<path d="M393,1592 H422" fill="none" stroke="#087d78" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<rect x="432" y="1524" width="490" height="138" rx="17" fill="#e8f6f2"/>
+<rect x="432" y="1543" width="4" height="100" rx="2" fill="#087d78"/>
+<text x="454" y="1564" font-size="25" fill="#087d78" font-weight="600" text-anchor="start">候选 = 热层全量 + 冷层精选</text>
+<text x="454" y="1601" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">全部 active（≤2KB）</text>
+<text x="454" y="1633" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">outdated 按 BM25 取 top5</text>
+<path d="M931,1592 H963" fill="none" stroke="#087d78" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<rect x="974" y="1524" width="350" height="138" rx="17" fill="#f2edfa"/>
+<rect x="974" y="1543" width="4" height="100" rx="2" fill="#7352a3"/>
+<text x="996" y="1564" font-size="25" fill="#7352a3" font-weight="600" text-anchor="start">Qwen 相关性选择</text>
+<text x="996" y="1601" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">返回 ≤5 个已有 ID</text>
+<text x="996" y="1633" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">模型等待预算 ≤2s</text>
+<path d="M1333,1592 H1363" fill="none" stroke="#087d78" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+<rect x="1374" y="1524" width="310" height="138" rx="17" fill="#e8f6f2"/>
+<rect x="1374" y="1543" width="4" height="100" rx="2" fill="#087d78"/>
+<text x="1396" y="1564" font-size="25" fill="#087d78" font-weight="600" text-anchor="start">返回 profile + 记忆</text>
+<text x="1396" y="1601" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">版本复核、过滤旧值</text>
+<text x="1396" y="1633" font-size="21" fill="#142b43" font-weight="400" text-anchor="start">实际命中才记录使用</text>
+<path d="M1149,1662 V1710 H1707 V1624 H1727" fill="none" stroke="#a66412" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" stroke-dasharray="7 7"/>
+<text x="1370" y="1701" font-size="20" fill="#a66412" font-weight="400" text-anchor="middle">超时 / 无效输出</text>
+<rect x="1738" y="1524" width="578" height="187" rx="17" fill="#fff4df"/>
+<text x="1760" y="1562" font-size="25" fill="#a66412" font-weight="600" text-anchor="start">降级：全量 active + outdated</text>
+<text x="1760" y="1602" font-size="22" fill="#142b43" font-weight="600" text-anchor="start">0.7 × norm(BM25) + 0.3 × norm(time_score)</text>
+<text x="1760" y="1641" font-size="22" fill="#142b43" font-weight="400" text-anchor="start">仅有词面相关的条目参与 → top5</text>
+<text x="1760" y="1680" font-size="21" fill="#52657a" font-weight="400" text-anchor="start">norm(x)=x/max(x) · degraded=true</text>
+<path d="M1738,1542 H1693" fill="none" stroke="#a66412" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+<text x="84" y="1754" font-size="22" fill="#52657a" font-weight="400" text-anchor="start">BM25：中文双字 / 拉丁词元，k1=1.2，b=0.75；只筛冷候选，不预裁 active。</text>
+<text x="2316" y="1754" font-size="22" fill="#52657a" font-weight="400" text-anchor="end">2s 为召回目标；默认私有记忆总预算 2100ms。</text>
+</g>
+<rect x="60" y="1827" width="2280" height="91" rx="22" fill="#142b43"/>
+<text x="88" y="1865" font-size="27" fill="#ffffff" font-weight="600" text-anchor="start">SQLite WAL · 权威持久层</text>
+<text x="88" y="1897" font-size="22" fill="#c4d6e9" font-weight="400" text-anchor="start">原始消息 / 日常笔记 / 三层记忆 / 游标 / 访问统计 / 持久作业</text>
+<path d="M1190,1845 V1900" fill="none" stroke="#45617a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1230" y="1865" font-size="27" fill="#ffffff" font-weight="600" text-anchor="start">同一个端侧 Qwen3.5-4B · 所有语义角色</text>
+<text x="1230" y="1897" font-size="22" fill="#c4d6e9" font-weight="400" text-anchor="start">提取 / 精炼 / 压缩 / 事实审核 / 相关性；无需云端模型或向量数据库</text>
+<text x="60" y="1950" font-size="20" fill="#52657a" font-weight="400" text-anchor="start">图示：实线为主流程；虚线为异步引用或条件路径。公共 = 同 owner / home 跨 Agent；私有再隔离 agent。</text>
+<text x="2340" y="1950" font-size="18" fill="#52657a" font-weight="400" text-anchor="end">A36 / A37 · SERVICE ARCHITECTURE</text>
+</g></svg>

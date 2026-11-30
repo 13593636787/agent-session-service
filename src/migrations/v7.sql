@@ -1,0 +1,11 @@
+BEGIN IMMEDIATE;
+PRAGMA defer_foreign_keys=ON;
+UPDATE private_messages SET agent_id='master-agent' WHERE agent_id='master_agent';
+UPDATE turns SET agent_id='master-agent' WHERE agent_id='master_agent';
+UPDATE jobs SET agent_id='master-agent' WHERE agent_id='master_agent';
+UPDATE private_memories SET agent_id='master-agent' WHERE agent_id='master_agent';
+UPDATE private_state SET agent_id='master-agent' WHERE agent_id='master_agent';
+UPDATE private_sources SET agent_id='master-agent' WHERE agent_id='master_agent';
+UPDATE private_memories SET usage_json=json_set(usage_json,'$.access_count',1+coalesce(json_extract(usage_json,'$.recall_count'),0));
+PRAGMA user_version=7;
+COMMIT;

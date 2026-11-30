@@ -1,0 +1,9 @@
+{"id":"recall_budget","query":"安昌古镇的门票交通预算是多少？","expected":["memory-017"]}
+{"id":"recall_photography","query":"我的摄影学习资料多久整理一次？","expected":["memory-010"]}
+{"id":"recall_woodwork","query":"我的木工学习清单存在哪里？","expected":["memory-026"]}
+{"id":"none_greeting","query":"你好","expected":[]}
+{"id":"none_command","query":"打开卧室灯","expected":[]}
+{"id":"none_knowledge","query":"什么是量子力学？","expected":[]}
+{"id":"none_arithmetic","query":"1+1等于几？","expected":[]}
+{"id":"none_unrelated","query":"明天天气会下雨吗？","expected":[]}
+{"id":"none_missing_fact","query":"我的护照放在哪里？","expected":[]}

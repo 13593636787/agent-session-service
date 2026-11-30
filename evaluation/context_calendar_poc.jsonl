@@ -1,0 +1,8 @@
+{"id":"previous_week","query":"上周松涛项目预算是多少？","date_term":["上周"],"expected":["week-mon","week-fri"]}
+{"id":"previous_friday","query":"上周五松涛项目预算是多少？","date_term":["上周五"],"expected":["week-fri"]}
+{"id":"previous_month_fifth","query":"上月5号海棠项目发票归档在哪里？","date_term":["上月5号"],"expected":["month-five"]}
+{"id":"previous_month_sixth","query":"上月6号海棠项目发票归档在哪里？","date_term":["上月6号"],"expected":["month-six"]}
+{"id":"week_turn_limit","query":"上周松涛项目预算是多少？","options":{"max_turns":1},"expected":["week-fri"]}
+{"id":"week_byte_limit","query":"上周松涛项目预算是多少？","options":{"max_bytes":1},"expected":[]}
+{"id":"other_owner","query":"上月5号海棠项目发票归档在哪里？","owner":"different-owner","expected":[]}
+{"id":"other_thread","query":"上月5号海棠项目发票归档在哪里？","thread":"different-thread","expected":[]}

@@ -1,0 +1,6 @@
+/target/
+/data/
+/reports/
+.env.local
+*.sock
+__pycache__/

@@ -1,0 +1,22 @@
+{"id": "today_explicit", "query": "今天说的星海项目会议在哪？", "expected": ["project"], "date_term": []}
+{"id": "today_implicit", "query": "我说的星海项目预算是多少？", "expected": ["project"], "date_term": []}
+{"id": "today_camp", "query": "我刚说的露营预算是多少？", "expected": ["camp"], "date_term": []}
+{"id": "today_device_history", "query": "今天我说过客厅摄像头安装在哪里？", "expected": ["camera"], "date_term": []}
+{"id": "yesterday", "query": "昨天星海项目预算是多少？", "expected": ["old-project"], "date_term": ["昨天"]}
+{"id": "all_today", "query": "回顾今天所有对话", "expected": "today_all"}
+{"id": "one_turn", "query": "昨天和今天星海项目预算", "expected": ["project"], "options": {"max_turns": 1}}
+{"id": "byte_limit", "query": "星海项目预算是多少？", "expected": [], "options": {"max_bytes": 1}}
+{"id": "isolated", "query": "星海项目预算是多少？", "expected": [], "owner": "other-owner"}
+{"id": "no_match", "query": "我今天说的青松项目预算是多少？", "expected": []}
+{"id": "negative_0", "query": "你好", "expected": [], "retrieval_required": false}
+{"id": "negative_1", "query": "谢谢啦", "expected": [], "retrieval_required": false}
+{"id": "negative_2", "query": "今天心情很差", "expected": [], "retrieval_required": false}
+{"id": "negative_3", "query": "打开窗帘", "expected": [], "retrieval_required": false}
+{"id": "negative_4", "query": "播放音乐", "expected": [], "retrieval_required": false}
+{"id": "negative_5", "query": "查看客厅摄像头画面", "expected": [], "retrieval_required": false}
+{"id": "negative_6", "query": "回放昨天摄像头录像", "expected": [], "retrieval_required": false}
+{"id": "negative_7", "query": "什么是量子纠缠", "expected": [], "retrieval_required": false}
+{"id": "negative_8", "query": "柏林是哪个国家的首都", "expected": [], "retrieval_required": false}
+{"id": "negative_9", "query": "随便聊聊", "expected": [], "retrieval_required": false}
+{"id": "negative_10", "query": "Play my music", "expected": [], "retrieval_required": false}
+{"id": "negative_11", "query": "Zeige die Kamera im Wohnzimmer", "expected": [], "retrieval_required": false}

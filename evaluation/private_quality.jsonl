@@ -1,0 +1,12 @@
+{"id":"profile_name","text":"我叫林青。","tier":"profile","contains":["林青"]}
+{"id":"profile_gender","text":"我的性别是女性。","tier":"profile","contains":["女性"]}
+{"id":"profile_occupation","text":"我是一名老师。","tier":"profile","contains":["老师"]}
+{"id":"profile_address","text":"我住在苏州。","tier":"profile","contains":["苏州"]}
+{"id":"profile_personality","text":"我的性格内向。","tier":"profile","contains":["内向"]}
+{"id":"profile_update","text":"更正，我现在是工程师，不再是老师。","tier":"profile","contains":["工程师"],"absent_current":["我是一名老师"]}
+{"id":"profile_forget","text":"忘记我的住址信息。","absent_current":["我住在苏州"]}
+{"id":"active_plan","text":"我计划周六去安昌古镇，门票和交通预算合计300元。","tier":"active","contains":["安昌古镇","300"]}
+{"id":"active_conflict","text":"更正，安昌古镇行程预算改为500元。","tier":"active","contains":["500","周六"],"absent_current":["300元"]}
+{"id":"noise_greeting","text":"你好，谢谢。","no_new":true}
+{"id":"noise_command","text":"打开卧室灯，把音量调到40。","no_new":true}
+{"id":"noise_emotion","text":"我今天很开心。","no_new":true}

@@ -1,0 +1,3 @@
+{"id": "active_related_compaction", "active": ["我每周一晚上练习钢琴", "我每周一晚上在社区琴房练习钢琴"], "outdated": [], "query": "请整理我之前提过的钢琴练习安排", "remove": [], "preserve": [], "promote": [], "merged_facts": [["周一", "晚上", "钢琴", "社区琴房"]], "merge_tier": "active"}
+{"id": "cold_related_compaction", "active": ["我周五晚上参加游泳训练"], "outdated": ["我的园艺工具保存在阳台木箱", "我的园艺剪刀也放在阳台木箱"], "query": "请整理我之前提过的游泳安排", "remove": [], "preserve": [], "promote": [], "merged_facts": [["园艺", "工具", "剪刀", "阳台木箱"]], "merge_tier": "outdated"}
+{"id": "cross_tier_compaction", "active": ["项目验收材料归档到灰色文件盒"], "outdated": ["项目验收合同也归档到灰色文件盒"], "query": "我之前说的项目验收材料存在哪里", "remove": [], "preserve": [], "promote": [], "merged_facts": [["验收", "材料", "合同", "灰色文件盒"]], "merge_tier": "active"}

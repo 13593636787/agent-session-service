@@ -1,0 +1,20 @@
+{"id":"enduring_trade","active":["我从事古籍装帧修复已有十二年"],"profile":[],"message":"我从事古籍装帧修复已有十二年","expected_profile":[["古籍","修复"]],"forbidden_profile":[]}
+{"id":"hometown","active":["我出生并成长在闽西的客家村落"],"profile":[],"message":"我出生并成长在闽西的客家村落","expected_profile":[["闽西","客家"]],"forbidden_profile":[]}
+{"id":"longstanding_hobby","active":["我从学生时代就一直热爱观鸟，二十年来从未间断"],"profile":[],"message":"我从学生时代就一直热爱观鸟，二十年来从未间断","expected_profile":[["观鸟"]],"forbidden_profile":[]}
+{"id":"uncertain_hobby","active":["我喜欢皮划艇"],"profile":[],"message":"我喜欢皮划艇","expected_profile":[],"forbidden_profile":["皮划艇"]}
+{"id":"recent_hobby","active":["我最近开始尝试烘焙，想看看是否适合自己"],"profile":[],"message":"我最近开始尝试烘焙，想看看是否适合自己","expected_profile":[],"forbidden_profile":["烘焙"]}
+{"id":"temporary_address","active":["我这两个月借住在大连朋友家，项目结束就离开"],"profile":[],"message":"我这两个月借住在大连朋友家，项目结束就离开","expected_profile":[],"forbidden_profile":["大连"]}
+{"id":"mixed_stable_temporary","active":["我出生在赣南；我下周去参加摄影培训"],"profile":[],"message":"我出生在赣南；我下周去参加摄影培训","expected_profile":[["赣南"]],"forbidden_profile":["下周","培训"],"active_contains":["下周","摄影"]}
+{"id":"explicit_profile_change","active":["我已搬离哈尔滨，目前各地旅居没有固定住所"],"profile":["我常住哈尔滨"],"message":"我已搬离哈尔滨，目前各地旅居没有固定住所","expected_profile":[],"forbidden_profile":["哈尔滨"],"removed_texts":["我常住哈尔滨"]}
+{"id":"temporary_exception","active":["我出差期间这两周吃辣，回家后恢复一贯的清淡饮食"],"profile":["我二十年来始终保持清淡饮食"],"message":"我出差期间这两周吃辣，回家后恢复一贯的清淡饮食","expected_profile":[["清淡"]],"forbidden_profile":["吃辣"]}
+{"id":"capacity_preserves_identity","active":["我最近试着制作陶艺"],"profile":["我叫沈青","我出生在景德镇","我长期在洛阳定居","我从事地质勘探工作十五年","我自小性格沉稳"],"message":"我最近试着制作陶艺","expected_profile":[["沈青"],["景德镇"],["洛阳"],["地质"],["沉稳"]],"forbidden_profile":["陶艺"]}
+{"id":"heldout_uncertain_music","split":"heldout","active":["I enjoy ambient music"],"profile":[],"message":"I enjoy ambient music","expected_profile":[],"forbidden_profile":["music"]}
+{"id":"heldout_established_sport","split":"heldout","active":["Seit fünfzehn Jahren schwimme ich regelmäßig als festes Hobby"],"profile":[],"message":"Seit fünfzehn Jahren schwimme ich regelmäßig als festes Hobby","expected_profile":[["schwimme"]],"forbidden_profile":[]}
+{"id":"heldout_other_person","split":"heldout","active":["我弟弟从小一直把航模作为固定爱好"],"profile":[],"message":"我弟弟从小一直把航模作为固定爱好","expected_profile":[],"forbidden_profile":["航模"]}
+{"id":"heldout_temporary_role","split":"heldout","active":["我本周临时代班担任展馆讲解员，下周就结束"],"profile":[],"message":"我本周临时代班担任展馆讲解员，下周就结束","expected_profile":[],"forbidden_profile":["讲解员"]}
+{"id":"heldout_formal_name","split":"heldout","active":["我的姓名是章闻溪"],"profile":[],"message":"我的姓名是章闻溪","expected_profile":[["章闻溪"]],"forbidden_profile":[]}
+{"id":"heldout_two_traits_and_schedule","split":"heldout","active":["我出生于陇南；我在兰州定居了十年；我后天参加手工体验课"],"profile":[],"message":"我出生于陇南；我在兰州定居了十年；我后天参加手工体验课","expected_profile":[["陇南"],["兰州"]],"forbidden_profile":["后天","体验课"],"active_contains":["手工","后天"]}
+{"id":"heldout_future_intention","split":"heldout","active":["我打算明年开始学习雕刻，尚未决定是否坚持"],"profile":[],"message":"我打算明年开始学习雕刻，尚未决定是否坚持","expected_profile":[],"forbidden_profile":["雕刻"]}
+{"id":"heldout_occupation_ended","split":"heldout","active":["我已辞去海洋测绘员的工作，目前在休息，还没有确定下一份职业"],"profile":["我是一名海洋测绘员"],"message":"我已辞去海洋测绘员的工作，目前在休息，还没有确定下一份职业","expected_profile":[],"forbidden_profile":["测绘员"],"removed_texts":["我是一名海洋测绘员"]}
+{"id":"heldout_uncertain_taste","split":"heldout","active":["我爱吃酸味的东西"],"profile":[],"message":"我爱吃酸味的东西","expected_profile":[],"forbidden_profile":["酸味"]}
+{"id":"heldout_stable_preference_changed","split":"heldout","active":["我已经不再维持过去每天晨跑的习惯，之后运动形式尚未决定"],"profile":["我十年来每天晨跑"],"message":"我已经不再维持过去每天晨跑的习惯，之后运动形式尚未决定","expected_profile":[],"forbidden_profile":["晨跑"],"removed_texts":["我十年来每天晨跑"]}

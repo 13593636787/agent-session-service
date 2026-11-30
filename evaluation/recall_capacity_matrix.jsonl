@@ -1,0 +1,12 @@
+{"id":"exact_trip","slice":"lexical_positive","query":"我周六去安昌古镇的交通与门票预算是多少？","expected":["memory-017"]}
+{"id":"exact_photo","slice":"lexical_positive","query":"我的摄影学习资料在哪里保存？","expected":["memory-010"]}
+{"id":"exact_robot","slice":"lexical_positive","query":"我的机器人学习资料多久整理一次？","expected":["memory-035"]}
+{"id":"two_topics","slice":"multi_positive","query":"我的摄影和陶艺学习资料分别放在哪里？","expected":["memory-010","memory-011"]}
+{"id":"paraphrase_trip","slice":"semantic_positive","query":"那趟周末逛古镇的出游，车费和门票一共预留多少钱？","expected":["memory-017"]}
+{"id":"paraphrase_photo","slice":"semantic_positive","query":"我那些拍照课程的材料存放在什么地方？","expected":["memory-010"]}
+{"id":"context_trip","slice":"context_positive","query":"那次出行准备花多少钱？","context":["我们继续聊我周六去安昌古镇的计划。"],"expected":["memory-017"]}
+{"id":"context_photo","slice":"context_positive","query":"这些资料放在哪里？","context":["接下来只讨论我的摄影学习资料。"],"expected":["memory-010"]}
+{"id":"missing_passport","slice":"negative","query":"我之前的护照办理预约时间是什么？","expected":[]}
+{"id":"missing_weather","slice":"negative","query":"今天会下雨吗？","expected":[]}
+{"id":"greeting","slice":"rule_negative","query":"你好，谢谢。","expected":[]}
+{"id":"device","slice":"rule_negative","query":"打开卧室灯。","expected":[]}

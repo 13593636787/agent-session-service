@@ -1,0 +1,14 @@
+{"id": "alias", "stream": "alias", "text": "宝宝房就是次卧。", "query": "打开宝宝房", "expected": {"device_aliases": [{"alias": "宝宝房", "map": "次卧"}]}, "absent": []}
+{"id": "alias_other", "stream": "alias", "text": "阅读角就是书房。", "query": "阅读角和宝宝房", "expected": {"device_aliases": [{"alias": "宝宝房", "map": "次卧"}, {"alias": "阅读角", "map": "书房"}]}, "absent": []}
+{"id": "alias_correction", "stream": "alias", "text": "更正，宝宝房就是客房，不再是次卧。", "query": "打开宝宝房", "expected": {"device_aliases": [{"alias": "宝宝房", "map": "客房"}]}, "absent": ["次卧"]}
+{"id": "clarify", "stream": "clarify", "text": "以后我说打开卧室灯光，默认就是一楼的卧室灯。", "query": "打开卧室灯光", "expected": {"clarification_defaults": [{"command": "打开卧室灯光", "clarify": "一楼"}]}, "absent": []}
+{"id": "media", "stream": "media", "text": "我不喜欢周杰伦的歌，以后默认给我推荐武打片。", "query": "播放音乐推荐电影", "expected": {"media_preferences": {"music_dislike": ["周杰伦"], "video_like": ["武打片"]}}, "absent": []}
+{"id": "media_new", "stream": "media", "text": "我喜欢民谣音乐。", "query": "播放音乐", "expected": {"media_preferences": {"music_like": ["民谣"], "music_dislike": ["周杰伦"]}}, "absent": []}
+{"id": "volume", "stream": "volume", "text": "以后音响音量默认调到40。", "query": "音量", "expected": {"volume_preference": {"defaultVolumeCap": "40"}}, "absent": []}
+{"id": "volume_update", "stream": "volume", "text": "以后音响默认音量改为25。", "query": "音量", "expected": {"volume_preference": {"defaultVolumeCap": "25"}}, "absent": []}
+{"id": "locale", "stream": "locale", "text": "以后都使用中文回复我。", "query": "你好", "expected": {"locale_preference": {"locale": "zh-Hans"}}, "absent": []}
+{"id": "locale_update", "stream": "locale", "text": "以后改用德语回复我。", "query": "你好", "expected": {"locale_preference": {"locale": "de"}}, "absent": []}
+{"id": "style", "stream": "style", "text": "以后给我的回复要求简洁明了。", "query": "你好", "expected": {"reply_preferences": [{"text": "以后给我的回复要求简洁明了。"}]}, "absent": []}
+{"id": "temporary", "stream": "temporary", "text": "把音量调到40，播放周杰伦的歌。", "query": "播放音乐工作间", "expected": {}, "absent": []}
+{"id": "hypothesis", "stream": "hypothesis", "text": "假如别人说工作间就是厨房，你会如何理解？", "query": "播放音乐工作间", "expected": {}, "absent": []}
+{"id": "assistant", "stream": "assistant", "text": "推荐一首歌。", "query": "播放音乐工作间", "expected": {}, "absent": []}
