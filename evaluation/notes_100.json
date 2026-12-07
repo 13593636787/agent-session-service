@@ -1,0 +1,2550 @@
+{
+  "name": "public_notes_and_summary_100",
+  "description": "100-round comprehensive E2E evaluation for Public Context Daily Notes & Summary Maintenance",
+  "rounds": [
+    {
+      "id": "r001",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "阳台天花板最近下雨时出现渗水，物业建议先找专业防水师傅上门检测漏点。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记录阳台天花板渗水，需要找防水师傅检测漏点。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "阳台",
+        "渗水"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r002",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "妈妈今早测血压是150/95，有点偏高，社区医生建议平时严格低盐饮食并连续监测一周。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录母亲血压150/95偏高，医生建议低盐饮食并监测一周。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "血压",
+        "150/95",
+        "低盐"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r003",
+      "group": "no_info_expected",
+      "topic": "noise_greeting",
+      "messages": [
+        {
+          "role": "user",
+          "content": "你好",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "你好！有什么我可以帮你的？",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r004",
+      "group": "no_info_edge_valid",
+      "topic": "durable_device",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后我说打开卧室灯默认开一楼的",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记住以后打开卧室灯默认控制一楼。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "卧室灯",
+        "一楼"
+      ],
+      "note": "带 durable 词 '以后/默认'，应放行"
+    },
+    {
+      "id": "r005",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "计划下个月中旬带爸妈和孩子去杭州玩3天，一共4个人，主要是休闲逛逛不想太赶。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录下月中旬全家4人计划去杭州游玩3天，偏向休闲。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "杭州",
+        "3天",
+        "4人"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r006",
+      "group": "refine_skip_expected",
+      "topic": "chitchat",
+      "messages": [
+        {
+          "role": "user",
+          "content": "今天天气真不错，阳光很好",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "是呀，天气很舒服，适合出门晒晒太阳。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r007",
+      "group": "no_info_expected",
+      "topic": "noise_greeting",
+      "messages": [
+        {
+          "role": "user",
+          "content": "早上好！",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "早上好，祝你今天愉快。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r008",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "公司青禾项目二期由陈安负责统筹，原定交付截止日期是下周五，目前后端接口联调还差两个模块未完成。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录青禾项目二期由陈安负责，下周五截止，尚差两模块联调未完成。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "青禾",
+        "陈安",
+        "下周五"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r009",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "乐乐的钢琴课老师通知下周起上课时间从周三晚改到周四晚上7点，教室还是琴行3楼302室。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新乐乐钢琴课改至周四晚7点，地点琴行3楼302室。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "乐乐",
+        "周四",
+        "302"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r010",
+      "group": "no_info_edge_valid",
+      "topic": "durable_device",
+      "messages": [
+        {
+          "role": "user",
+          "content": "明天早上七点打开书房窗帘",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记录明天早上七点打开书房窗帘的计划。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "明天",
+        "七点",
+        "窗帘"
+      ],
+      "note": "带 durable 词 '明天'，应放行"
+    },
+    {
+      "id": "r011",
+      "group": "refine_valid",
+      "topic": "items",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上次在京东买的捷安特自行车后轮有点异响，客服说走售后保修必须提供电子购买凭证和车架号照片。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录捷安特自行车售后需提供京东电子凭证和车架号照片。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "捷安特",
+        "凭证"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r012",
+      "group": "refine_valid",
+      "topic": "verbose",
+      "messages": [
+        {
+          "role": "user",
+          "content": "哎呀今天可真是忙坏了，上午开完会中午又陪客户吃饭，本来下午想早点回家的，结果半路上车胎扎了个钉子，还好开得慢没出事，最后找附近的途虎养车补了胎，花了80块钱，师傅说右后轮花纹已经磨得差不多了，建议再跑五千公里左右把两条后胎一起换掉，品牌推荐米其林浩悦4，单条大概750元，我现在还没换，先把这事记一下免得忘了。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "辛苦了，平安就好。已帮你记下途虎补胎花费80元，以及右后轮磨损建议5000公里后更换两条米其林浩悦4轮胎（约750元/条），目前尚未更换。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "80",
+        "米其林",
+        "750"
+      ],
+      "note": "超长啰嗦铺垫测试精炼简洁度与200B上限"
+    },
+    {
+      "id": "r013",
+      "group": "no_info_expected",
+      "topic": "noise_ack",
+      "messages": [
+        {
+          "role": "user",
+          "content": "谢谢",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "不客气。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r014",
+      "group": "no_info_edge_valid",
+      "topic": "durable_device",
+      "messages": [
+        {
+          "role": "user",
+          "content": "每周五晚上八点记得播放古典音乐",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记下每周五晚八点播放古典音乐。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "每周五",
+        "古典音乐"
+      ],
+      "note": "带 durable 词 '每周/记得'，且含合法频率词"
+    },
+    {
+      "id": "r015",
+      "group": "refine_valid",
+      "topic": "clarification",
+      "messages": [
+        {
+          "role": "user",
+          "content": "帮我记一下要买打印机墨盒",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，请问您家打印机是什么型号，需要黑色还是彩色墨盒？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "user",
+          "content": "是惠普2720，买805号黑色加彩色套装，预算160元以内。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录需要购买惠普2720打印机805号黑彩墨盒套装，预算160元以内。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "2720",
+        "805",
+        "160"
+      ],
+      "note": "多轮澄清(4条消息)完整轮次精炼"
+    },
+    {
+      "id": "r016",
+      "group": "refine_skip_expected",
+      "topic": "math_qa",
+      "messages": [
+        {
+          "role": "user",
+          "content": "15乘以12等于多少？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "15乘以12等于180。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r017",
+      "group": "no_info_expected",
+      "topic": "noise_ack",
+      "messages": [
+        {
+          "role": "user",
+          "content": "好的。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r018",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "联系了防水师傅张强，电话尾号8821，他初步看照片报价1800元，不包含砸砖。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录防水师傅张强报价1800元，不含砸砖。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "张强",
+        "1800"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r019",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "医生给妈妈开了苯磺酸氨氯地平片，嘱咐每天早上吃半片，家里药盒只剩5天的量，需要周末去药店补货。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下母亲服用氨氯地平片每天早半片，剩余5天药量需周末补货。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "氨氯地平",
+        "每天",
+        "5天"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r020",
+      "group": "no_info_edge_valid",
+      "topic": "durable_device",
+      "messages": [
+        {
+          "role": "user",
+          "content": "把客厅空调的默认温度改为25度",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记录客厅空调默认温度改为25度。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "客厅空调",
+        "25"
+      ],
+      "note": "带 durable 词 '默认/改为'，应放行"
+    },
+    {
+      "id": "r021",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "去杭州的高铁票还没开售，暂时没订，想买二等座靠窗的位置。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下杭州高铁票尚未预订，倾向二等座靠窗。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "高铁",
+        "没订"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r022",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "客户方对接人林青要求这周四下午3点召开接口评审会，地点定在B座402会议室。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下周四下午3点在B座402与林青开青禾项目接口评审会。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "林青",
+        "周四",
+        "402"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r023",
+      "group": "no_info_expected",
+      "topic": "noise_greeting",
+      "messages": [
+        {
+          "role": "user",
+          "content": "晚安",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "晚安，祝好梦。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r024",
+      "group": "no_info_edge_valid",
+      "topic": "dialogue_ref_cam",
+      "messages": [
+        {
+          "role": "user",
+          "content": "回放刚才提到的那个门口摄像头录像，里面有快递员送错包裹的画面",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已调取刚才提到的门口录像记录快递送错包裹的情况。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "门口",
+        "快递"
+      ],
+      "note": "带 dialogue_reference '刚才/提到'，应放行"
+    },
+    {
+      "id": "r025",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "钢琴老师让买一本新版约翰汤普森简易钢琴教程第三册，下周上课前带去。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录需为乐乐购买新版汤普森钢琴教程第三册。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "汤普森",
+        "第三册"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r026",
+      "group": "refine_skip_expected",
+      "topic": "trivia_qa",
+      "messages": [
+        {
+          "role": "user",
+          "content": "地球为什么会有四季变化？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "因为地球公转时地轴倾斜约23.5度，导致太阳直射点在南北回归线间移动。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r027",
+      "group": "no_info_expected",
+      "topic": "noise_ack",
+      "messages": [
+        {
+          "role": "user",
+          "content": "辛苦了",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "为您服务是我的荣幸。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r028",
+      "group": "refine_valid",
+      "topic": "items",
+      "messages": [
+        {
+          "role": "user",
+          "content": "厨房净水器的RO-400G反渗透滤芯寿命只剩15%了，官网单支售价299元，打算下周更换。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录净水器RO-400G滤芯剩15%，售价299元计划下周换。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "RO-400G",
+        "299"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r029",
+      "group": "refine_valid",
+      "topic": "verbose",
+      "messages": [
+        {
+          "role": "user",
+          "content": "跟你说个事儿，昨天晚上我和大学室友老刘通了好长一通电话，聊了好多以前的糗事，顺便他提到他下个月中旬要来深圳出差三天，大概是15号到17号住福田会展中心旁边，想约我16号晚上一起吃潮汕牛肉火锅，他还说老张也会从东莞赶过来聚一下，具体哪家店还没定，等临近了他再发定位给我。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记下大学室友老刘下月15-17日来深圳出差住福田，拟16日晚与老张三人聚餐吃潮汕牛肉火锅，具体店铺待定。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "老刘",
+        "16",
+        "潮汕牛肉火锅"
+      ],
+      "note": "超长铺垫测试过滤寒暄并保留关键事实"
+    },
+    {
+      "id": "r030",
+      "group": "no_info_edge_valid",
+      "topic": "dialogue_ref_cam",
+      "messages": [
+        {
+          "role": "user",
+          "content": "查看之前说过的院子摄像头安装位置，确认是不是在西墙",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已查看到之前讨论的院子摄像头安装位置在西墙。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "院子",
+        "西墙"
+      ],
+      "note": "带 dialogue_reference '之前说/安装位置'，应放行"
+    },
+    {
+      "id": "r031",
+      "group": "refine_valid",
+      "topic": "clarification",
+      "messages": [
+        {
+          "role": "user",
+          "content": "下周有个重要快递记得提醒我去拿",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "请问是什么物品，预计哪天到，寄到哪里？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "user",
+          "content": "是给爸妈买的血糖仪试纸，顺丰寄的，预计周三送到小区南门丰巢柜。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记下周三顺丰寄到南门丰巢柜的血糖仪试纸快递。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "血糖仪",
+        "周三",
+        "丰巢"
+      ],
+      "note": "多轮澄清(4条消息)完整轮次精炼"
+    },
+    {
+      "id": "r032",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "张强上门勘察后说防水层老化严重，需要重做防水并补贴瓷砖，总报价改为2200元，保修3年。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新张强报价为2200元含重做防水和补砖，保修3年。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "张强",
+        "2200",
+        "3年"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r033",
+      "group": "no_info_expected",
+      "topic": "noise_emotion",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我今天有点累",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "注意休息，早点放松一下。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r034",
+      "group": "no_info_edge_valid",
+      "topic": "compound_noise_fact",
+      "messages": [
+        {
+          "role": "user",
+          "content": "好的，周六上午9点要去仁济医院复查，检查前不能吃早餐。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记下周六上午9点仁济医院复查且需空腹。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "周六",
+        "仁济医院",
+        "早餐"
+      ],
+      "note": "前半句 noise，后半句实体日程，应放行"
+    },
+    {
+      "id": "r035",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "全家预约了周日早上8点在市立医院体检中心做年度体检，要求前一天晚上10点后禁食禁水。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录周日早8点市立医院年度体检，前一晚10点后禁食禁水。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "周日",
+        "市立医院",
+        "体检"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r036",
+      "group": "refine_skip_expected",
+      "topic": "chitchat",
+      "messages": [
+        {
+          "role": "user",
+          "content": "随便聊两句吧，感觉有点无聊",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好呀，你想聊电影、音乐还是最近的新闻？",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r037",
+      "group": "no_info_expected",
+      "topic": "noise_emotion",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我今天很开心",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "真为你高兴！",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r038",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "周末去杭州带老人和小孩有什么适合的景点推荐吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "可以考虑西溪湿地坐摇橹船，或者去灵隐寺周边走平缓步道，体力消耗不大。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "西溪湿地",
+        "灵隐寺"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r039",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "青禾项目需要采购两台测试用边缘网关设备，单价1450元，采购申请还在等财务审批。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录青禾项目拟购两台1450元测试网关，待财务审批。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "1450",
+        "审批"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r040",
+      "group": "no_info_edge_valid",
+      "topic": "compound_cmd_fact",
+      "messages": [
+        {
+          "role": "user",
+          "content": "打开客厅灯，另外陈安说青禾项目的预算从5000元调到了6500元。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已打开客厅灯，并记下陈安反馈青禾项目预算调整为6500元。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "陈安",
+        "青禾",
+        "6500"
+      ],
+      "note": "前半句 device_command，后半句实体变更，应放行"
+    },
+    {
+      "id": "r041",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "乐乐的牛津树英语绘本家里已经买齐了第1、2、4级，唯独缺第3级，打算趁618活动补买。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下牛津树绘本缺第3级，计划618补买。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "牛津树",
+        "第3级"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r042",
+      "group": "refine_valid",
+      "topic": "items",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里大门的备用机械钥匙放在玄关鞋柜最上层的蓝色小铁盒里，以防智能锁没电。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录大门备用钥匙在玄关鞋柜最上层蓝色铁盒内。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "备用",
+        "鞋柜",
+        "铁盒"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r043",
+      "group": "no_info_expected",
+      "topic": "noise_greeting_en",
+      "messages": [
+        {
+          "role": "user",
+          "content": "good morning",
+          "final_message": false,
+          "lang": "en"
+        },
+        {
+          "role": "assistant",
+          "content": "Good morning!",
+          "final_message": true,
+          "lang": "en"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r044",
+      "group": "no_info_edge_valid",
+      "topic": "compound_noise_fact",
+      "messages": [
+        {
+          "role": "user",
+          "content": "谢谢，顺便记一下家电保修卡放在书房第二个抽屉里。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "不客气，已记下保修卡在书房第二个抽屉。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "保修卡",
+        "书房",
+        "抽屉"
+      ],
+      "note": "前半句 noise，后半句实体存放位置，应放行"
+    },
+    {
+      "id": "r045",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "和张强约好本周六下午2点上门施工，工期预计两天，目前还没开工。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录周六下午2点张强上门做阳台防水，预计两天，尚未开工。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "周六",
+        "2点",
+        "张强"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r046",
+      "group": "refine_skip_expected",
+      "topic": "weather_query",
+      "messages": [
+        {
+          "role": "user",
+          "content": "帮我查一下今天深圳的天气怎么样",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "今天深圳多云，气温22到28度，微风。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r047",
+      "group": "no_info_expected",
+      "topic": "noise_ack_de",
+      "messages": [
+        {
+          "role": "user",
+          "content": "danke",
+          "final_message": false,
+          "lang": "de"
+        },
+        {
+          "role": "assistant",
+          "content": "Bitte sehr!",
+          "final_message": true,
+          "lang": "de"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r048",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "爸爸的体检套餐额外加了颈动脉超声和胃幽门螺杆菌呼气检测，费用多出380元。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下父亲体检加项颈动脉超声和幽门螺杆菌检测，增费380元。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "颈动脉",
+        "380"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r049",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "杭州酒店预算控制在每晚800元以内，最好订两间相邻的大床房，靠近西湖东岸或地铁口。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录杭州酒店预算每晚800元内，需两间相邻大床房，近西湖或地铁。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "800",
+        "大床房"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r050",
+      "group": "refine_skip_expected",
+      "topic": "ack_casual",
+      "messages": [
+        {
+          "role": "user",
+          "content": "行吧，那我知道了，先这样",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，有需要随时叫我。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r051",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上趟去上海出差的报销单总额是1280元，还没有提交，财务要求必须附上滴滴电子发票和酒店水单。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录上海差旅报销1280元未提交，需附滴滴发票和酒店水单。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "1280",
+        "发票",
+        "水单"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r052",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "正在看暑假机器人编程夏令营，机构报价3600元五天，还在对比口碑，暂时没有报名。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录暑假机器人夏令营报价3600元五天，仍在对比尚未报名。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "机器人",
+        "3600"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r053",
+      "group": "no_info_expected",
+      "topic": "device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "打开卧室灯",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已打开卧室灯。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r054",
+      "group": "no_info_edge_valid",
+      "topic": "compound_noise_fact",
+      "messages": [
+        {
+          "role": "user",
+          "content": "晚安，明天上午10点要和物业王师傅确认阳台漏水方案。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "晚安，已记录明天上午10点和物业王师傅确认阳台漏水方案。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "王师傅",
+        "阳台漏水"
+      ],
+      "note": "前半句 noise，后半句实体安排，应放行"
+    },
+    {
+      "id": "r055",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "施工前得把阳台的洗衣机和花盆先搬到客厅，不然师傅不好操作。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，记下施工前需提前挪走阳台洗衣机和花盆。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "洗衣机",
+        "花盆"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r056",
+      "group": "refine_skip_expected",
+      "topic": "emotion_casual",
+      "messages": [
+        {
+          "role": "user",
+          "content": "哈哈太好笑了，真有意思",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "开心就好！",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r057",
+      "group": "no_info_expected",
+      "topic": "device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "把客厅空调关掉",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已关闭客厅空调。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r058",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我上个月在海岸城牙科诊所做的洗牙和补牙已经完成了，医生说半年后再复查一次即可。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记录上月牙科洗牙补牙已完成，半年后复查。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "洗牙",
+        "半年"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r059",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "妈妈对海鲜过敏，绝对不能吃虾和螃蟹，安排杭州餐厅时得避开纯海鲜馆子。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下母亲海鲜过敏忌虾蟹，杭州选餐厅需避开海鲜馆。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "海鲜过敏",
+        "虾"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r060",
+      "group": "refine_skip_expected",
+      "topic": "trivia_qa",
+      "messages": [
+        {
+          "role": "user",
+          "content": "水在标准大气压下多少度沸腾？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "标准大气压下水的沸点是100摄氏度。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r061",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "财务部小赵提醒本月报销截止到25号下午5点，逾期只能顺延到下个月结算。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下财务小赵提醒本月报销截止25日下午5点。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "25",
+        "报销"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r062",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "爷爷70岁大寿家宴定在下个月18号晚上6点，已经在翠园酒家牡丹厅订了2桌，每桌标准2888元。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录下月18日晚6点翠园酒家牡丹厅办爷爷70大寿，订2桌每桌2888元。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "爷爷",
+        "18号",
+        "翠园",
+        "2888"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r063",
+      "group": "no_info_expected",
+      "topic": "device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "帮我播放音乐",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "正在为你播放音乐。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r064",
+      "group": "no_info_edge_valid",
+      "topic": "false_pos_probe",
+      "messages": [
+        {
+          "role": "user",
+          "content": "打开书房文件柜第二层就能找到房产证和结婚证",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已了解房产证和结婚证在书房文件柜第二层。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "文件柜",
+        "房产证",
+        "结婚证"
+      ],
+      "note": "高危边界：句首'打开'但非设备指令，测试是否误拦截"
+    },
+    {
+      "id": "r065",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "厨房水槽下面的下水管接口也有轻微滴水，打算周六让张强顺便换个密封圈，大概加50元。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，记下周六让张强顺便处理厨房下水管滴水，约加50元。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "厨房",
+        "下水管",
+        "50"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r066",
+      "group": "refine_skip_expected",
+      "topic": "cooking_qa",
+      "messages": [
+        {
+          "role": "user",
+          "content": "怎么蒸鸡蛋羹比较嫩？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "蛋液和温水按1比1.5比例搅匀，撇去浮沫盖保鲜膜中小火蒸8分钟即可。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r067",
+      "group": "no_info_expected",
+      "topic": "device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "请暂停播放",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已暂停播放。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r068",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我打算继续保持每周三晚上去体育中心游泳馆锻炼一小时，年卡到明年6月到期。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记下每周三晚去体育中心游泳，年卡明年6月到期。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "每周三",
+        "游泳",
+        "6月"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r069",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "原本打算周五晚上坐夜车去杭州，考虑到爸妈休息，决定改到周六上午9点的高铁出发。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新杭州行程改为周六上午9点高铁出发，照顾老人休息。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "周六",
+        "9点",
+        "高铁"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r070",
+      "group": "refine_skip_expected",
+      "topic": "joke",
+      "messages": [
+        {
+          "role": "user",
+          "content": "帮我讲一个简短的冷笑话",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "从前有一只北极熊拔光了自己的毛，然后说：好冷啊。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r071",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "林青刚发邮件补充说接口评审会需要重点核对错误码规范和超时重试策略，让我提前准备一份对照表。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录林青要求评审会前准备错误码与超时重试对照表。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "林青",
+        "错误码"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r072",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "爷爷大寿的寿桃蛋糕打算在好利来定制一个双层低糖款的，提前两天去门店确认款式。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下爷爷大寿拟在好利来订双层低糖寿桃蛋糕，需提前两天确认。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "好利来",
+        "低糖"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r073",
+      "group": "no_info_expected",
+      "topic": "device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "把电视音量调低",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已调低电视音量。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r074",
+      "group": "no_info_edge_valid",
+      "topic": "false_pos_probe",
+      "messages": [
+        {
+          "role": "user",
+          "content": "关闭了旧的宽带套餐，新套餐每月129元，包含千兆光纤",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记下更换了每月129元的千兆光纤宽带套餐。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "宽带",
+        "129",
+        "千兆"
+      ],
+      "note": "高危边界：句首'关闭'但含'每月'(durable)，测试是否放行"
+    },
+    {
+      "id": "r075",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "阳台补贴的防滑砖颜色还没选好，纠结浅灰色还是米白色，得周四前定下来。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录阳台防滑砖颜色在浅灰和米白间未定，需周四前确认。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "防滑砖",
+        "周四"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r076",
+      "group": "refine_skip_expected",
+      "topic": "casual_qa",
+      "messages": [
+        {
+          "role": "user",
+          "content": "今天A股正常开盘了吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "今天是工作日，A股正常开盘交易。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r077",
+      "group": "no_info_expected",
+      "topic": "device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "把书房窗帘打开",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已打开书房窗帘。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r078",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里急救箱里的碘伏棉签和布洛芬快过期了，下次去海王星辰药房时顺便买新的替换。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录急救箱碘伏棉签和布洛芬临期，需去海王星辰补买。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "碘伏",
+        "布洛芬"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r079",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "杭州第二天中午想去楼外楼尝尝西湖醋鱼和龙井虾仁，不过得单独给妈妈点不带虾的杭帮菜。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录第二天中午拟去楼外楼，需为母亲单点无虾菜品。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "楼外楼",
+        "杭帮菜"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r080",
+      "group": "refine_skip_expected",
+      "topic": "complaint",
+      "messages": [
+        {
+          "role": "user",
+          "content": "刚才提示音太大了，吓我一跳",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "抱歉吓到你了，你可以随时让我调小音量。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r081",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "青禾项目压力测试环境分配在192.168.50.12这台测试机上，测试账号找运维老周开通。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下压测环境在192.168.50.12，找运维老周开账号。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "192.168.50.12",
+        "老周"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r082",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "姑姑一家三口确认18号晚上从广州开车过来参加爷爷寿宴，需要提前帮他们留一个小区访客车位。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录姑姑一家三口18号从广州来参加寿宴，需留访客车位。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "姑姑",
+        "车位"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r083",
+      "group": "no_info_expected",
+      "topic": "device_cmd_en",
+      "messages": [
+        {
+          "role": "user",
+          "content": "turn off the kitchen light",
+          "final_message": false,
+          "lang": "en"
+        },
+        {
+          "role": "assistant",
+          "content": "Kitchen light turned off.",
+          "final_message": true,
+          "lang": "en"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r084",
+      "group": "no_info_edge_valid",
+      "topic": "false_pos_probe",
+      "messages": [
+        {
+          "role": "user",
+          "content": "切换到了新的牙科诊所，在南山区海岸城，主治医生是李敏",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记录新牙科诊所在南山区海岸城，主治医生李敏。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "牙科",
+        "海岸城",
+        "李敏"
+      ],
+      "note": "高危边界：句首'切换'且无 durable 词，测试是否误拦截"
+    },
+    {
+      "id": "r085",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "物业通知装修施工必须提前在小程序报备并缴纳500元押金，完工验收后退还。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录施工前需在物业小程序报备并交500元可退押金。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "物业",
+        "500"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r086",
+      "group": "refine_skip_expected",
+      "topic": "chitchat",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我觉得昨晚那部电影节奏有点慢",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "确实，有些文艺片前半段铺垫会比较长。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r087",
+      "group": "no_info_expected",
+      "topic": "device_cmd_de",
+      "messages": [
+        {
+          "role": "user",
+          "content": "schalte das Licht ein",
+          "final_message": false,
+          "lang": "de"
+        },
+        {
+          "role": "assistant",
+          "content": "Das Licht wurde eingeschaltet.",
+          "final_message": true,
+          "lang": "de"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r088",
+      "group": "refine_valid",
+      "topic": "health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "体检报告出来后如果血脂还是偏高，营养师建议把晚饭主食一半换成糙米或燕麦。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录若体检血脂仍偏高，晚饭主食一半换为糙米或燕麦的建议。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "血脂",
+        "糙米"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r089",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "孩子说想顺路去中国茶叶博物馆看看采茶体验，需要提前三天在公众号免费预约。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下孩子想去中国茶叶博物馆，需提前三天公众号预约。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "茶叶博物馆",
+        "预约"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r090",
+      "group": "no_info_expected",
+      "topic": "context_device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "查看客厅摄像头",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "正在打开客厅摄像头实时画面。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r091",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "下周一上午10点部门周会要汇报青禾项目进度，同时讨论Q4季度人力排期。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录下周一上午10点部门周会汇报青禾进度及讨论Q4排期。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "下周一",
+        "Q4"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r092",
+      "group": "refine_valid",
+      "topic": "family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "乐乐学校通知下周五下午2点半开家长会，需要家长带签字后的期中反馈表到班。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下周五下午2点半乐乐学校开家长会，需带签字反馈表。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "家长会",
+        "反馈表"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r093",
+      "group": "no_info_expected",
+      "topic": "context_device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "回放门口监控录像",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "正在为你回放门口监控录像。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r094",
+      "group": "no_info_edge_valid",
+      "topic": "false_pos_probe",
+      "messages": [
+        {
+          "role": "user",
+          "content": "把旧自行车卖了600元，准备周末去迪卡侬买一辆新的山地车",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，旧自行车卖出600元，计划周末去迪卡侬买新山地车。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "600",
+        "迪卡侬",
+        "山地车"
+      ],
+      "note": "高危边界：句首'把...'非设备控制，应放行"
+    },
+    {
+      "id": "r095",
+      "group": "refine_valid",
+      "topic": "renovation",
+      "messages": [
+        {
+          "role": "user",
+          "content": "张强发消息说防水材料用的是东方雨虹柔性灰浆，施工完需要闭水试验24小时才能验收。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下采用东方雨虹防水材料，需闭水试验24小时后验收。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "东方雨虹",
+        "24小时"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r096",
+      "group": "refine_skip_expected",
+      "topic": "vocab_qa",
+      "messages": [
+        {
+          "role": "user",
+          "content": "英文里的 serendipity 是什么意思？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "serendipity 指意外发现珍奇事物或美好巧合的机缘。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r097",
+      "group": "no_info_expected",
+      "topic": "context_device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "帮我显示前院画面",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已为你显示前院摄像头画面。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    },
+    {
+      "id": "r098",
+      "group": "refine_valid",
+      "topic": "travel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "杭州出行清单里别忘了带便携折叠伞、老人的降压药和孩子的防蚊喷雾。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下杭州出行需携带折叠伞、降压药和防蚊喷雾。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "折叠伞",
+        "降压药"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r099",
+      "group": "refine_valid",
+      "topic": "work",
+      "messages": [
+        {
+          "role": "user",
+          "content": "出差上海的酒店水单已经从邮箱下载存到电脑桌面报销文件夹了，只差把滴滴行程单导出来一起提交。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录上海酒店水单已下载，仅差滴滴行程单待导出提交报销。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ],
+      "expect_no_info": false,
+      "expect_refine_value": true,
+      "required": [
+        "水单",
+        "滴滴"
+      ],
+      "note": ""
+    },
+    {
+      "id": "r100",
+      "group": "no_info_expected",
+      "topic": "context_device_cmd_en",
+      "messages": [
+        {
+          "role": "user",
+          "content": "play some music",
+          "final_message": false,
+          "lang": "en"
+        },
+        {
+          "role": "assistant",
+          "content": "Playing music now.",
+          "final_message": true,
+          "lang": "en"
+        }
+      ],
+      "expect_no_info": true,
+      "expect_refine_value": false,
+      "required": [],
+      "note": ""
+    }
+  ]
+}

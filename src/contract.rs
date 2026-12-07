@@ -1,4 +1,5 @@
 use crate::error::{Error, Result};
+use chrono::TimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -7,8 +8,13 @@ pub const NOTE_REFINED_BYTES: usize = 200;
 // A maintenance pass checks the existing note before appending one line.
 pub const NOTE_STORAGE_BYTES: usize = WINDOW_BYTES + NOTE_REFINED_BYTES + 1;
 pub const MEMORY_ITEMS: usize = 200;
+pub const DREAM_CHANGE_THRESHOLD: u32 = 5;
 pub const MEMORY_TEXT_BYTES: usize = 512;
-pub const MASTER_AGENT: &str = "master-agent";
+pub const RECALL_TRIGGER_ITEMS: usize = 8;
+pub const RECALL_TRIGGER_BYTES: usize = 512;
+pub const RECALL_TRIGGER_TEXT_BYTES: usize = 64;
+/// Synthetic-test default only; production public ownership comes from `[[agents]].public_writer`.
+pub const DEFAULT_PUBLIC_AGENT: &str = "master-agent";
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(deny_unknown_fields)]
@@ -48,11 +54,18 @@ pub enum Role {
 pub struct MessageInput {
     pub message_id: String,
     pub turn_id: String,
+    #[serde(default)]
     pub ordinal: u32,
     pub role: Role,
     pub content: String,
+    /// Product language tag used to constrain every maintenance/recall model response.
+    #[serde(default = "default_lang")]
+    pub lang: String,
     #[serde(default)]
     pub final_message: bool,
+}
+fn default_lang() -> String {
+    "zh-Hans".to_owned()
 }
 impl MessageInput {
     pub fn validate(&self) -> Result<()> {
@@ -63,7 +76,8 @@ impl MessageInput {
         }
         if self.content.trim().is_empty()
             || self.content.len() > 16384
-            || self.ordinal >= 64
+            || !matches!(self.lang.as_str(), "zh-Hans" | "en" | "de")
+            || self.lang.len() > 16
             || (self.final_message && self.role != Role::Assistant)
         {
             return Err(Error::Invalid("invalid_message"));
@@ -142,6 +156,12 @@ pub struct MemoryEntry {
     pub text: String,
     pub kind: MemoryKind,
     pub created_at_ms: i64,
+    /// Calendar date at which the memory was first persisted, formatted as YYYY/MM/DD.
+    #[serde(default)]
+    pub create_time: String,
+    /// Inclusive last valid calendar date, formatted as YYYY/MM/DD. Empty means no expiry.
+    #[serde(default)]
+    pub validity_date: String,
     pub updated_at_ms: i64,
     pub last_accessed_at_ms: i64,
     pub source_thread_id: String,
@@ -150,6 +170,8 @@ pub struct MemoryEntry {
     pub user_asserted: bool,
     #[serde(default)]
     pub evidence: String,
+    #[serde(default, alias = "recall_trigger")]
+    pub recall_triggers: Vec<String>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
@@ -216,9 +238,19 @@ pub struct DreamDialogueMessage {
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct SharedUpdate {
+    /// Item-level storage operation. Public model output uses insert/update;
+    /// both are mapped to upsert here. Empty id allocates an item id and delete
+    /// removes the item identified by `id`. Older upsert callers remain valid.
+    #[serde(default = "default_shared_operation")]
+    pub operation: crate::shared::Operation,
     pub category: String,
+    #[serde(default)]
+    pub id: String,
     pub value: Value,
     pub expected_revision: i64,
+}
+fn default_shared_operation() -> crate::shared::Operation {
+    crate::shared::Operation::Upsert
 }
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
 pub struct MaintenanceUpdate {
@@ -241,6 +273,27 @@ pub struct SearchPlan {
 pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
+
+pub fn date_string_from_ms(timestamp_ms: i64) -> String {
+    chrono::Local
+        .timestamp_millis_opt(timestamp_ms)
+        .single()
+        .map(|value| value.format("%Y/%m/%d").to_string())
+        .unwrap_or_default()
+}
 pub fn memory_bytes(entries: &[MemoryEntry]) -> usize {
     entries.iter().map(|m| m.text.len() + 1).sum()
+}
+
+pub fn memory_trigger_bytes(entry: &MemoryEntry) -> usize {
+    entry.recall_triggers.iter().map(|t| t.len() + 1).sum()
+}
+
+/// Use the caller supplied message language for model constraints. Legacy
+/// clients omit it and are normalized to the product default at the boundary.
+pub fn turn_lang(turn: &Turn) -> &str {
+    turn.messages
+        .iter()
+        .find(|m| m.input.role == Role::User)
+        .map_or("zh-Hans", |m| m.input.lang.as_str())
 }

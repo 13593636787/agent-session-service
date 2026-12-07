@@ -46,6 +46,7 @@ fn snapshot(text: &str) -> JobSnapshot {
                     ordinal: 0,
                     role: Role::User,
                     content: text.into(),
+                    lang: "zh-Hans".into(),
                     final_message: false,
                 },
                 created_at_ms: 1,
@@ -64,6 +65,8 @@ fn entry(id: &str, kind: MemoryKind, text: String) -> MemoryEntry {
         text,
         kind,
         created_at_ms: 1,
+        create_time: "1970/01/01".into(),
+        validity_date: String::new(),
         updated_at_ms: 1,
         last_accessed_at_ms: 1,
         source_thread_id: "t".into(),
@@ -71,6 +74,7 @@ fn entry(id: &str, kind: MemoryKind, text: String) -> MemoryEntry {
         user_asserted: true,
         evidence: "用户明确陈述".into(),
 
+        recall_triggers: vec![],
         usage: Default::default(),
     }
 }
@@ -130,11 +134,10 @@ async fn maintenance(outputs: Vec<Result<serde_json::Value>>) -> Maintenance {
     }
 }
 #[tokio::test]
-async fn strict_extraction_repairs_once_without_weakening_schema() {
-    let worker = maintenance(vec![Ok(json!({"shared":[]})), Ok(json!({"private":[]}))]).await;
-    assert!(worker.process(&snapshot("我计划周六出发")).await.is_ok());
-    let worker = maintenance(vec![Ok(json!({})), Ok(json!({}))]).await;
-    assert!(worker.process(&snapshot("我计划周六出发")).await.is_err());
+async fn missing_root_fields_are_defaulted_and_do_not_require_retry() {
+    let worker = maintenance(vec![Ok(json!({}))]).await;
+    let update = worker.process(&snapshot("我计划周六出发")).await.unwrap();
+    assert!(update.private.is_none());
 }
 
 #[tokio::test]
@@ -151,16 +154,13 @@ async fn schema_correction_preserves_output_rejected_before_id_expansion() {
             let mut count = self.0.lock().unwrap();
             *count += 1;
             if *count == 1 {
-                Ok(json!({"shared":[]}))
+                Ok(json!({"private":[{"operation":"insert","text":"我叫林青"}]}))
             } else {
                 assert_eq!(
-                    input["first_rejection"]["original_output"],
-                    json!({"shared":[]})
+                    input["latest_rejection"]["original_output"],
+                    json!({"private":[{"operation":"insert","text":"我叫林青"}]})
                 );
-                assert_eq!(
-                    input["first_rejection"]["original_error"],
-                    "invalid_model_output"
-                );
+                assert_eq!(input["_retry_messages"].as_array().unwrap().len(), 3);
                 Ok(json!({"private":[]}))
             }
         }
@@ -183,8 +183,11 @@ async fn explicit_private_forget_uses_unified_reviewed_change() {
         .unwrap()
         .entries
         .is_empty());
-    for invalid in [json!({"ids":["unknown"]}), json!({"ids":["c0","c0"]})] {
-        let worker = maintenance(vec![Ok(invalid)]).await;
+    for invalid in [
+        json!({"private":[{"operation":"update","target_ids":["unknown"],"text":"更新","evidence":"忘记我周六去古镇的计划。"}]}),
+        json!({"private":[{"operation":"update","target_ids":["c0","c0"],"text":"更新","evidence":"忘记我周六去古镇的计划。"}]}),
+    ] {
+        let worker = maintenance(vec![Ok(invalid.clone()), Ok(invalid.clone()), Ok(invalid)]).await;
         assert!(worker.process(&state).await.is_err());
     }
     for message in [
@@ -193,13 +196,11 @@ async fn explicit_private_forget_uses_unified_reviewed_change() {
         "如果让我忘记古镇计划呢？",
     ] {
         state.turn.messages[0].input.content = message.into();
-        let worker = maintenance(vec![
-            Ok(json!({})),
-            Ok(json!({})),
-            Ok(json!({"ids":["c0"]})),
-        ])
-        .await;
-        assert!(worker.process(&state).await.is_err());
+        let before = state.private.entries.clone();
+        let worker = maintenance(vec![Ok(json!({}))]).await;
+        let update = worker.process(&state).await.unwrap();
+        assert!(update.private.is_none(), "{message}");
+        assert_eq!(state.private.entries, before);
     }
 }
 #[tokio::test]
@@ -244,17 +245,15 @@ async fn public_fact_and_global_forget_do_not_fall_back_to_private_deletion() {
         "忘记所有记忆",
     ] {
         state.turn.messages[0].input.content = text.into();
-        let worker = maintenance(vec![
-            Ok(json!({})),
-            Ok(json!({})),
-            Ok(json!({"ids":["c0"]})),
-        ])
-        .await;
-        assert!(worker.process(&state).await.is_err(), "{text}");
+        let before = state.private.entries.clone();
+        let worker = maintenance(vec![Ok(json!({}))]).await;
+        let update = worker.process(&state).await.unwrap();
+        assert!(update.private.is_none(), "{text}");
+        assert_eq!(state.private.entries, before);
     }
 }
 #[tokio::test]
-async fn invalid_refinement_never_replaces_old_summary() {
+async fn omitted_or_string_boolean_refinement_fields_are_normalized_safely() {
     let mut state = snapshot("宝宝房就是次卧");
     state.job.kind = "summary".into();
     state.summary.text = "旧摘要".into();
@@ -268,7 +267,8 @@ async fn invalid_refinement_never_replaces_old_summary() {
         json!({"has_value":"true","refined_dialogue":"错误"}),
     )])
     .await;
-    assert!(worker.process(&state).await.is_err());
+    let summary = worker.process(&state).await.unwrap().summary.unwrap();
+    assert_eq!(summary.text, "旧摘要\n错误");
     assert_eq!(state.summary.text, "旧摘要");
 }
 
@@ -293,14 +293,16 @@ fn ungrounded_and_hypothetical_public_proposals_are_not_persisted() {
     );
 }
 #[test]
-fn malformed_output_and_cross_snapshot_ids_fail_without_partial_updates() {
+fn unknown_fields_are_ignored_but_cross_snapshot_ids_still_fail() {
     let state = snapshot("记住我的整理习惯");
     assert!(admit_extraction(
         &state,
         json!({"private":[],"arbitrary":true}),
         &Policy::defaults().unwrap()
     )
-    .is_err());
+    .unwrap()
+    .private
+    .is_none());
     let result = admit_extraction(
         &state,
         json!({"private":[{"operation":"upsert","text":"整理习惯","evidence":"记住我的整理习惯","target_ids":["other-owner-id"]}]}),
@@ -332,20 +334,22 @@ async fn mixed_device_command_with_new_identity_is_not_skipped() {
 }
 
 #[tokio::test]
-async fn malformed_model_correction_fails_without_copying_source_or_mutating_state() {
+async fn omitted_model_fields_default_to_noop_without_mutating_state() {
     let mut state = snapshot("更正，安昌古镇行程预算改为500元。");
     state.private.entries = vec![entry(
         "plan",
         MemoryKind::Memory,
         "我计划周六去安昌古镇，门票和交通预算合计300元。".into(),
     )];
-    let worker = maintenance(vec![Ok(json!({})), Ok(json!({}))]).await;
-    assert!(worker.process(&state).await.is_err());
+    let worker = maintenance(vec![Ok(json!({}))]).await;
+    let update = worker.process(&state).await.unwrap();
+    assert!(update.private.is_none());
     assert_eq!(state.private.entries[0].id, "plan");
     assert_eq!(state.private.entries[0].kind, MemoryKind::Memory);
     for text in ["假如我的名字是林青呢", "我之前的预算是多少"] {
-        let worker = maintenance(vec![Ok(json!({})), Ok(json!({}))]).await;
-        assert!(worker.process(&snapshot(text)).await.is_err());
+        let worker = maintenance(vec![Ok(json!({}))]).await;
+        let update = worker.process(&snapshot(text)).await.unwrap();
+        assert!(update.private.is_none());
     }
 }
 
@@ -357,7 +361,7 @@ fn partial_media_proposal_canonicalizes_empty_lists_without_inventing_preference
     let update = admit_extraction(&state, output.clone(), &policy).unwrap();
     assert_eq!(
         update.shared[0].value,
-        json!({"music_like":[],"music_dislike":["萨克斯"],"video_like":["纪录片"],"video_dislike":[]})
+        json!({"music_dislike":["萨克斯"],"video_like":["纪录片"],"music_like":[],"video_dislike":[]})
     );
     let mut invalid = output;
     invalid["shared"][0]["value"]["music_like"] = json!(["萨克斯"]);
@@ -366,8 +370,93 @@ fn partial_media_proposal_canonicalizes_empty_lists_without_inventing_preference
 
 fn public_snapshot(text: &str) -> JobSnapshot {
     let mut s = snapshot(text);
-    s.job.scope.agent_id = MASTER_AGENT.into();
+    s.job.scope.agent_id = DEFAULT_PUBLIC_AGENT.into();
     s
+}
+
+#[test]
+fn public_extraction_covers_all_six_categories_and_full_snapshot_changes() {
+    let policy = Policy::defaults().unwrap();
+    let cases = [
+        (
+            "宝宝房就是次卧",
+            json!([{"category":"device_aliases","value":[{"alias":"宝宝房","map":"次卧"}],"evidence":"宝宝房就是次卧"}]),
+        ),
+        (
+            "以后打开卧室灯默认一楼",
+            json!([{"category":"clarification_defaults","value":[{"command":"打开卧室灯","clarify":"一楼"}],"evidence":"以后打开卧室灯默认一楼"}]),
+        ),
+        (
+            "我喜欢民谣音乐",
+            json!([{"category":"media_preferences","value":[{"music_like":["民谣"],"music_dislike":[],"video_like":[],"video_dislike":[]}],"evidence":"我喜欢民谣音乐"}]),
+        ),
+        (
+            "以后音响默认音量40",
+            json!([{"category":"volume_preference","value":[{"defaultVolumeCap":"40"}],"evidence":"以后音响默认音量40"}]),
+        ),
+        (
+            "以后都用中文回复我",
+            json!([{"category":"locale_preference","value":[{"locale":"zh-Hans"}],"evidence":"以后都用中文回复我"}]),
+        ),
+        (
+            "以后回复简洁明了",
+            json!([{"category":"reply_preferences","value":[{"text":"以后回复简洁明了"}],"evidence":"以后回复简洁明了"}]),
+        ),
+    ];
+    for (text, proposals) in cases {
+        let state = public_snapshot(text);
+        let update = admit_extraction(&state, json!({"shared": proposals}), &policy).unwrap();
+        assert_eq!(update.shared.len(), 1, "{text}");
+    }
+
+    let mut state = public_snapshot("以后宝宝房更改代表为次卧");
+    state.shared.push(SharedCategory {
+        category: "device_aliases".into(),
+        value: json!([{"alias":"宝宝房","map":"儿童房"},{"alias":"工作间","map":"书房"}]),
+        revision: 4,
+        updated_at_ms: 1,
+    });
+    let update = admit_extraction(
+        &state,
+        json!({"shared":[{
+            "category":"device_aliases",
+            "value":[{"alias":"宝宝房","map":"次卧"},{"alias":"工作间","map":"书房"}],
+            "evidence":"以后宝宝房更改代表为次卧"
+        }]}),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(
+        update.shared[0].value,
+        json!([{"alias":"宝宝房","map":"次卧"},{"alias":"工作间","map":"书房"}])
+    );
+
+    state.turn.messages[0].input.content = "以后宝宝房不再代表次卧".into();
+    let update = admit_extraction(
+        &state,
+        json!({"shared":[{
+            "category":"device_aliases",
+            "value":[{"alias":"工作间","map":"书房"}],
+            "evidence":"以后宝宝房不再代表次卧"
+        }]}),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(
+        update.shared[0].value,
+        json!([{"alias":"工作间","map":"书房"}])
+    );
+
+    let unsupported = public_snapshot("以后我喜欢民谣");
+    let unsupported = admit_extraction(
+        &unsupported,
+        json!({"shared":[{
+            "category":"arbitrary","value":[],"evidence":"以后我喜欢民谣"
+        }]}),
+        &policy,
+    )
+    .unwrap();
+    assert!(unsupported.shared.is_empty());
 }
 
 #[tokio::test]
@@ -386,13 +475,15 @@ async fn missing_required_field_is_reported_to_bounded_correction() {
             *count += 1;
             if *count == 1 {
                 return Ok(
-                    json!({"private":[{"operation":"upsert","target_ids":[],"text":"我的名字是林青"}]}),
+                    json!({"private":[{"operation":"update","target_ids":["c99"],"text":"我的名字是林青"}]}),
                 );
             }
-            assert!(input["first_rejection"]["schema_error"]
-                .as_str()
-                .unwrap()
-                .contains("missing field `evidence`"));
+            let diagnostic = &input["latest_rejection"];
+            assert_eq!(
+                diagnostic["original_output"]["private"][0]["text"],
+                "我的名字是林青"
+            );
+            assert_eq!(input["_retry_messages"].as_array().unwrap().len(), 3);
             Ok(
                 json!({"private":[{"operation":"upsert","target_ids":[],"text":"我叫林青","evidence":"我叫林青"}]}),
             )
@@ -505,4 +596,119 @@ async fn another_message_with_credentials_cannot_hide_an_eligible_public_setting
     worker.model = probe.clone();
     worker.process(&state).await.unwrap();
     assert_eq!(*probe.0.lock().unwrap(), 1);
+}
+
+#[tokio::test]
+async fn extraction_retries_twice_with_full_conversation_history() {
+    struct TwoFailures(Mutex<usize>);
+    #[async_trait]
+    impl Model for TwoFailures {
+        async fn complete(
+            &self,
+            task: &str,
+            input: serde_json::Value,
+            _: Duration,
+        ) -> Result<serde_json::Value> {
+            assert_eq!(task, "extract_private_memory");
+            let mut count = self.0.lock().unwrap();
+            *count += 1;
+            match *count {
+                1 => Ok(json!({"private":[{"operation":"update","target_ids":["c99"],"text":"我叫林青"}]})),
+                2 => {
+                    assert_eq!(input["_retry_messages"].as_array().unwrap().len(), 3);
+                    Ok(json!({"private":[{"operation":"update","target_ids":["c88"],"text":"用户名叫林青"}]}))
+                }
+                3 => {
+                    let messages = input["_retry_messages"].as_array().unwrap();
+                    assert_eq!(messages.len(), 5);
+                    assert_eq!(
+                        messages
+                            .iter()
+                            .map(|m| m["role"].as_str().unwrap())
+                            .collect::<Vec<_>>(),
+                        vec!["user", "assistant", "user", "assistant", "user"]
+                    );
+                    assert!(messages[1]["content"]
+                        .as_str()
+                        .unwrap()
+                        .contains("我叫林青"));
+                    assert!(messages[3]["content"]
+                        .as_str()
+                        .unwrap()
+                        .contains("用户名叫林青"));
+                    Ok(
+                        json!({"private":[{"operation":"insert","text":"我叫林青","evidence":"我叫林青"}]}),
+                    )
+                }
+                _ => panic!("too many model calls"),
+            }
+        }
+    }
+    let mut worker = maintenance(vec![]).await;
+    let model = Arc::new(TwoFailures(Mutex::new(0)));
+    worker.model = model.clone();
+    let result = worker.process(&snapshot("我叫林青")).await.unwrap();
+    assert!(result.memory_extracted);
+    assert_eq!(*model.0.lock().unwrap(), 3);
+}
+
+#[test]
+fn valid_public_clause_is_not_rejected_because_another_clause_is_a_question() {
+    let policy = Policy::defaults().unwrap();
+    let update = admit_extraction(
+        &public_snapshot("播放音乐；音量是多少？；以后默认音量25"),
+        json!({"shared":[{
+            "operation":"insert",
+            "category":"volume_preference",
+            "value":{"defaultVolumeCap":"25"},
+            "id":"",
+            "evidence":"以后默认音量25"
+        }]}),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(update.shared[0].value["defaultVolumeCap"], "25");
+}
+
+#[test]
+fn private_extract_counts_each_changed_memory_entry() {
+    let text = "我叫林青。我住在宁波。我是医生。我每周一跑步。我喜欢民谣音乐。";
+    let state = snapshot(text);
+    let output = json!({"private":[
+        {"operation":"insert","target_ids":[],"text":"用户叫林青","evidence":"我叫林青","recall_triggers":[]},
+        {"operation":"insert","target_ids":[],"text":"用户住在宁波","evidence":"我住在宁波","recall_triggers":[]},
+        {"operation":"insert","target_ids":[],"text":"用户是医生","evidence":"我是医生","recall_triggers":[]},
+        {"operation":"insert","target_ids":[],"text":"用户每周一跑步","evidence":"我每周一跑步","recall_triggers":[]},
+        {"operation":"insert","target_ids":[],"text":"用户喜欢民谣音乐","evidence":"我喜欢民谣音乐","recall_triggers":[]}
+    ]});
+    let update = admit_extraction(&state, output, &Policy::defaults().unwrap())
+        .unwrap()
+        .private
+        .unwrap();
+    assert_eq!(update.entries.len(), 5);
+    assert_eq!(update.changes_since_review, 5);
+}
+
+#[test]
+fn private_extract_dream_gate_counts_updates_deletes_and_inserts() {
+    let text = "我现在住在宁波。我在杭州工作。请忘记我报名瑜伽课。我叫林青。我喜欢跑步。";
+    let mut state = snapshot(text);
+    state.private.entries = vec![
+        entry("m_home", MemoryKind::Memory, "用户住在上海".into()),
+        entry("m_work", MemoryKind::Memory, "用户在北京工作".into()),
+        entry("m_yoga", MemoryKind::Memory, "用户计划报名瑜伽课".into()),
+    ];
+    let output = json!({"private":[
+        {"operation":"update","target_ids":["m_home"],"text":"用户住在宁波","evidence":"我现在住在宁波","recall_triggers":[]},
+        {"operation":"update","target_ids":["m_work"],"text":"用户在杭州工作","evidence":"我在杭州工作","recall_triggers":[]},
+        {"operation":"delete","target_ids":["m_yoga"],"text":"","evidence":"请忘记我报名瑜伽课","recall_triggers":[]},
+        {"operation":"insert","target_ids":[],"text":"用户叫林青","evidence":"我叫林青","recall_triggers":[]},
+        {"operation":"insert","target_ids":[],"text":"用户喜欢跑步","evidence":"我喜欢跑步","recall_triggers":[]}
+    ]});
+    let update = admit_extraction(&state, output, &Policy::defaults().unwrap())
+        .unwrap()
+        .private
+        .unwrap();
+    assert_eq!(update.changes_since_review, DREAM_CHANGE_THRESHOLD);
+    assert_eq!(update.entries.len(), 4);
 }

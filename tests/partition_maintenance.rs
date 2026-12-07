@@ -18,6 +18,7 @@ async fn user(store: &Store, s: &Scope, turn: &str) {
                 ordinal: 0,
                 role: Role::User,
                 content: "请记住，旅行凭证保存在文件柜中。".into(),
+                lang: "zh-Hans".into(),
                 final_message: false,
             },
         )
@@ -30,12 +31,15 @@ fn memory(s: &Scope, id: &str) -> MemoryEntry {
         text: format!("独立事实{id}"),
         kind: MemoryKind::Memory,
         created_at_ms: 1,
+        create_time: "1970/01/01".into(),
+        validity_date: String::new(),
         updated_at_ms: 1,
         last_accessed_at_ms: 1,
         source_thread_id: s.thread_id.clone(),
         source_turn_id: "t".into(),
         user_asserted: true,
         evidence: "独立事实".into(),
+        recall_triggers: vec![],
         usage: MemoryUsage::default(),
     }
 }
@@ -121,10 +125,24 @@ async fn exhaust(store: &Store, s: &Scope) -> i64 {
     id
 }
 #[tokio::test]
-async fn dead_queue_does_not_block_normal_work_and_failure_notifies_once() {
+async fn exhausted_job_is_skipped_without_dead_queue_or_blocking_normal_work() {
     let store = Store::open(":memory:").await.unwrap();
     let s = scope("owner", "uclaw", "A");
-    let id = exhaust(&store, &s).await;
+    let _id = exhaust(&store, &s).await;
+    // Exhausted job is skipped immediately after 3 failures: no dead queue, no notifications.
+    assert!(store.claim_job().await.unwrap().is_none());
+    let jobs = store.jobs(s.clone()).await.unwrap();
+    assert_eq!(jobs["counts"]["canceled"], 1);
+    assert!(jobs["counts"].get("dead").is_none());
+    assert_eq!(
+        store.maintenance_notifications(s.clone()).await.unwrap()["notifications"],
+        serde_json::json!([])
+    );
+    assert!(store
+        .retry_job(s.clone(), "memory".into(), "bad".into())
+        .await
+        .is_err());
+
     user(&store, &s, "good").await;
     let normal = store.claim_job().await.unwrap().unwrap();
     assert_eq!(normal.job.turn_id, "good");
@@ -132,53 +150,13 @@ async fn dead_queue_does_not_block_normal_work_and_failure_notifies_once() {
         .finish_job(normal, MaintenanceUpdate::default())
         .await
         .unwrap();
-    let recovery = store.claim_job().await.unwrap().unwrap();
-    assert_eq!(recovery.job.id, id);
-    store
-        .fail_job(recovery.job, "invalid_model_output")
-        .await
-        .unwrap();
-    assert!(store.claim_job().await.unwrap().is_none());
-    let notifications = store.maintenance_notifications(s.clone()).await.unwrap();
-    assert_eq!(notifications["notifications"].as_array().unwrap().len(), 1);
-    assert_eq!(notifications["notifications"][0]["status"], "review");
-    assert_eq!(
-        store
-            .maintenance_notifications(scope("other", "uclaw", "A"))
-            .await
-            .unwrap()["notifications"],
-        serde_json::json!([])
-    );
-    assert!(store
-        .retry_job(s.clone(), "memory".into(), "bad".into())
-        .await
-        .is_err());
-    store
-        .resolve_dead_job(
-            s.clone(),
-            agent_session_service::store::ReviewDecision {
-                job_id: id,
-                action: agent_session_service::store::ReviewAction::Discard,
-                note: "operator reviewed no durable fact".into(),
-                expected_revision: None,
-                private_texts: vec![],
-                replace_ids: vec![],
-                shared: vec![],
-            },
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        store.maintenance_notifications(s).await.unwrap()["notifications"],
-        serde_json::json!([])
-    );
     assert!(store.claim_job().await.unwrap().is_none());
 }
 #[tokio::test]
-async fn dead_replay_cannot_overwrite_newer_state_and_manual_review_is_revision_checked() {
+async fn skipped_job_never_replays_over_newer_state() {
     let store = Store::open(":memory:").await.unwrap();
     let s = scope("owner", "uclaw", "A");
-    let id = exhaust(&store, &s).await;
+    let _id = exhaust(&store, &s).await;
     user(&store, &s, "new").await;
     let job = store.claim_job().await.unwrap().unwrap();
     let mut current = job.private.clone();
@@ -193,55 +171,16 @@ async fn dead_replay_cannot_overwrite_newer_state_and_manual_review_is_revision_
         )
         .await
         .unwrap();
-    let recovery = store.claim_job().await.unwrap().unwrap();
-    assert!(store
-        .finish_job(
-            recovery.clone(),
-            MaintenanceUpdate {
-                private: Some(MemorySnapshot {
-                    entries: vec![memory(&s, "stale")],
-                    ..recovery.private.clone()
-                }),
-                ..Default::default()
-            }
-        )
-        .await
-        .is_err());
-    store
-        .fail_job(recovery.job, "maintenance_failed")
-        .await
-        .unwrap();
-    let decision = |revision| agent_session_service::store::ReviewDecision {
-        job_id: id,
-        action: agent_session_service::store::ReviewAction::Manual,
-        note: "operator checked original dialogue".into(),
-        expected_revision: Some(revision),
-        private_texts: vec!["旅行凭证保存在文件柜中".into()],
-        replace_ids: vec![],
-        shared: vec![],
-    };
-    assert!(store
-        .resolve_dead_job(s.clone(), decision(0))
-        .await
-        .is_err());
-    let state = store.private(s.clone()).await.unwrap();
+    // Skipped job must never be claimed again to overwrite newer state.
+    assert!(store.claim_job().await.unwrap().is_none());
+    let state = store.private(s).await.unwrap();
+    assert_eq!(state.entries.len(), 1);
     assert_eq!(state.entries[0].id, "new-fact");
-    store
-        .resolve_dead_job(s.clone(), decision(state.revision))
-        .await
-        .unwrap();
-    let state = store.private(s.clone()).await.unwrap();
-    assert_eq!(state.entries.len(), 2);
-    assert!(state.entries.iter().all(|m| m.kind == MemoryKind::Memory));
-    assert_eq!(
-        store.inspect_dead_job(s, id).await.unwrap()["status"],
-        "resolved"
-    );
 }
 #[tokio::test]
 async fn deleted_public_thread_keeps_categories_and_other_owners() {
     let store = Store::open(":memory:").await.unwrap();
-    let s = scope("owner", MASTER_AGENT, "A");
+    let s = scope("owner", DEFAULT_PUBLIC_AGENT, "A");
     user(&store, &s, "one").await;
     let job = store.claim_job().await.unwrap().unwrap();
     store
@@ -249,6 +188,8 @@ async fn deleted_public_thread_keeps_categories_and_other_owners() {
             job,
             MaintenanceUpdate {
                 shared: vec![SharedUpdate {
+                    operation: agent_session_service::shared::Operation::Upsert,
+                    id: String::new(),
                     category: "device_aliases".into(),
                     value: serde_json::json!([{"alias":"宝宝房","map":"次卧"}]),
                     expected_revision: 0,
@@ -261,7 +202,7 @@ async fn deleted_public_thread_keeps_categories_and_other_owners() {
     let before = store.shared(s.clone()).await.unwrap();
     store.delete_thread(s.clone()).await.unwrap();
     let after = store
-        .shared(scope("owner", MASTER_AGENT, "B"))
+        .shared(scope("owner", DEFAULT_PUBLIC_AGENT, "B"))
         .await
         .unwrap();
     assert_eq!(
@@ -269,81 +210,62 @@ async fn deleted_public_thread_keeps_categories_and_other_owners() {
         serde_json::to_value(after).unwrap()
     );
     assert!(store
-        .shared(scope("other", MASTER_AGENT, "B"))
+        .shared(scope("other", DEFAULT_PUBLIC_AGENT, "B"))
         .await
         .unwrap()
         .is_empty());
 }
 
 #[tokio::test]
-async fn dead_notification_survives_restart_and_another_thread_deletion() {
+async fn skipped_job_stays_skipped_across_restart_and_never_consumes_quota() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("db.sqlite");
     let store = Store::open(&path).await.unwrap();
     let s = scope("owner", "uclaw", "A");
-    let id = exhaust(&store, &s).await;
-    let recovery = store.claim_job().await.unwrap().unwrap();
+    let _id = exhaust(&store, &s).await;
     store
-        .fail_job(recovery.job, "maintenance_failed")
-        .await
-        .unwrap();
-    store
-        .delete_thread(scope("owner", MASTER_AGENT, "unrelated"))
+        .delete_thread(scope("owner", DEFAULT_PUBLIC_AGENT, "unrelated"))
         .await
         .unwrap();
     drop(store);
     let store = Store::open(&path).await.unwrap();
     assert!(store.claim_job().await.unwrap().is_none());
     assert_eq!(
-        store.maintenance_notifications(s.clone()).await.unwrap()["notifications"][0]["job_id"],
-        id
+        store.maintenance_notifications(s.clone()).await.unwrap()["notifications"],
+        serde_json::json!([])
     );
-    store
-        .resolve_dead_job(
-            s.clone(),
-            agent_session_service::store::ReviewDecision {
-                job_id: id,
-                action: agent_session_service::store::ReviewAction::Retry,
-                note: "operator requested retry after model repair".into(),
-                expected_revision: None,
-                private_texts: vec![],
-                replace_ids: vec![],
-                shared: vec![],
-            },
-        )
-        .await
-        .unwrap();
-    let retried = store.claim_job().await.unwrap().unwrap();
-    assert_eq!(retried.job.id, id);
-    store
-        .fail_job(retried.job, "maintenance_failed")
-        .await
-        .unwrap();
-    let notifications = store.maintenance_notifications(s).await.unwrap();
-    assert_eq!(notifications["notifications"].as_array().unwrap().len(), 1);
+    // Skipped job must not occupy the 128 per-partition admission quota.
+    for n in 0..128 {
+        user(&store, &s, &format!("after-skip-{n}")).await;
+    }
 }
 
 #[tokio::test]
-async fn partition_capacity_does_not_use_up_other_agents_reserved_admission() {
+async fn partition_capacity_evicts_oldest_without_blocking_messages_or_other_agents() {
     let store = Store::open(":memory:").await.unwrap();
     let a = scope("owner", "uclaw", "A");
     for n in 0..128 {
         user(&store, &a, &format!("a{n}")).await;
     }
-    let result = store
+    // 129th message must succeed by evicting the oldest pending job in partition A.
+    store
         .append(
-            a,
+            a.clone(),
             MessageInput {
                 message_id: "overflow".into(),
                 turn_id: "overflow".into(),
                 ordinal: 0,
                 role: Role::User,
                 content: "事实".into(),
+                lang: "zh-Hans".into(),
                 final_message: false,
             },
         )
-        .await;
-    assert!(result.is_err());
+        .await
+        .unwrap();
+    let a_jobs = store.jobs(a).await.unwrap();
+    assert_eq!(a_jobs["counts"]["pending"], 128);
+    assert_eq!(a_jobs["counts"]["canceled"], 1);
     user(&store, &scope("owner", "planner", "B"), "available").await;
     let first = store.claim_job().await.unwrap().unwrap();
     let second = store.claim_job().await.unwrap().unwrap();

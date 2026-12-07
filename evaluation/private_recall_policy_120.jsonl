@@ -1,0 +1,120 @@
+{"id":"skip_001","category":"greeting","query":"你好","expected_skip":true}
+{"id":"skip_002","category":"greeting","query":"您好","expected_skip":true}
+{"id":"skip_003","category":"greeting","query":"嗨","expected_skip":true}
+{"id":"skip_004","category":"greeting","query":"早上好","expected_skip":true}
+{"id":"skip_005","category":"greeting","query":"晚上好","expected_skip":true}
+{"id":"skip_006","category":"thanks","query":"谢谢","expected_skip":true}
+{"id":"skip_007","category":"acknowledgement","query":"好的","expected_skip":true}
+{"id":"skip_008","category":"acknowledgement","query":"好吧","expected_skip":true}
+{"id":"skip_009","category":"farewell","query":"再见","expected_skip":true}
+{"id":"skip_010","category":"farewell","query":"晚安","expected_skip":true}
+{"id":"skip_011","category":"emotion","query":"哈哈","expected_skip":true}
+{"id":"skip_012","category":"thanks","query":"辛苦了","expected_skip":true}
+{"id":"skip_013","category":"noise","query":"没事","expected_skip":true}
+{"id":"skip_014","category":"emotion","query":"我今天很开心","expected_skip":true}
+{"id":"skip_015","category":"emotion","query":"我现在有点累","expected_skip":true}
+{"id":"skip_016","category":"emotion","query":"我今天很难过","expected_skip":true}
+{"id":"skip_017","category":"greeting","query":"hello","expected_skip":true}
+{"id":"skip_018","category":"greeting","query":"hi","expected_skip":true}
+{"id":"skip_019","category":"thanks","query":"thanks","expected_skip":true}
+{"id":"skip_020","category":"thanks","query":"danke","expected_skip":true}
+{"id":"skip_021","category":"device_command","query":"打开客厅灯","expected_skip":true}
+{"id":"skip_022","category":"device_command","query":"关闭窗帘","expected_skip":true}
+{"id":"skip_023","category":"device_command","query":"把音量调到30","expected_skip":true}
+{"id":"skip_024","category":"device_command","query":"调高空调温度","expected_skip":true}
+{"id":"skip_025","category":"device_command","query":"播放音乐","expected_skip":true}
+{"id":"skip_026","category":"device_command","query":"暂停播放","expected_skip":true}
+{"id":"skip_027","category":"device_command","query":"请打开卧室的灯","expected_skip":true}
+{"id":"skip_028","category":"device_command","query":"帮我关闭空调","expected_skip":true}
+{"id":"skip_029","category":"device_command","query":"切换到新闻频道","expected_skip":true}
+{"id":"skip_030","category":"device_command","query":"降低音量","expected_skip":true}
+{"id":"skip_031","category":"device_command","query":"turn on kitchen light","expected_skip":true}
+{"id":"skip_032","category":"device_command","query":"turn off TV","expected_skip":true}
+{"id":"skip_033","category":"device_command","query":"play music","expected_skip":true}
+{"id":"skip_034","category":"device_command","query":"pause video","expected_skip":true}
+{"id":"skip_035","category":"device_command","query":"schalte das Licht ein","expected_skip":true}
+{"id":"skip_036","category":"device_command","query":"spiele Musik","expected_skip":true}
+{"id":"skip_037","category":"device_command","query":"请把灯关掉","expected_skip":true}
+{"id":"skip_038","category":"device_command","query":"麻烦调低音量","expected_skip":true}
+{"id":"skip_039","category":"device_command","query":"打开摄像头","expected_skip":true}
+{"id":"skip_040","category":"device_command","query":"关闭摄像头","expected_skip":true}
+{"id":"skip_041","category":"general_knowledge","query":"几加几等于四","expected_skip":true}
+{"id":"skip_042","category":"general_knowledge","query":"2+2=?","expected_skip":true}
+{"id":"skip_043","category":"general_knowledge","query":"什么是量子纠缠","expected_skip":true}
+{"id":"skip_044","category":"general_knowledge","query":"解释一下光合作用","expected_skip":true}
+{"id":"skip_045","category":"general_knowledge","query":"定义熵","expected_skip":true}
+{"id":"skip_046","category":"general_knowledge","query":"what is entropy","expected_skip":true}
+{"id":"skip_047","category":"general_knowledge","query":"define inertia","expected_skip":true}
+{"id":"skip_048","category":"general_knowledge","query":"was ist Energie","expected_skip":true}
+{"id":"skip_049","category":"general_knowledge","query":"什么是勾股定理","expected_skip":true}
+{"id":"skip_050","category":"general_knowledge","query":"解释一下天气预报原理","expected_skip":true}
+{"id":"skip_051","category":"general_knowledge","query":"一斤等于多少克","expected_skip":true}
+{"id":"skip_052","category":"general_knowledge","query":"三乘七等于多少","expected_skip":true}
+{"id":"skip_053","category":"general_knowledge","query":"1/0 等于什么","expected_skip":true}
+{"id":"skip_054","category":"general_knowledge","query":"解释一下为什么会有四季","expected_skip":true}
+{"id":"skip_055","category":"general_knowledge","query":"为什么太阳会发光","expected_skip":true}
+{"id":"skip_056","category":"general_knowledge","query":"圆周率是多少","expected_skip":true}
+{"id":"skip_057","category":"general_knowledge","query":"地球绕太阳一圈多久","expected_skip":true}
+{"id":"skip_058","category":"general_knowledge","query":"光合作用的定义","expected_skip":true}
+{"id":"skip_059","category":"general_knowledge","query":"牛顿第一定律是什么","expected_skip":true}
+{"id":"skip_060","category":"general_knowledge","query":"水的沸点是多少","expected_skip":true}
+{"id":"retain_001","category":"personal_identity","query":"我叫什么名字","expected_skip":false}
+{"id":"retain_002","category":"personal_location","query":"我住在哪里","expected_skip":false}
+{"id":"retain_003","category":"personal_object","query":"我的护照放在哪里","expected_skip":false}
+{"id":"retain_004","category":"personal_profile","query":"我的职业是什么","expected_skip":false}
+{"id":"retain_005","category":"personal_health","query":"我对什么食物过敏","expected_skip":false}
+{"id":"retain_006","category":"family","query":"我女儿有什么兴趣爱好","expected_skip":false}
+{"id":"retain_007","category":"recall_intent","query":"我之前说喜欢什么音乐","expected_skip":false}
+{"id":"retain_008","category":"recall_intent","query":"你还记得我的生日吗","expected_skip":false}
+{"id":"retain_009","category":"time_anchor","query":"上次旅行预算是多少","expected_skip":false}
+{"id":"retain_010","category":"time_anchor","query":"昨天提到的会议在哪里","expected_skip":false}
+{"id":"retain_011","category":"history","query":"我曾经住过哪个城市","expected_skip":false}
+{"id":"retain_012","category":"personal_object","query":"我的相机保修卡放在哪里","expected_skip":false}
+{"id":"retain_013","category":"schedule","query":"我每周几参加读书会","expected_skip":false}
+{"id":"retain_014","category":"family","query":"家里谁喜欢喝咖啡","expected_skip":false}
+{"id":"retain_015","category":"personal_relation","query":"我的紧急联系人是谁","expected_skip":false}
+{"id":"retain_016","category":"plans","query":"我计划什么时候去青岛","expected_skip":false}
+{"id":"retain_017","category":"plans","query":"下个月有什么重要安排","expected_skip":false}
+{"id":"retain_018","category":"budget","query":"我当前的装修预算是多少","expected_skip":false}
+{"id":"retain_019","category":"habits","query":"我的常用通勤方式是什么","expected_skip":false}
+{"id":"retain_020","category":"personal_object","query":"我的汽车是什么颜色","expected_skip":false}
+{"id":"retain_021","category":"family","query":"我的姐姐住在哪里","expected_skip":false}
+{"id":"retain_022","category":"personal_profile","query":"我养了什么宠物","expected_skip":false}
+{"id":"retain_023","category":"habits","query":"我每天几点起床","expected_skip":false}
+{"id":"retain_024","category":"personal_location","query":"我的会议室在哪里","expected_skip":false}
+{"id":"retain_025","category":"time_anchor","query":"之前的牙科预约是哪一天","expected_skip":false}
+{"id":"retain_026","category":"history","query":"我去年去哪里旅行","expected_skip":false}
+{"id":"retain_027","category":"personal_health","query":"我的饮食限制是什么","expected_skip":false}
+{"id":"retain_028","category":"work","query":"我的工作项目使用什么语言","expected_skip":false}
+{"id":"retain_029","category":"preference","query":"我的电影偏好是什么","expected_skip":false}
+{"id":"retain_030","category":"preference","query":"我喜欢哪些运动","expected_skip":false}
+{"id":"retain_031","category":"context_reference","query":"这句话是什么意思","expected_skip":false}
+{"id":"retain_032","category":"context_reference","query":"刚才讨论的那个方案预算多少","expected_skip":false}
+{"id":"retain_033","category":"context_reference","query":"那件事后来怎么样了","expected_skip":false}
+{"id":"retain_034","category":"recall_intent","query":"我还记得上次的酒店吗","expected_skip":false}
+{"id":"retain_035","category":"preference","query":"我的航班座位偏好是什么","expected_skip":false}
+{"id":"retain_036","category":"preference","query":"我常用的咖啡是什么","expected_skip":false}
+{"id":"retain_037","category":"device_history","query":"我之前打开卧室灯了吗","expected_skip":false}
+{"id":"retain_038","category":"device_history","query":"播放我上次听过的歌曲","expected_skip":false}
+{"id":"retain_039","category":"device_history","query":"回放我昨天查看的监控","expected_skip":false}
+{"id":"retain_040","category":"recall_intent","query":"我上次把备用钥匙交给谁了","expected_skip":false}
+{"id":"retain_041","category":"schedule","query":"我的英语课每周什么时候上","expected_skip":false}
+{"id":"retain_042","category":"history","query":"我以前喜欢什么书","expected_skip":false}
+{"id":"retain_043","category":"preference","query":"我正式回复偏好是什么","expected_skip":false}
+{"id":"retain_044","category":"health","query":"我的血糖情况需要怎么注意","expected_skip":false}
+{"id":"retain_045","category":"personal_object","query":"我的相机维修资料在哪里","expected_skip":false}
+{"id":"retain_046","category":"plans","query":"我安排过哪次家庭聚餐","expected_skip":false}
+{"id":"retain_047","category":"appointment","query":"本周是否预约了医生","expected_skip":false}
+{"id":"retain_048","category":"work","query":"我的项目负责人是谁","expected_skip":false}
+{"id":"retain_049","category":"personal_location","query":"我在德国的住址是什么","expected_skip":false}
+{"id":"retain_050","category":"english_recall","query":"Where did I put my passport?","expected_skip":false}
+{"id":"retain_051","category":"english_recall","query":"What is my weekly schedule?","expected_skip":false}
+{"id":"retain_052","category":"english_recall","query":"Which music do I prefer?","expected_skip":false}
+{"id":"retain_053","category":"german_recall","query":"Wo wohne ich?","expected_skip":false}
+{"id":"retain_054","category":"german_recall","query":"Welche Allergie habe ich?","expected_skip":false}
+{"id":"retain_055","category":"german_recall","query":"Was war mein letzter Termin?","expected_skip":false}
+{"id":"retain_056","category":"personal_object","query":"我保留的发票放在哪里","expected_skip":false}
+{"id":"retain_057","category":"health","query":"我常用的药品是什么","expected_skip":false}
+{"id":"retain_058","category":"recall_intent","query":"我想起之前说的家庭计划","expected_skip":false}
+{"id":"retain_059","category":"family","query":"我的女儿大学在哪里","expected_skip":false}
+{"id":"retain_060","category":"work","query":"我的私人项目用什么预算","expected_skip":false}

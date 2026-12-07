@@ -27,7 +27,7 @@ fn state(text: &str, kind: &str) -> JobSnapshot {
                 home_id: "h".into(),
                 thread_id: "t".into(),
                 agent_id: if kind == "summary" {
-                    MASTER_AGENT.into()
+                    DEFAULT_PUBLIC_AGENT.into()
                 } else {
                     "uclaw".into()
                 },
@@ -50,6 +50,7 @@ fn state(text: &str, kind: &str) -> JobSnapshot {
                     ordinal: 0,
                     role: Role::User,
                     content: text.into(),
+                    lang: "zh-Hans".into(),
                     final_message: false,
                 },
             }],
@@ -120,12 +121,15 @@ fn memory(id: &str, text: &str, kind: MemoryKind, time: i64) -> MemoryEntry {
         text: text.into(),
         kind,
         created_at_ms: time,
+        create_time: "1970/01/01".into(),
+        validity_date: String::new(),
         updated_at_ms: time,
         last_accessed_at_ms: time,
         source_thread_id: "t".into(),
         source_turn_id: id.into(),
         user_asserted: true,
         evidence: text.into(),
+        recall_triggers: vec![],
         usage: Default::default(),
     }
 }
@@ -281,4 +285,30 @@ fn explicit_correction_prefix_is_still_a_self_assertion() {
         .entries
         .iter()
         .any(|m| m.kind == MemoryKind::Memory && m.text == "更正，我现在是工程师，不再是老师"));
+}
+
+#[test]
+fn private_extract_normalizes_validity_and_keeps_empty_for_long_term_facts() {
+    let mut snapshot = state("这周准备去泰山旅游", "memory");
+    let update = admit_extraction(
+        &snapshot,
+        json!({"private":[{"operation":"upsert","target_ids":[],"text":"用户这周准备去泰山旅游","recall_triggers":["泰山","旅行"],"validity_date":"这周","evidence":"这周准备去泰山旅游"}]}),
+        &Policy::defaults().unwrap(),
+    )
+    .unwrap()
+    .private
+    .unwrap();
+    assert_eq!(update.entries[0].validity_date.len(), 10);
+    assert!(update.entries[0].create_time.contains('/'));
+
+    snapshot.turn.messages[0].input.content = "我有糖尿病".into();
+    let update = admit_extraction(
+        &snapshot,
+        json!({"private":[{"operation":"upsert","target_ids":[],"text":"用户有糖尿病","recall_triggers":["饮食","健康"],"evidence":"我有糖尿病"}]}),
+        &Policy::defaults().unwrap(),
+    )
+    .unwrap()
+    .private
+    .unwrap();
+    assert!(update.entries[0].validity_date.is_empty());
 }

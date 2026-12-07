@@ -6,17 +6,108 @@ fn item(id: &str, text: &str, count: u64, last: i64) -> MemoryEntry {
         text: text.into(),
         kind: MemoryKind::Memory,
         created_at_ms: 1,
+        create_time: "1970/01/01".into(),
+        validity_date: String::new(),
         updated_at_ms: 1,
         last_accessed_at_ms: last,
         source_thread_id: "source".into(),
         source_turn_id: "turn".into(),
         evidence: text.into(),
         user_asserted: true,
+        recall_triggers: vec![],
         usage: MemoryUsage {
             access_count: count,
             ..Default::default()
         },
     }
+}
+
+#[test]
+fn trigger_bm25_recalls_a_fact_without_a_body_keyword_match() {
+    let mut diabetes = item("health", "用户有糖尿病", 1, 1);
+    diabetes.recall_triggers = vec!["饮食".into(), "控糖".into(), "血糖".into()];
+    let entries = vec![diabetes, item("music", "用户喜欢民谣音乐", 20, 1)];
+    let candidates = retrieval::candidates("给我推荐一些饮食", &entries, 1);
+    assert_eq!(candidates.first().map(|m| m.id.as_str()), Some("health"));
+}
+
+#[test]
+fn bm25f_uses_one_document_frequency_across_both_fields() {
+    let mut trigger_only = item("trigger", "用户有糖尿病", 1, 1);
+    trigger_only.recall_triggers = vec!["饮食".into()];
+    let mut body_and_trigger = item("both", "用户的饮食需要控糖", 1, 1);
+    body_and_trigger.recall_triggers = vec!["饮食".into()];
+    let scores = retrieval::bm25f_scores("饮食", &[trigger_only, body_and_trigger]);
+    assert!(scores[1] > scores[0]);
+    assert!(scores.iter().all(|score| score.is_finite()));
+}
+
+#[test]
+fn bm25f_normalizes_fields_before_combining_without_max_normalization() {
+    let mut short = item("short", "用户有糖尿病", 1, 1);
+    short.recall_triggers = vec!["饮食".into()];
+    let mut long = item(
+        "long",
+        "用户有糖尿病以及其他健康信息和长期生活习惯记录",
+        1,
+        1,
+    );
+    long.recall_triggers = vec!["饮食".into()];
+    let scores = retrieval::bm25f_scores("饮食", &[short, long]);
+    assert!(scores[0] > 0.0);
+    assert!(scores[1] > 0.0);
+}
+
+#[test]
+fn bm25f_supports_trigger_only_recall_without_a_body_keyword_match() {
+    let mut diabetes = item("health", "用户有糖尿病", 1, 1);
+    diabetes.recall_triggers = vec!["饮食", "控糖", "血糖"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let scores = retrieval::bm25f_scores("推荐饮食", &[diabetes]);
+    assert!(scores[0] > 0.0);
+}
+
+#[test]
+fn trigger_sanitization_keeps_only_terms_absent_from_memory_text() {
+    let got = retrieval::sanitize_triggers(
+        "用户有糖尿病",
+        &[
+            "糖尿病".into(),
+            "用户".into(),
+            "饮食".into(),
+            "血糖".into(),
+            "血糖".into(),
+        ],
+    );
+    assert_eq!(got, vec!["饮食", "血糖"]);
+}
+
+#[test]
+fn trigger_sanitization_no_longer_uses_a_generic_word_blacklist() {
+    let got = retrieval::sanitize_triggers("用户有糖尿病", &["这个".into(), "user".into()]);
+    assert_eq!(got, vec!["这个", "user"]);
+}
+
+#[test]
+fn trigger_absence_check_is_case_insensitive() {
+    let got = retrieval::sanitize_triggers("用户喜欢吃 FOLK 音乐", &["folk".into(), "民谣".into()]);
+    assert_eq!(got, vec!["民谣"]);
+}
+
+#[test]
+fn usage_score_has_a_time_floor_and_frequency_saturation() {
+    let mut recent = item("recent", "事实", 1, 1);
+    let mut old = recent.clone();
+    old.id = "old".into();
+    old.last_accessed_at_ms = 180 * 86_400_000;
+    let now = 180 * 86_400_000;
+    let floor = memory::score(&old, now + 365 * 86_400_000);
+    assert!(floor >= 0.25);
+    recent.usage.access_count = 10_000;
+    let high = memory::score(&recent, now);
+    assert!(high < 4.1);
 }
 
 #[test]

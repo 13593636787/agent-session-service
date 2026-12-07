@@ -102,19 +102,26 @@ fn evidence_typography(text: &str) -> (String, Vec<(usize, usize)>) {
 }
 const MEDIA_KEYS: [&str; 4] = ["music_like", "music_dislike", "video_like", "video_dislike"];
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct PublicProposal {
-    pub category: String,
-    pub operation: Operation,
-    pub value: Value,
-    pub evidence: String,
     #[serde(default)]
-    pub replaces: Vec<String>,
+    pub category: String,
+    #[serde(default)]
+    pub operation: Operation,
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub value: Value,
+    #[serde(default)]
+    pub evidence: String,
 }
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Operation {
+    #[default]
+    Insert,
+    Update,
+    /// Read-compatibility for clients and reviews written before insert/update were split.
     Upsert,
     Delete,
 }
@@ -164,6 +171,9 @@ impl Policy {
         let media_negative = take("negative_preference")?;
         let mut deletion_subjects = BTreeMap::new();
         for (category, field) in [
+            ("device_aliases", "device_alias_delete_subject"),
+            ("clarification_defaults", "clarification_delete_subject"),
+            ("media_preferences", "media_delete_subject"),
             ("volume_preference", "volume_delete_subject"),
             ("locale_preference", "locale_delete_subject"),
             ("reply_preferences", "reply_delete_subject"),
@@ -232,21 +242,25 @@ impl Policy {
             && !user_messages
                 .iter()
                 .any(|message| self.credentials.is_match(message))
-            && matching
-                .iter()
-                .any(|m| !self.deny.is_match(m) && !self.temporary.is_match(m))
-            && self
-                .domains
-                .get(&proposal.category)
-                .is_none_or(|domain| domain.is_match(evidence))
-            && (proposal.operation == Operation::Delete
-                || proposal.category != "locale_preference"
-                || proposal.value["locale"].as_str().is_some_and(|locale| {
-                    self.locales
-                        .get(locale)
-                        .is_some_and(|rule| rule.is_match(evidence))
-                }))
-            && (if proposal.operation == Operation::Delete {
+            && user_messages.iter().any(|message| {
+                if !message.contains(evidence) {
+                    return false;
+                }
+                (!self.deny.is_match(message) && !self.temporary.is_match(message))
+                    || self.clauses.split(message).any(|clause| {
+                        clause.contains(evidence)
+                            && !self.deny.is_match(clause)
+                            && !self.temporary.is_match(clause)
+                    })
+            })
+            && self.domains.get(&proposal.category).is_none_or(|domain| {
+                domain.is_match(evidence)
+                    || (proposal.category == "media_preferences"
+                        && self.media_negative.is_match(evidence))
+            })
+            && (proposal.category != "locale_preference"
+                || self.locale_value(evidence, &proposal.value))
+            && (if self.forgets(evidence) {
                 self.forgets(evidence)
                     && matching
                         .iter()
@@ -257,6 +271,19 @@ impl Policy {
     }
     pub fn contains_credentials(&self, text: &str) -> bool {
         self.credentials.is_match(text)
+    }
+
+    fn locale_value(&self, evidence: &str, value: &Value) -> bool {
+        let locale = value
+            .as_array()
+            .and_then(|items| items.first())
+            .and_then(|item| item["locale"].as_str())
+            .or_else(|| value["locale"].as_str());
+        locale.is_some_and(|locale| {
+            self.locales
+                .get(locale)
+                .is_some_and(|rule| rule.is_match(evidence))
+        }) || self.forgets(evidence)
     }
     /// Pre-classification hints reuse the admission catalog, never grant writes.
     /// Actual proposals still require exact evidence, schema and value checks.
@@ -271,21 +298,48 @@ impl Policy {
             .into_iter()
             .filter(|category| {
                 messages.iter().any(|message| {
-                    !self.deny.is_match(message)
-                        && !self.temporary.is_match(message)
-                        && self
-                            .eligible
-                            .get(*category)
-                            .is_some_and(|rule| rule.is_match(message))
-                        && self
-                            .domains
-                            .get(*category)
-                            .is_none_or(|domain| domain.is_match(message))
-                        && (*category != "locale_preference"
-                            || self.locales.values().any(|rule| rule.is_match(message)))
+                    let mut start = 0;
+                    for boundary in self.clauses.find_iter(message) {
+                        // Keep the boundary in the clause. Question marks and
+                        // sentence-final particles are disallowed context;
+                        // splitting without them would turn questions into
+                        // apparent setting statements.
+                        let clause = &message[start..boundary.end()];
+                        if self.eligible_clause(clause, category) {
+                            return true;
+                        }
+                        start = boundary.end();
+                    }
+                    self.eligible_clause(&message[start..], category)
                 })
             })
             .collect()
+    }
+
+    fn eligible_clause(&self, clause: &str, category: &str) -> bool {
+        if self.deny.is_match(clause) || self.temporary.is_match(clause) {
+            return false;
+        }
+        let deletion = self.forgets(clause)
+            && self
+                .deletion_subjects
+                .get(category)
+                .is_some_and(|subject| subject.is_match(clause));
+        let media_negative =
+            category == "media_preferences" && self.media_negative.is_match(clause);
+        let bypass = deletion || media_negative;
+        let regular = self
+            .eligible
+            .get(category)
+            .is_some_and(|rule| rule.is_match(clause))
+            && self
+                .domains
+                .get(category)
+                .is_none_or(|domain| domain.is_match(clause));
+        (bypass || regular)
+            && (category != "locale_preference"
+                || deletion
+                || self.locales.values().any(|rule| rule.is_match(clause)))
     }
     pub fn private_evidence(&self, evidence: &str, messages: &[&str]) -> bool {
         !evidence.trim().is_empty()
@@ -341,9 +395,7 @@ impl Policy {
             })
     }
     pub fn from_forget_request(&self, evidence: &str, messages: &[&str]) -> bool {
-        messages
-            .iter()
-            .any(|message| message.contains(evidence) && self.forget.is_match(message))
+        messages.iter().any(|message| message.contains(evidence)) && self.forgets(evidence)
     }
     pub fn forget_is_asserted(&self, evidence: &str, messages: &[&str]) -> bool {
         self.forgets(evidence)
@@ -380,42 +432,34 @@ impl Policy {
         Ok(text.to_owned())
     }
 
-    /// Sparse media proposals are deltas: omitted lists mean no change, not
-    /// deletion. Persisted categories still require all four canonical keys.
+    /// Normalize a model proposal to the six category snapshot contract.
     pub fn canonicalize_proposal(&self, proposal: &mut PublicProposal) -> Result<()> {
-        if [
-            "device_aliases",
-            "clarification_defaults",
-            "reply_preferences",
-        ]
-        .contains(&proposal.category.as_str())
-            && proposal.value.is_object()
-        {
-            proposal.value = Value::Array(vec![proposal.value.take()]);
+        if proposal.operation == Operation::Delete {
+            proposal.value = json!({});
+            return Ok(());
         }
-        if proposal.category == "media_preferences" {
-            let object = proposal.value.as_object_mut().ok_or(Error::ModelOutput)?;
-            if object.is_empty() || object.keys().any(|k| !MEDIA_KEYS.contains(&k.as_str())) {
-                return Err(Error::ModelOutput);
-            }
-            for key in MEDIA_KEYS {
-                object.entry(key).or_insert_with(|| json!([]));
-            }
+        if proposal.value.is_array() {
+            // Drain legacy snapshot producers while the new item contract is
+            // rolled out. New prompts always emit an object.
+            return canonicalize_category_value(&mut proposal.category, &mut proposal.value);
         }
-        if proposal.category == "volume_preference" {
-            if let Some(value) = proposal.value.get_mut("defaultVolumeCap") {
-                if let Some(number) = value.as_u64().filter(|n| *n <= 100) {
-                    *value = Value::String(number.to_string());
-                }
-            }
-        }
-        validate_category(&proposal.category, &proposal.value)
+        canonicalize_item_value(&mut proposal.category, &mut proposal.value)
     }
 
     /// Bind polarity and deletion scope to the actual assertion, rather than
     /// accepting an entity merely because its name occurs somewhere in a turn.
-    pub fn consistent_assertion(&self, proposal: &PublicProposal, messages: &[&str]) -> bool {
-        if proposal.operation == Operation::Delete {
+    pub fn consistent_assertion(
+        &self,
+        proposal: &PublicProposal,
+        messages: &[&str],
+        previous: Option<&Value>,
+    ) -> bool {
+        if proposal.value.is_object() && proposal.operation != Operation::Delete {
+            let mut compatibility = proposal.clone();
+            compatibility.value = Value::Array(vec![proposal.value.clone()]);
+            return self.consistent_assertion(&compatibility, messages, previous);
+        }
+        if self.forgets(&proposal.evidence) {
             return self
                 .deletion_subjects
                 .get(&proposal.category)
@@ -433,38 +477,92 @@ impl Policy {
                 .copied()
                 .find(|clause| clause.to_lowercase().contains(&value.to_lowercase()))
         };
+        let previous_item = |key: &str, value: &Value| {
+            previous
+                .map(value_items)
+                .and_then(|items| items.first().copied())
+                .and_then(|item| item[key].as_array())
+                .is_some_and(|items| items.iter().any(|old| same_value(old, value)))
+        };
         match proposal.category.as_str() {
-            "media_preferences" => MEDIA_KEYS.iter().all(|key| {
-                proposal.value[*key].as_array().is_some_and(|items| {
-                    items.iter().all(|item| {
-                        item.as_str().and_then(last_clause).is_some_and(|clause| {
-                            self.media_negative.is_match(clause) == key.ends_with("dislike")
+            "media_preferences" => proposal
+                .value
+                .as_array()
+                .and_then(|items| items.first())
+                .is_none_or(|item| {
+                    MEDIA_KEYS.iter().all(|key| {
+                        item[*key].as_array().is_some_and(|items| {
+                            items.iter().all(|value| {
+                                previous_item(key, value)
+                                    || value.as_str().and_then(last_clause).is_some_and(|clause| {
+                                        self.media_negative.is_match(clause)
+                                            == key.ends_with("dislike")
+                                    })
+                            })
                         })
                     })
-                })
-            }),
-            "locale_preference" => proposal.value["locale"]
-                .as_str()
-                .and_then(|locale| self.locales.get(locale))
-                .is_some_and(|locale| {
-                    clauses
-                        .iter()
-                        .rev()
-                        .find(|clause| locale.is_match(clause))
-                        .is_some_and(|clause| !self.negation.is_match(clause))
                 }),
+            "locale_preference" => {
+                let current = proposal.value.as_array().and_then(|items| items.first());
+                if current.is_none_or(|item| {
+                    previous
+                        .map(value_items)
+                        .and_then(|items| items.first().copied())
+                        .is_some_and(|old| old == item)
+                }) {
+                    true
+                } else {
+                    current
+                        .and_then(|item| item["locale"].as_str())
+                        .and_then(|locale| self.locales.get(locale))
+                        .is_some_and(|locale| {
+                            clauses
+                                .iter()
+                                .rev()
+                                .find(|clause| locale.is_match(clause))
+                                .is_some_and(|clause| !self.negation.is_match(clause))
+                        })
+                }
+            }
             "device_aliases" => proposal.value.as_array().is_some_and(|items| {
                 items.iter().all(|item| {
-                    item["map"]
+                    (previous.map(value_items).is_some_and(|old| {
+                        old.iter()
+                            .any(|candidate| item_equal("device_aliases", candidate, item))
+                    })) || item["map"]
                         .as_str()
                         .and_then(last_clause)
                         .is_some_and(|clause| !self.negation.is_match(clause))
                 })
             }),
-            "volume_preference" => proposal.value["defaultVolumeCap"]
-                .as_str()
-                .and_then(last_clause)
-                .is_some_and(|clause| !self.negation.is_match(clause)),
+            "volume_preference" => {
+                let current = proposal.value.as_array().and_then(|items| items.first());
+                if current.is_none_or(|item| {
+                    previous
+                        .map(value_items)
+                        .and_then(|items| items.first().copied())
+                        .is_some_and(|old| old == item)
+                }) {
+                    true
+                } else {
+                    current
+                        .and_then(|item| item["defaultVolumeCap"].as_str())
+                        .and_then(last_clause)
+                        .is_some_and(|clause| {
+                            let semantic_clause = clause
+                                .replace("不要超过", "")
+                                .replace("不能超过", "")
+                                .replace("不应超过", "")
+                                .replace("不超过", "")
+                                .replace("do not exceed", "")
+                                .replace("must not exceed", "")
+                                .replace("not exceed", "")
+                                .replace("nicht über", "");
+                            !self.negation.is_match(&semantic_clause)
+                        })
+                }
+            }
+            "reply_preferences" => true,
             _ => true,
         }
     }
@@ -502,13 +600,15 @@ pub fn validate_category(category: &str, value: &Value) -> Result<()> {
     if !CATEGORIES.contains(&category) {
         return Err(Error::Invalid("unknown_memory_category"));
     }
-    // Null is an explicit category tombstone, not a model-authored free-form field.
-    if value.is_null() {
-        return Ok(());
-    }
     if value.to_string().len() > 16384 {
         return Err(Error::Capacity);
     }
+    let value_owned = if value.is_object() {
+        Value::Array(vec![value.clone()])
+    } else {
+        value.clone()
+    };
+    let value = &value_owned;
     let valid = match category {
         "device_aliases" | "clarification_defaults" | "reply_preferences" => {
             let keys: &[&str] = match category {
@@ -526,42 +626,51 @@ pub fn validate_category(category: &str, value: &Value) -> Result<()> {
                     })
             })
         }
-        "media_preferences" => {
-            object_keys(value, &MEDIA_KEYS)
-                && MEDIA_KEYS.iter().all(|key| {
-                    value[*key]
-                        .as_array()
-                        .is_some_and(|a| a.len() <= 64 && a.iter().all(|v| valid_text(v, 256)))
+        "media_preferences" => value.as_array().is_some_and(|items| {
+            items.len() <= 1
+                && items.first().is_none_or(|item| {
+                    object_keys(item, &MEDIA_KEYS)
+                        && MEDIA_KEYS.iter().all(|key| {
+                            item[*key].as_array().is_some_and(|a| {
+                                a.len() <= 64 && a.iter().all(|v| valid_text(v, 256))
+                            })
+                        })
+                        && [
+                            ("music_like", "music_dislike"),
+                            ("video_like", "video_dislike"),
+                        ]
+                        .iter()
+                        .all(|(yes, no)| {
+                            let liked = item[*yes].as_array();
+                            let disliked = item[*no].as_array();
+                            match (liked, disliked) {
+                                (Some(a), Some(b)) => {
+                                    !a.iter().any(|v| b.iter().any(|other| same_value(v, other)))
+                                }
+                                _ => false,
+                            }
+                        })
                 })
-                && [
-                    ("music_like", "music_dislike"),
-                    ("video_like", "video_dislike"),
-                ]
-                .iter()
-                .all(|(yes, no)| {
-                    let liked = value[*yes].as_array();
-                    let disliked = value[*no].as_array();
-                    match (liked, disliked) {
-                        (Some(a), Some(b)) => {
-                            !a.iter().any(|v| b.iter().any(|other| same_value(v, other)))
-                        }
-                        _ => false,
-                    }
+        }),
+        "volume_preference" => value.as_array().is_some_and(|items| {
+            items.len() <= 1
+                && items.first().is_none_or(|item| {
+                    object_keys(item, &["defaultVolumeCap"])
+                        && item["defaultVolumeCap"].as_str().is_some_and(|s| {
+                            s.parse::<u8>()
+                                .is_ok_and(|v| v <= 100 && v.to_string() == s)
+                        })
                 })
-        }
-        "volume_preference" => {
-            object_keys(value, &["defaultVolumeCap"])
-                && value["defaultVolumeCap"].as_str().is_some_and(|s| {
-                    s.parse::<u8>()
-                        .is_ok_and(|v| v <= 100 && v.to_string() == s)
+        }),
+        "locale_preference" => value.as_array().is_some_and(|items| {
+            items.len() <= 1
+                && items.first().is_none_or(|item| {
+                    object_keys(item, &["locale"])
+                        && item["locale"]
+                            .as_str()
+                            .is_some_and(|s| ["zh-Hans", "en", "de"].contains(&s))
                 })
-        }
-        "locale_preference" => {
-            object_keys(value, &["locale"])
-                && value["locale"]
-                    .as_str()
-                    .is_some_and(|s| ["zh-Hans", "en", "de"].contains(&s))
-        }
+        }),
         _ => false,
     };
     if valid {
@@ -570,61 +679,244 @@ pub fn validate_category(category: &str, value: &Value) -> Result<()> {
         Err(Error::Invalid("memory_schema_invalid"))
     }
 }
-pub fn empty_category(category: &str) -> Value {
-    match category {
-        "device_aliases" | "clarification_defaults" | "reply_preferences" => json!([]),
-        "media_preferences" => {
-            json!({"music_like":[],"music_dislike":[],"video_like":[],"video_dislike":[]})
+/// Deterministic compatibility normalization at an internal storage boundary.
+/// Model output is still required to follow the array-valued prompt contract;
+/// this helper only prevents old callers or old fixtures from persisting a
+/// second, object-shaped representation.
+pub fn canonicalize_category_value(category: &mut String, value: &mut Value) -> Result<()> {
+    // Incremental item updates retain an object. Legacy snapshot callers
+    // continue to pass arrays and are normalized by this compatibility helper.
+    if *category == "media_preferences" {
+        let items = value.as_array_mut().ok_or(Error::ModelOutput)?;
+        if items.len() > 1 {
+            return Err(Error::ModelOutput);
         }
-        _ => Value::Null,
+        if let Some(object) = items.first_mut().and_then(Value::as_object_mut) {
+            if object.is_empty() || object.keys().any(|k| !MEDIA_KEYS.contains(&k.as_str())) {
+                return Err(Error::ModelOutput);
+            }
+            for key in MEDIA_KEYS {
+                object.entry(key).or_insert_with(|| json!([]));
+            }
+        }
+    }
+    if *category == "volume_preference" {
+        if let Some(value) = value
+            .as_array_mut()
+            .and_then(|items| items.first_mut())
+            .and_then(|item| item.get_mut("defaultVolumeCap"))
+        {
+            if let Some(number) = value.as_u64().filter(|n| *n <= 100) {
+                *value = Value::String(number.to_string());
+            }
+        }
+    }
+    validate_category(category, value)
+}
+
+/// Normalize one item in the incremental public-memory contract.
+pub fn canonicalize_item_value(category: &mut String, value: &mut Value) -> Result<()> {
+    if let Some(items) = value.as_array() {
+        if items.len() != 1 {
+            return Err(Error::Invalid("incremental_value_must_be_object"));
+        }
+        *value = items[0].clone();
+    }
+    if !value.is_object() {
+        return Err(Error::Invalid("incremental_value_must_be_object"));
+    }
+    if *category == "media_preferences" {
+        let object = value.as_object_mut().ok_or(Error::ModelOutput)?;
+        if object.is_empty() || object.keys().any(|k| !MEDIA_KEYS.contains(&k.as_str())) {
+            return Err(Error::ModelOutput);
+        }
+        for key in MEDIA_KEYS {
+            let normalized = match object.get(key) {
+                None | Some(Value::Null) => Value::Array(Vec::new()),
+                Some(Value::String(text)) if text.trim().is_empty() => Value::Array(Vec::new()),
+                Some(Value::String(text)) => Value::Array(vec![Value::String(text.clone())]),
+                Some(value) if value.is_array() => Value::Array(
+                    value
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|item| item.as_str().is_none_or(|text| !text.trim().is_empty()))
+                        .cloned()
+                        .collect(),
+                ),
+                Some(_) => return Err(Error::ModelOutput),
+            };
+            object.insert(key.to_owned(), normalized);
+        }
+    }
+    if *category == "volume_preference" {
+        if let Some(number) = value
+            .get("defaultVolumeCap")
+            .and_then(Value::as_u64)
+            .filter(|n| *n <= 100)
+        {
+            value["defaultVolumeCap"] = Value::String(number.to_string());
+        }
+    }
+    validate_category(category, value)
+}
+
+pub fn is_empty_delete_value(value: &Value) -> bool {
+    value.is_null()
+        || value.as_object().is_some_and(|v| v.is_empty())
+        || value.as_str().is_some_and(|v| v.trim().is_empty())
+}
+
+fn value_items(value: &Value) -> Vec<&Value> {
+    match value {
+        Value::Array(items) => items.iter().collect(),
+        // Existing rows may still contain a pre-migration singleton object.
+        // New proposals are strict arrays, but reading the old row here keeps
+        // an update from accidentally treating it as an empty snapshot.
+        Value::Object(_) => vec![value],
+        _ => Vec::new(),
     }
 }
-// Values identifying real entities must occur in the user's evidence. Locale is
-// a closed normalized enum; reply prose is retained exactly to avoid paraphrase drift.
-fn grounded(proposal: &PublicProposal) -> bool {
-    let value = &proposal.value;
-    let has = |v: &Value| {
-        v.as_str()
-            .is_some_and(|s| proposal.evidence.to_lowercase().contains(&s.to_lowercase()))
-    };
-    if proposal.operation == Operation::Delete {
-        return match proposal.category.as_str() {
-            "device_aliases" => value
-                .as_array()
-                .is_some_and(|a| a.iter().all(|v| has(&v["alias"]))),
-            "clarification_defaults" => value
-                .as_array()
-                .is_some_and(|a| a.iter().all(|v| has(&v["command"]))),
-            "media_preferences" => MEDIA_KEYS
-                .iter()
-                .all(|key| value[*key].as_array().is_some_and(|a| a.iter().all(has))),
-            "volume_preference" | "locale_preference" => true,
-            "reply_preferences" => value
-                .as_array()
-                .is_some_and(|a| a.iter().all(|v| has(&v["text"]))),
-            _ => false,
-        };
+fn singleton_item(value: &Value) -> Option<&Value> {
+    value_items(value).into_iter().next()
+}
+fn item_equal(category: &str, left: &Value, right: &Value) -> bool {
+    match category {
+        "device_aliases" => {
+            same_value(&left["alias"], &right["alias"]) && same_value(&left["map"], &right["map"])
+        }
+        "clarification_defaults" => {
+            same_value(&left["command"], &right["command"])
+                && same_value(&left["clarify"], &right["clarify"])
+        }
+        "reply_preferences" => same_value(&left["text"], &right["text"]),
+        _ => left == right,
     }
+}
+fn item_key<'a>(category: &str, item: &'a Value) -> Option<&'a str> {
+    match category {
+        "device_aliases" => item["alias"].as_str(),
+        "clarification_defaults" => item["command"].as_str(),
+        "reply_preferences" => item["text"].as_str(),
+        _ => None,
+    }
+}
+fn has_text(evidence: &str, value: &Value) -> bool {
+    value.as_str().is_some_and(|text| {
+        !text.is_empty() && evidence.to_lowercase().contains(&text.to_lowercase())
+    })
+}
+fn locale_evidence_grounded(locale: &str, evidence: &str) -> bool {
+    match locale {
+        "zh-Hans" => {
+            evidence.contains("中文") || evidence.contains("汉语") || evidence.contains("中文回复")
+        }
+        "en" => {
+            evidence.contains("英文")
+                || evidence.contains("英语")
+                || evidence.to_lowercase().contains("english")
+        }
+        "de" => {
+            evidence.contains("德文")
+                || evidence.contains("德语")
+                || evidence.to_lowercase().contains("german")
+        }
+        _ => false,
+    }
+}
+fn snapshot_grounded(previous: Option<&SharedCategory>, proposal: &PublicProposal) -> bool {
+    let previous = previous.map(|entry| &entry.value);
     match proposal.category.as_str() {
-        "device_aliases" => value
-            .as_array()
-            .is_some_and(|a| a.iter().all(|v| has(&v["alias"]) && has(&v["map"]))),
-        "clarification_defaults" => value
-            .as_array()
-            .is_some_and(|a| a.iter().all(|v| has(&v["command"]) && has(&v["clarify"]))),
-        "media_preferences" => MEDIA_KEYS
-            .iter()
-            .all(|key| value[*key].as_array().is_some_and(|a| a.iter().all(has))),
-        "volume_preference" => value["defaultVolumeCap"].as_str().is_some_and(|expected| {
-            proposal
-                .evidence
-                .split(|c: char| !c.is_ascii_digit())
-                .any(|number| number == expected)
-        }),
-        "reply_preferences" => value
-            .as_array()
-            .is_some_and(|a| a.iter().all(|v| has(&v["text"]))),
-        "locale_preference" => true,
+        "device_aliases" | "clarification_defaults" | "reply_preferences" => {
+            let old = previous.map(value_items).unwrap_or_default();
+            let current = value_items(&proposal.value);
+            let additions_grounded = current.iter().all(|item| {
+                old.iter()
+                    .any(|candidate| item_equal(&proposal.category, candidate, item))
+                    || match proposal.category.as_str() {
+                        "device_aliases" => {
+                            has_text(&proposal.evidence, &item["alias"])
+                                && has_text(&proposal.evidence, &item["map"])
+                        }
+                        "clarification_defaults" => {
+                            has_text(&proposal.evidence, &item["command"])
+                                && has_text(&proposal.evidence, &item["clarify"])
+                        }
+                        _ => has_text(&proposal.evidence, &item["text"]),
+                    }
+            });
+            let removed_grounded = current.is_empty()
+                || old
+                    .iter()
+                    .filter(|item| {
+                        !current
+                            .iter()
+                            .any(|candidate| item_equal(&proposal.category, item, candidate))
+                    })
+                    .all(|item| {
+                        item_key(&proposal.category, item).is_some_and(|key| {
+                            has_text(&proposal.evidence, &Value::String(key.into()))
+                        })
+                    });
+            additions_grounded && removed_grounded
+        }
+        "media_preferences" => {
+            let current = value_items(&proposal.value).first().copied();
+            let old = previous.and_then(singleton_item);
+            match (current, old) {
+                (None, None) => true,
+                (Some(candidate), Some(previous)) if candidate == previous => true,
+                (Some(candidate), old) => {
+                    let additions_grounded = MEDIA_KEYS.iter().all(|key| {
+                        candidate[*key].as_array().is_some_and(|items| {
+                            items.iter().all(|item| {
+                                old.is_some_and(|previous| {
+                                    previous[key].as_array().is_some_and(|values| {
+                                        values.iter().any(|v| same_value(v, item))
+                                    })
+                                }) || has_text(&proposal.evidence, item)
+                            })
+                        })
+                    });
+                    let removals_grounded = old.is_none_or(|previous| {
+                        MEDIA_KEYS.iter().all(|key| {
+                            previous[key].as_array().is_some_and(|items| {
+                                items
+                                    .iter()
+                                    .filter(|item| {
+                                        !candidate[*key].as_array().is_some_and(|values| {
+                                            values.iter().any(|v| same_value(v, item))
+                                        })
+                                    })
+                                    .all(|item| has_text(&proposal.evidence, item))
+                            })
+                        })
+                    });
+                    additions_grounded && removals_grounded
+                }
+                (None, Some(_)) => true,
+            }
+        }
+        "volume_preference" | "locale_preference" => {
+            let current = value_items(&proposal.value).first().copied();
+            let old = previous.and_then(singleton_item);
+            current.is_none()
+                || old.is_some_and(|old| current == Some(old))
+                || current.is_some_and(|item| {
+                    let key = if proposal.category == "volume_preference" {
+                        "defaultVolumeCap"
+                    } else {
+                        "locale"
+                    };
+                    item[key].as_str().is_some_and(|value| {
+                        if key == "locale" {
+                            locale_evidence_grounded(value, &proposal.evidence)
+                        } else {
+                            has_text(&proposal.evidence, &item[key])
+                        }
+                    })
+                })
+        }
         _ => false,
     }
 }
@@ -633,81 +925,8 @@ pub fn merge_proposal(
     proposal: &PublicProposal,
 ) -> Result<Value> {
     validate_category(&proposal.category, &proposal.value)?;
-    if proposal.value.is_null() || !grounded(proposal) {
+    if !snapshot_grounded(previous, proposal) {
         return Err(Error::Invalid("memory_evidence_mismatch"));
     }
-    if proposal.replaces.len() > 64
-        || (!proposal.replaces.is_empty() && proposal.category != "reply_preferences")
-    {
-        return Err(Error::ModelOutput);
-    }
-    let mut result = previous
-        .map(|v| v.value.clone())
-        .unwrap_or_else(|| empty_category(&proposal.category));
-    let deleting = proposal.operation == Operation::Delete;
-    match proposal.category.as_str() {
-        "device_aliases" | "clarification_defaults" | "reply_preferences" => {
-            let key = match proposal.category.as_str() {
-                "device_aliases" => "alias",
-                "clarification_defaults" => "command",
-                _ => "text",
-            };
-            let additions = proposal.value.as_array().ok_or(Error::ModelOutput)?;
-            if result.is_null() {
-                result = json!([]);
-            }
-            let items = result.as_array_mut().ok_or(Error::ModelOutput)?;
-            for replaced in &proposal.replaces {
-                if !items.iter().any(|i| i["text"].as_str() == Some(replaced)) {
-                    return Err(Error::ModelOutput);
-                }
-            }
-            items.retain(|i| {
-                !proposal
-                    .replaces
-                    .iter()
-                    .any(|r| i["text"].as_str() == Some(r))
-            });
-            for v in additions {
-                items.retain(|old| !same_value(&old[key], &v[key]));
-                if !deleting {
-                    items.push(v.clone());
-                }
-            }
-        }
-        "media_preferences" => {
-            if result.is_null() {
-                result = empty_category("media_preferences");
-            }
-            for (key, opposite) in [
-                ("music_like", "music_dislike"),
-                ("music_dislike", "music_like"),
-                ("video_like", "video_dislike"),
-                ("video_dislike", "video_like"),
-            ] {
-                for v in proposal.value[key].as_array().ok_or(Error::ModelOutput)? {
-                    if !deleting {
-                        result[opposite]
-                            .as_array_mut()
-                            .ok_or(Error::ModelOutput)?
-                            .retain(|old| !same_value(old, v));
-                    }
-                    let items = result[key].as_array_mut().ok_or(Error::ModelOutput)?;
-                    items.retain(|old| !same_value(old, v));
-                    if !deleting {
-                        items.push(v.clone());
-                    }
-                }
-            }
-        }
-        _ => {
-            result = if deleting {
-                Value::Null
-            } else {
-                proposal.value.clone()
-            };
-        }
-    }
-    validate_category(&proposal.category, &result)?;
-    Ok(result)
+    Ok(proposal.value.clone())
 }

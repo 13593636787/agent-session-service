@@ -46,6 +46,27 @@ impl Running {
         allowed_uids: Vec<u32>,
         model_socket: PathBuf,
     ) -> Self {
+        Self::start_with_public_writer(
+            dir,
+            store,
+            agent,
+            admin,
+            allowed_uids,
+            model_socket,
+            agent == "master-agent",
+        )
+        .await
+    }
+
+    async fn start_with_public_writer(
+        dir: &Path,
+        store: Store,
+        agent: &str,
+        admin: bool,
+        allowed_uids: Vec<u32>,
+        model_socket: PathBuf,
+        public_writer: bool,
+    ) -> Self {
         let path = dir.join(format!("{agent}.sock"));
         let (listener, guard) = server::bind(&path).await.unwrap();
         let state = ApiState {
@@ -57,6 +78,7 @@ impl Running {
                 agent_id: agent.into(),
                 socket_path: path.clone(),
                 allowed_uids,
+                public_writer,
                 admin,
             },
             wake: Arc::new(Notify::new()),
@@ -77,6 +99,66 @@ impl Running {
         self.cancel.cancel();
         self.task.await.unwrap().unwrap();
     }
+}
+
+#[tokio::test]
+async fn public_writer_role_is_config_driven_and_not_tied_to_master_agent() {
+    let (dir, _store, _model) = setup().await;
+    let store = Store::open_with_public_agent(dir.path().join("role-public.sqlite"), "ha_agent")
+        .await
+        .unwrap();
+    let ha = Running::start_with_public_writer(
+        dir.path(),
+        store.clone(),
+        "ha_agent",
+        false,
+        vec![uid()],
+        dir.path().join("model.sock"),
+        true,
+    )
+    .await;
+    let master = Running::start_with_public_writer(
+        dir.path(),
+        store,
+        "master-agent",
+        false,
+        vec![uid()],
+        dir.path().join("model.sock"),
+        false,
+    )
+    .await;
+    let trusted = headers("openid-a", "home-a");
+    let body = json!({"thread_id":"thread","scope":"public"});
+    assert_eq!(
+        request(
+            &master.path,
+            "/v1/memory/clear",
+            &trusted,
+            Some(body.clone())
+        )
+        .await
+        .0,
+        403
+    );
+    assert_eq!(
+        request(&ha.path, "/v1/memory/clear", &trusted, Some(body))
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        request(
+            &master.path,
+            "/v1/threads/delete",
+            &trusted,
+            Some(json!({"thread_id":"thread"}))
+        )
+        .await
+        .0,
+        403
+    );
+    ha.stop().await;
+    master.stop().await;
 }
 fn uid() -> u32 {
     std::fs::metadata("/proc/self").unwrap().uid()
@@ -278,7 +360,7 @@ async fn context_is_owner_home_and_agent_scoped_and_only_final_completion_enqueu
     )
     .await
     .1;
-    assert_eq!(before["counts"], json!({"pending":2}));
+    assert_eq!(before["counts"], json!({"pending":3}));
     assert_eq!(
         request(
             &master.path,
@@ -309,7 +391,7 @@ async fn context_is_owner_home_and_agent_scoped_and_only_final_completion_enqueu
     )
     .await
     .1;
-    assert_eq!(after["counts"]["pending"], 5);
+    assert_eq!(after["counts"]["pending"], 6);
     for identity in [headers("openid-b", "home-a"), headers("openid-a", "home-b")] {
         let result = request(
             &master.path,
@@ -329,12 +411,20 @@ async fn context_is_owner_home_and_agent_scoped_and_only_final_completion_enqueu
     )
     .await
     .1;
+    assert_eq!(shared["recent_turns"].as_array().unwrap().len(), 2);
     assert_eq!(
         shared["recent_turns"][0]["messages"]
             .as_array()
             .unwrap()
             .len(),
-        4
+        2
+    );
+    assert_eq!(
+        shared["recent_turns"][1]["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
     );
     let private = request(
         &uclaw.path,
@@ -375,7 +465,7 @@ async fn context_is_owner_home_and_agent_scoped_and_only_final_completion_enqueu
     )
     .await
     .1;
-    assert_eq!(shared["recent_turns"].as_array().unwrap().len(), 1);
+    assert_eq!(shared["recent_turns"].as_array().unwrap().len(), 2);
     assert_eq!(
         shared["recent_turns"][0]["messages"][0]["content"],
         "公开原话"
@@ -612,6 +702,8 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
         text: "归档事实".into(),
         kind: MemoryKind::Memory,
         created_at_ms: 1,
+        create_time: "1970/01/01".into(),
+        validity_date: String::new(),
         updated_at_ms: 1,
         last_accessed_at_ms: 0,
         source_thread_id: "thread".into(),
@@ -619,6 +711,7 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
         user_asserted: true,
         evidence: "记住私有归档事实".into(),
 
+        recall_triggers: vec![],
         usage: Default::default(),
     };
     store
@@ -660,8 +753,10 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
             MaintenanceUpdate {
                 dream_cursor: None,
                 shared: vec![SharedUpdate {
+                    operation: agent_session_service::shared::Operation::Upsert,
+                    id: String::new(),
                     category: "volume_preference".into(),
-                    value: json!({"defaultVolumeCap":"40"}),
+                    value: json!([{ "defaultVolumeCap":"40" }]),
                     expected_revision: 0,
                 }],
                 ..Default::default()

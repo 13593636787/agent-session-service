@@ -4,7 +4,7 @@
 
 ## 1. 环境与范围
 
-- 服务：本项目当前单层 memory / schema10 实现；模型：`.env.local` 所选 NAS 的 `Qwen3.5-4B-llm`。
+- 服务：本项目当前单层 memory / schema11 实现；本报告中的历史 NAS 结果是在 schema10 评测快照上取得，不能直接视为 schema11 的新实测结果。模型：`.env.local` 所选 NAS 的 `Qwen3.5-4B-llm`。
 - 通过已有模型 UDS 的临时本地代理访问，没有替换 NAS 二进制、unit、模型或配置。
 - 主评测逐例串行；少量独立诊断曾与主评测重叠，总模型并发不超过2，低于用户要求的4。
 - 原始固定输入：`evaluation/single_memory_v2.json`。报告、模型原始提案及诊断均保存于忽略的 `reports/single-memory-v2/`。

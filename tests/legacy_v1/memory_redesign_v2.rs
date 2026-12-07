@@ -48,8 +48,8 @@ fn extract_routes_cannot_cross_memory_ownership() {
     let shared = json!({"shared":[{"category":"device_aliases","operation":"upsert","value":[{"alias":"宝宝房","map":"次卧"}],"evidence":"宝宝房就是次卧","replaces":[]}]});
     let private = json!({"private":[{"operation":"upsert","text":"我每周三去游泳","evidence":"我每周三去游泳","target_ids":[]}]});
     assert!(admit_extraction(&state("uclaw"), shared.clone(), &p).is_err());
-    assert!(admit_extraction(&state(MASTER_AGENT), private.clone(), &p).is_err());
-    let public = admit_extraction(&state(MASTER_AGENT), shared, &p).unwrap();
+    assert!(admit_extraction(&state(DEFAULT_PUBLIC_AGENT), private.clone(), &p).is_err());
+    let public = admit_extraction(&state(DEFAULT_PUBLIC_AGENT), shared, &p).unwrap();
     assert_eq!(public.shared.len(), 1);
     assert!(public.private.is_none());
     let private = admit_extraction(&state("uclaw"), private, &p).unwrap();
@@ -381,7 +381,7 @@ fn context_promotion_retains_age_and_increments_global_accesses() {
 
 #[tokio::test]
 async fn persistence_rejects_cross_route_writes_without_partial_commit() {
-    for agent in ["uclaw", MASTER_AGENT] {
+    for agent in ["uclaw", DEFAULT_PUBLIC_AGENT] {
         let store = Store::open(":memory:").await.unwrap();
         let state = state(agent);
         let scope = state.job.scope;
@@ -390,7 +390,7 @@ async fn persistence_rejects_cross_route_writes_without_partial_commit() {
             .await
             .unwrap();
         let job = store.claim_job_kind("memory").await.unwrap().unwrap();
-        let invalid = if agent == MASTER_AGENT {
+        let invalid = if agent == DEFAULT_PUBLIC_AGENT {
             MaintenanceUpdate {
                 private: Some(MemorySnapshot::default()),
                 ..Default::default()
@@ -608,9 +608,9 @@ async fn maintenance_calls_exactly_one_owned_extraction_task() {
             }
         }
     }
-    for agent in [MASTER_AGENT, "uclaw"] {
+    for agent in [DEFAULT_PUBLIC_AGENT, "uclaw"] {
         let model = Arc::new(RouteModel {
-            public: agent == MASTER_AGENT,
+            public: agent == DEFAULT_PUBLIC_AGENT,
             calls: Mutex::new(vec![]),
         });
         let worker = agent_session_service::lifecycle::Maintenance {
@@ -630,7 +630,7 @@ async fn maintenance_calls_exactly_one_owned_extraction_task() {
 async fn private_queue_is_not_canceled_by_public_memory_clear() {
     let store = Store::open(":memory:").await.unwrap();
     let private = state("uclaw");
-    let public = state(MASTER_AGENT);
+    let public = state(DEFAULT_PUBLIC_AGENT);
     store
         .append(
             private.job.scope.clone(),

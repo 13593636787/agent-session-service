@@ -7,11 +7,23 @@ pub fn last_used(m: &MemoryEntry) -> i64 {
         .max(m.usage.last_recalled_at_ms.unwrap_or(0))
 }
 pub fn log_score(m: &MemoryEntry, now: i64) -> f64 {
-    let days = (now.saturating_sub(last_used(m)).max(0) / 86_400_000) as f64;
-    (m.usage.access_count.max(1) as f64).ln() - 0.1 * days
+    score(m, now).ln()
 }
 pub fn score(m: &MemoryEntry, now: i64) -> f64 {
-    log_score(m, now).exp()
+    // Frequency saturates at 4x and time decays with a 30-day half-life to a
+    // 0.25 floor; old facts therefore remain eligible without dominating.
+    frequency_factor(m.usage.access_count) * time_factor(m, now)
+}
+pub fn frequency_factor(access_count: u64) -> f64 {
+    const CAP: f64 = 4.0;
+    const SCALE: f64 = 8.0;
+    1.0 + (CAP - 1.0) * (1.0 - (-((access_count.max(1) - 1) as f64 / SCALE)).exp())
+}
+pub fn time_factor(m: &MemoryEntry, now: i64) -> f64 {
+    const HALF_LIFE_DAYS: f64 = 30.0;
+    const FLOOR: f64 = 0.25;
+    let days = now.saturating_sub(last_used(m)).max(0) as f64 / 86_400_000.0;
+    FLOOR.max(2.0_f64.powf(-days / HALF_LIFE_DAYS))
 }
 pub fn compare(a: &MemoryEntry, b: &MemoryEntry, now: i64) -> std::cmp::Ordering {
     log_score(a, now)

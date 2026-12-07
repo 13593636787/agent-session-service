@@ -68,12 +68,30 @@ conn=UDS('localhost',timeout=data['timeout'])
 try:
  headers={'content-type':'application/json','x-openid':data['openid'],'connection':'close'}
  if data.get('app_id'): headers['x-ugreen-app-id']=data['app_id']
+ if data['body'].get('stream'): headers['accept']='text/event-stream'
  conn.request('POST',data['endpoint'],body=json.dumps(data['body'],ensure_ascii=False).encode(),headers=headers)
  response=conn.getresponse()
- body=response.read(4194305)
- if len(body)>4194304: raise SystemExit(5)
- head=('HTTP/1.1 '+str(response.status)+' Response\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: '+str(len(body))+'\r\n\r\n').encode()
- sys.stdout.buffer.write(head+body)
+ ct=response.getheader('Content-Type') or ('text/event-stream' if data['body'].get('stream') else 'application/json')
+ if data['body'].get('stream') or 'text/event-stream' in ct.lower():
+  head=('HTTP/1.1 '+str(response.status)+' Response\r\nContent-Type: '+ct+'\r\nConnection: close\r\n\r\n').encode()
+  sys.stdout.buffer.write(head)
+  sys.stdout.buffer.flush()
+  total=0
+  while True:
+   chunk=response.read1(1024) if hasattr(response,'read1') else response.read(1024)
+   if not chunk: break
+   total+=len(chunk)
+   if total>8388608: raise SystemExit(5)
+   sys.stdout.buffer.write(chunk)
+   sys.stdout.buffer.flush()
+ else:
+  body=response.read(4194305)
+  if len(body)>4194304: raise SystemExit(5)
+  head=('HTTP/1.1 '+str(response.status)+' Response\r\nContent-Type: '+ct+'\r\nConnection: close\r\nContent-Length: '+str(len(body))+'\r\n\r\n').encode()
+  sys.stdout.buffer.write(head+body)
+  sys.stdout.buffer.flush()
+except BrokenPipeError:
+ pass
 finally: conn.close()
 '''
 
@@ -92,7 +110,7 @@ class Proxy:
                         SSH_ASKPASS_REQUIRE="force", DISPLAY=os.environ.get("DISPLAY", ":0"),
                         SESSION_PROXY_ASKPASS="1", SESSION_PROXY_ENV_PATH=str(args.env_file))
         self.tasks, self.processes = set(), set()
-        self.capacity = asyncio.Semaphore(3)
+        self.capacity = asyncio.Semaphore(4)
         self.contract = None
 
     async def command(self, argv, data=b"", timeout=30):
@@ -177,24 +195,53 @@ class Proxy:
             if not 0 < length <= 256 * 1024 or "transfer-encoding" in headers:
                 raise RuntimeError("request_body_limit")
             body = json.loads(await reader.readexactly(length))
-            if body.get("stream") or body.get("model") != self.contract["name"]:
+            if body.get("model") != self.contract["name"]:
                 raise RuntimeError("invalid_model_request")
             payload = {**self.contract, "body": body, "timeout": self.args.timeout}
             command = "sudo -n python3 -c " + shlex.quote(FORWARD)
-            operation = asyncio.create_task(self.command([*self.ssh, self.destination, command],
-                    json.dumps(payload, ensure_ascii=False).encode(), self.args.timeout))
+            proc = await asyncio.create_subprocess_exec(
+                *self.ssh, self.destination, command,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+                env=self.env,
+                start_new_session=True,
+            )
+            self.processes.add(proc)
+            assert proc.stdin is not None and proc.stdout is not None
+            proc.stdin.write(json.dumps(payload, ensure_ascii=False).encode())
+            await proc.stdin.drain()
+            proc.stdin.close()
+
+            async def pump():
+                sent_any = False
+                while True:
+                    chunk = await proc.stdout.read(4096)
+                    if not chunk:
+                        break
+                    sent_any = True
+                    writer.write(chunk)
+                    await writer.drain()
+                rc = await proc.wait()
+                if rc != 0 and not sent_any:
+                    raise RuntimeError("ssh_operation_failed")
+
+            operation = asyncio.create_task(pump())
             disconnected = asyncio.create_task(reader.read(1))
             try:
                 completed, _ = await asyncio.wait([operation, disconnected], return_when=asyncio.FIRST_COMPLETED)
                 if operation not in completed:
                     raise RuntimeError("caller_disconnected")
-                writer.write(operation.result())
-                await writer.drain()
+                operation.result()
             finally:
                 for pending in [operation, disconnected]:
                     if not pending.done():
                         pending.cancel()
                 await asyncio.gather(operation, disconnected, return_exceptions=True)
+                if proc.returncode is None:
+                    proc.kill()
+                    await proc.wait()
+                self.processes.discard(proc)
 
     async def close(self):
         for task in tuple(self.tasks):

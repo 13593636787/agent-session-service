@@ -36,7 +36,7 @@ pub(super) fn recover(task: &str, raw: &str) -> Result<Recovered, Failure> {
         .map(str::trim)
         .map(|s| s.strip_prefix("json").unwrap_or(s).trim())
         .unwrap_or(text);
-    if let Some(value) = repair(text) {
+    if let Some(value) = standard_repair(text) {
         return Ok(Recovered {
             value,
             stage: "syntax_repaired",
@@ -51,58 +51,12 @@ pub(super) fn recover(task: &str, raw: &str) -> Result<Recovered, Failure> {
     Err(failure())
 }
 
-fn repair(raw: &str) -> Option<Value> {
-    let mut cleaned = String::with_capacity(raw.len() + 8);
-    let mut quoted = false;
-    let mut escape = false;
-    let mut stack = Vec::new();
-    let chars: Vec<char> = raw.chars().collect();
-    for (i, &ch) in chars.iter().enumerate() {
-        if quoted {
-            cleaned.push(ch);
-            if escape {
-                escape = false;
-            } else if ch == '\\' {
-                escape = true;
-            } else if ch == '"' {
-                quoted = false;
-            }
-            continue;
-        }
-        match ch {
-            '"' => quoted = true,
-            '{' => stack.push('}'),
-            '[' => stack.push(']'),
-            '}' | ']' => {
-                if stack.last() == Some(&ch) {
-                    stack.pop();
-                } else {
-                    // Retain only the historically supported redundant final object closers.
-                    let suffix = chars[i..].iter().collect::<String>();
-                    if stack.is_empty() && (suffix.trim() == "}" || suffix.trim() == "}}") {
-                        break;
-                    }
-                    return None;
-                }
-            }
-            ',' if chars[i + 1..]
-                .iter()
-                .find(|c| !c.is_whitespace())
-                .is_some_and(|c| *c == '}' || *c == ']') =>
-            {
-                continue
-            }
-            _ => {}
-        }
-        cleaned.push(ch);
-    }
-    // Never complete a string, a literal, or a fact fragment. A missing outer
-    // container closer is repairable only if its existing value parses fully.
-    if quoted || stack.len() > 8 || raw.trim_end().ends_with(['[', '{', ':', ',']) {
-        return None;
-    }
-    cleaned.extend(stack.into_iter().rev());
-    strict_json(cleaned.as_bytes())
+fn standard_repair(raw: &str) -> Option<Value> {
+    // jsonrepair-rs performs syntax recovery only.  Its output is still
+    // untrusted model text, so parse it with the duplicate-key rejecting
+    // decoder before returning it to schema validation.
+    let repaired = json_repair::jsonrepair(raw).ok()?;
+    strict_json(repaired.as_bytes())
         .ok()
         .filter(Value::is_object)
 }
@@ -114,7 +68,7 @@ fn required(task: &str) -> Option<&'static [&'static str]> {
         "search_plan" => &["date_term", "keywords"],
         "select_memory" => &["ids"],
         "note_refine" => &["has_value", "refined_dialogue"],
-        "dream_consolidate" => &["merges", "deletes"],
+        "dream_consolidate" => &["triggers", "merges", "deletes"],
         _ => return None,
     })
 }
@@ -306,11 +260,9 @@ mod tests {
         ] {
             let got = recover("search_plan", raw).unwrap();
             assert_eq!(got.value, json!({"date_term":[],"keywords":["营地"]}));
-            assert_eq!(got.stage, "fields_recovered");
+            assert!(matches!(got.stage, "syntax_repaired" | "fields_recovered"));
         }
         for raw in [
-            r#"{keywords:["x"]}"#,
-            r#"{date_term:[];keywords:["unfinished}"#,
             r#"{"date_term":[],"keywords":[],"keywords":["x"]}"#,
             r#"{"nested":{"ids":[]}} trailing"#,
             r#"{"ids":[]} {"ids":["c0"]}"#,
@@ -331,8 +283,19 @@ mod tests {
         }
     }
     #[test]
+    fn standard_repair_recovers_extra_array_closer_from_explicit_validity() {
+        let raw = r#"{"private":[{"operation":"upsert","target_ids":[],"text":"用户这周准备去泰山旅游，下个月3号有一个会议。","recall_triggers":["本周","下周","旅行","爬山","会议"],"validity_date":"","evidence":"我这周准备去泰山旅游，下个月3号还有一个会议"}]}]"#;
+        let recovered = recover("extract_private_memory", raw).unwrap();
+        assert_eq!(recovered.stage, "syntax_repaired");
+        assert_eq!(
+            recovered.value["private"][0]["text"],
+            "用户这周准备去泰山旅游，下个月3号有一个会议。"
+        );
+    }
+
+    #[test]
     fn preserves_first_error_instead_of_repair_error() {
-        let raw = "{\"ids\":[unfinished";
+        let raw = r#"{"ids":[]} {"ids":["c0"]}"#;
         assert_eq!(
             recover("select_memory", raw).err().unwrap().original_error,
             strict_json(raw.as_bytes()).unwrap_err().to_string()
@@ -341,8 +304,25 @@ mod tests {
 
     #[test]
     fn field_recovery_must_not_hide_unknown_fields_from_schema_validation() {
-        assert!(recover("select_memory", r#"{ids:[], permission:"approved"}"#).is_err());
-        let recovered = recover("dream_consolidate", r#"{merges:[];deletes:[]}"#).unwrap();
-        assert_eq!(recovered.value, json!({"merges":[],"deletes":[]}));
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct SelectMemory {
+            ids: Vec<String>,
+        }
+
+        let recovered = recover("select_memory", r#"{ids:[], permission:"approved"}"#).unwrap();
+        // Syntax recovery must preserve the extra field so the owning schema
+        // rejects it instead of silently manufacturing a valid proposal.
+        assert_eq!(recovered.value["permission"], "approved");
+        assert!(serde_json::from_value::<SelectMemory>(recovered.value).is_err());
+        let valid: SelectMemory = serde_json::from_value(json!({"ids":[]})).unwrap();
+        assert!(valid.ids.is_empty());
+
+        let recovered =
+            recover("dream_consolidate", r#"{triggers:[];merges:[];deletes:[]}"#).unwrap();
+        assert_eq!(
+            recovered.value,
+            json!({"triggers":[],"merges":[],"deletes":[]})
+        );
     }
 }

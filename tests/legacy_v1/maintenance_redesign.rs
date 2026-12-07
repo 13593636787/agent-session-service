@@ -27,7 +27,7 @@ fn state(text: &str, kind: &str) -> JobSnapshot {
                 home_id: "h".into(),
                 thread_id: "t".into(),
                 agent_id: if kind == "summary" {
-                    MASTER_AGENT.into()
+                    DEFAULT_PUBLIC_AGENT.into()
                 } else {
                     "uclaw".into()
                 },

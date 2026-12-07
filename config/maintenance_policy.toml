@@ -2,7 +2,9 @@
 memory_text_bytes = 512
 dream_dialogue_bytes = 32768
 dream_dialogue_messages = 64
-stage_timeout_ms = 15000
+# Dream、`note_refine`、`note_compress` 每次模型阶段的独立最大耗时
+stage_timeout_ms = 60000
+note_compress_timeout_ms = 60000
 note_target_bytes = 3072
 
 # Summary must not invent recurrence or completed state absent from source notes.

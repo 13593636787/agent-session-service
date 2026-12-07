@@ -351,12 +351,12 @@ class Live:
 def service_config(directory, model):
     lines=["database_path = "+json.dumps(str(directory/"session.sqlite")),"request_timeout_ms = 5000","development_mode = true"]
     for agent in ["master-agent","uclaw","third"]:
-        lines += ["[[agents]]","agent_id = "+json.dumps(agent),"socket_path = "+json.dumps(str(directory/(agent+".sock"))),"allowed_uids = ["+str(os.getuid())+"]"]
+        lines += ["[[agents]]","agent_id = "+json.dumps(agent),"socket_path = "+json.dumps(str(directory/(agent+".sock"))),"allowed_uids = ["+str(os.getuid())+"]","public_writer = "+("true" if agent == "master-agent" else "false")]
     lines += ["[model]"]
     for key in ["socket_path","endpoint","model","app_id","max_response_bytes"]:
         if model.get(key) is not None:
             lines.append(key+" = "+json.dumps(model[key]))
-    lines += ["[recall]",'timezone = "Asia/Shanghai"',"timeout_ms = 2000","[maintenance]","deadline_ms = 120000","poll_ms = 100","workers = 2"]
+    lines += ["[recall]",'timezone = "Asia/Shanghai"',"timeout_ms = 3000","[maintenance]","deadline_ms = 120000","poll_ms = 100","workers = 2"]
     return "\n".join(lines)+"\n"
 
 

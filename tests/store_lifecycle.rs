@@ -16,6 +16,7 @@ fn msg(turn: &str, ordinal: u32, role: Role, text: &str, done: bool) -> MessageI
         ordinal,
         role,
         content: text.into(),
+        lang: "zh-Hans".into(),
         final_message: done,
     }
 }
@@ -72,7 +73,7 @@ async fn claim_final_job(
 #[tokio::test]
 async fn ordered_idempotent_turns_public_writer_and_private_isolation() {
     let store = Store::open(":memory:").await.unwrap();
-    let s = scope("one", MASTER_AGENT);
+    let s = scope("one", DEFAULT_PUBLIC_AGENT);
     let user = msg("a", 0, Role::User, "宝宝房在哪", false);
     store.append(s.clone(), user.clone()).await.unwrap();
     store.append(s.clone(), user.clone()).await.unwrap();
@@ -95,27 +96,25 @@ async fn ordered_idempotent_turns_public_writer_and_private_isolation() {
         .append(s.clone(), msg("a", 3, Role::Assistant, "记好了", true))
         .await
         .unwrap();
-    assert_eq!(
-        store.recent(s.clone(), true, 2).await.unwrap()[0]
-            .messages
-            .len(),
-        4
-    );
-    assert!(store
+    let recent = store.recent(s.clone(), true, 2).await.unwrap();
+    assert_eq!(recent.len(), 2);
+    assert_eq!(recent[0].messages.len(), 2);
+    assert_eq!(recent[1].messages.len(), 2);
+    store
         .append(s.clone(), msg("a", 4, Role::User, "追加", false))
         .await
-        .is_err());
+        .unwrap();
     let other = scope("one", "uclaw");
-    assert_eq!(store.recent(other.clone(), true, 2).await.unwrap().len(), 1);
+    assert_eq!(store.recent(other.clone(), true, 2).await.unwrap().len(), 2);
     assert!(store
         .recent(other.clone(), false, 2)
         .await
         .unwrap()
         .is_empty());
     complete(&store, &other, "b", "归档").await;
-    assert_eq!(store.recent(s.clone(), true, 2).await.unwrap().len(), 1);
+    assert_eq!(store.recent(s.clone(), true, 2).await.unwrap().len(), 2);
     assert!(store
-        .recent(scope("two", MASTER_AGENT), true, 2)
+        .recent(scope("two", DEFAULT_PUBLIC_AGENT), true, 2)
         .await
         .unwrap()
         .is_empty());
@@ -126,13 +125,15 @@ async fn ordered_idempotent_turns_public_writer_and_private_isolation() {
 #[tokio::test]
 async fn memory_cross_thread_cas_and_summary_bytes_are_atomic() {
     let store = Store::open(":memory:").await.unwrap();
-    let s = scope("one", MASTER_AGENT);
+    let s = scope("one", DEFAULT_PUBLIC_AGENT);
     complete(&store, &s, "a", "宝宝房就是次卧").await;
     let snap = claim_final_job(&store).await.unwrap().unwrap();
     assert_eq!(snap.job.kind, "memory");
     let update = MaintenanceUpdate {
         memory_extracted: false,
         shared: vec![SharedUpdate {
+            operation: agent_session_service::shared::Operation::Upsert,
+            id: String::new(),
             category: "device_aliases".into(),
             value: json!([{"alias":"宝宝房","map":"次卧"}]),
             expected_revision: 0,
@@ -179,7 +180,7 @@ async fn memory_cross_thread_cas_and_summary_bytes_are_atomic() {
 #[tokio::test]
 async fn deleted_thread_cannot_be_resurrected_by_inflight_job() {
     let store = Store::open(":memory:").await.unwrap();
-    let s = scope("one", MASTER_AGENT);
+    let s = scope("one", DEFAULT_PUBLIC_AGENT);
     complete(&store, &s, "a", "记住事实").await;
     let snap = claim_final_job(&store).await.unwrap().unwrap();
     store.delete_thread(s.clone()).await.unwrap();
@@ -221,7 +222,7 @@ async fn raw_search_literal_keywords_and_time_bounds_are_scoped() {
 #[tokio::test]
 async fn clearing_memories_blocks_historical_reextraction() {
     let store = Store::open(":memory:").await.unwrap();
-    let s = scope("one", MASTER_AGENT);
+    let s = scope("one", DEFAULT_PUBLIC_AGENT);
     complete(&store, &s, "a", "记住以后中文").await;
     let snap = claim_final_job(&store).await.unwrap().unwrap();
     store.clear_memory(s.clone(), true).await.unwrap();
@@ -255,6 +256,8 @@ fn entry(text: &str, kind: MemoryKind) -> MemoryEntry {
         text: text.into(),
         kind,
         created_at_ms: 1,
+        create_time: "1970/01/01".into(),
+        validity_date: String::new(),
         updated_at_ms: 1,
         last_accessed_at_ms: 0,
         source_thread_id: "thread".into(),
@@ -262,6 +265,7 @@ fn entry(text: &str, kind: MemoryKind) -> MemoryEntry {
         user_asserted: true,
         evidence: "原话".into(),
 
+        recall_triggers: vec![],
         usage: Default::default(),
     }
 }
@@ -311,7 +315,7 @@ async fn actual_recall_access_survives_concurrent_maintenance_and_private_isolat
             },
         )
         .await
-        .unwrap_err();
+        .unwrap();
     assert_eq!(
         store.private(s).await.unwrap().entries[0].last_accessed_at_ms,
         accessed
@@ -326,8 +330,10 @@ async fn invalid_private_capacity_does_not_partially_write_shared_memory() {
     let update = MaintenanceUpdate {
         memory_extracted: false,
         shared: vec![SharedUpdate {
+            operation: agent_session_service::shared::Operation::Upsert,
+            id: String::new(),
             category: "volume_preference".into(),
-            value: json!({"defaultVolumeCap":"40"}),
+            value: json!([{ "defaultVolumeCap":"40" }]),
             expected_revision: 0,
         }],
         private: Some(MemorySnapshot {
@@ -407,7 +413,7 @@ async fn expired_lease_retries_and_rejects_stale_attempt() {
         .unwrap();
 }
 #[tokio::test]
-async fn queue_capacity_rolls_back_final_message_and_turn_completion() {
+async fn queue_capacity_evicts_oldest_pending_job_without_rolling_back_dialogue() {
     let store = Store::open(":memory:").await.unwrap();
     let s = scope("one", "uclaw");
     for n in 0..63 {
@@ -421,33 +427,20 @@ async fn queue_capacity_rolls_back_final_message_and_turn_completion() {
         .append(s.clone(), msg("filler", 0, Role::User, "capacity", false))
         .await
         .unwrap();
-    assert!(matches!(
-        store
-            .append(s.clone(), msg("over", 1, Role::Assistant, "done", true))
-            .await,
-        Err(Error::Capacity)
-    ));
-    assert!(store
-        .recent(s.clone(), false, 2)
-        .await
-        .unwrap()
-        .iter()
-        .all(|t| t.turn_id != "over"));
-    let job = claim_final_job(&store).await.unwrap().unwrap();
-    store
-        .finish_job(job, MaintenanceUpdate::default())
-        .await
-        .unwrap();
+    // 129th job triggers oldest pending eviction, while the dialogue turn commits cleanly!
     store
         .append(s.clone(), msg("over", 1, Role::Assistant, "done", true))
         .await
         .unwrap();
     assert!(store
-        .recent(s, false, 2)
+        .recent(s.clone(), false, 2)
         .await
         .unwrap()
         .iter()
         .any(|t| t.turn_id == "over"));
+    let jobs = store.jobs(s).await.unwrap();
+    assert_eq!(jobs["counts"]["pending"], 128);
+    assert_eq!(jobs["counts"]["canceled"], 1);
 }
 
 #[tokio::test]
@@ -517,7 +510,7 @@ async fn dead_summary_does_not_block_later_summary_and_requires_operator_retry()
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("db.sqlite");
     let store = Store::open(&path).await.unwrap();
-    let s = scope("one", MASTER_AGENT);
+    let s = scope("one", DEFAULT_PUBLIC_AGENT);
     complete(&store, &s, "a", "first").await;
     let memory = claim_final_job(&store).await.unwrap().unwrap();
     store
@@ -654,8 +647,10 @@ async fn a_job_token_cannot_be_rebound_to_another_owner_scope() {
             MaintenanceUpdate {
                 memory_extracted: false,
                 shared: vec![SharedUpdate {
+                    operation: agent_session_service::shared::Operation::Upsert,
+                    id: String::new(),
                     category: "volume_preference".into(),
-                    value: json!({"defaultVolumeCap":"40"}),
+                    value: json!([{"defaultVolumeCap":"40"}]),
                     expected_revision: 0
                 }],
                 ..Default::default()
@@ -673,7 +668,7 @@ async fn a_job_token_cannot_be_rebound_to_another_owner_scope() {
 #[tokio::test]
 async fn category_conflict_rolls_back_every_category_and_keeps_job_retryable() {
     let store = Store::open(":memory:").await.unwrap();
-    let s = scope("one", MASTER_AGENT);
+    let s = scope("one", DEFAULT_PUBLIC_AGENT);
     complete(&store, &s, "a", "first").await;
     let first = claim_final_job(&store).await.unwrap().unwrap();
     store
@@ -682,8 +677,10 @@ async fn category_conflict_rolls_back_every_category_and_keeps_job_retryable() {
             MaintenanceUpdate {
                 memory_extracted: false,
                 shared: vec![SharedUpdate {
+                    operation: agent_session_service::shared::Operation::Upsert,
+                    id: String::new(),
                     category: "volume_preference".into(),
-                    value: json!({"defaultVolumeCap":"40"}),
+                    value: json!([{ "defaultVolumeCap":"40" }]),
                     expected_revision: 0,
                 }],
                 ..Default::default()
@@ -711,13 +708,17 @@ async fn category_conflict_rolls_back_every_category_and_keeps_job_retryable() {
         memory_extracted: false,
         shared: vec![
             SharedUpdate {
+                operation: agent_session_service::shared::Operation::Upsert,
+                id: String::new(),
                 category: "locale_preference".into(),
-                value: json!({"locale":"de"}),
+                value: json!([{ "locale":"de" }]),
                 expected_revision: 0,
             },
             SharedUpdate {
+                operation: agent_session_service::shared::Operation::Upsert,
+                id: String::new(),
                 category: "volume_preference".into(),
-                value: json!({"defaultVolumeCap":"50"}),
+                value: json!([{ "defaultVolumeCap":"50" }]),
                 expected_revision: 0,
             },
         ],
@@ -729,15 +730,17 @@ async fn category_conflict_rolls_back_every_category_and_keeps_job_retryable() {
     ));
     let current = store.shared(s.clone()).await.unwrap();
     assert_eq!(current.len(), 1);
-    assert_eq!(current[0].value["defaultVolumeCap"], "40");
+    assert_eq!(current[0].value[0]["defaultVolumeCap"], "40");
     store
         .finish_job(
             second,
             MaintenanceUpdate {
                 memory_extracted: false,
                 shared: vec![SharedUpdate {
+                    operation: agent_session_service::shared::Operation::Upsert,
+                    id: String::new(),
                     category: "volume_preference".into(),
-                    value: json!({"defaultVolumeCap":"50"}),
+                    value: json!([{ "defaultVolumeCap":"50" }]),
                     expected_revision: 1,
                 }],
                 ..Default::default()
@@ -801,7 +804,7 @@ async fn turn_byte_limit_preserves_all_completed_clarification_messages() {
         .unwrap();
     for n in 1..4 {
         store
-            .append(s.clone(), msg("a", n, Role::Assistant, &chunk, false))
+            .append(s.clone(), msg("a", n, Role::Tool, &chunk, false))
             .await
             .unwrap();
     }
@@ -859,7 +862,7 @@ async fn in_flight_capacity_maintenance_cannot_demote_a_newly_recalled_hot_fact(
             },
         )
         .await
-        .unwrap_err();
+        .unwrap();
     let current = store.private(s).await.unwrap();
     let recalled = current.entries.iter().find(|m| m.id == "m0").unwrap();
     assert_eq!(recalled.kind, MemoryKind::Memory);
@@ -891,18 +894,18 @@ async fn maintenance_cannot_erase_an_entry_recalled_after_snapshot() {
     let mut proposed = pending.private.clone();
     proposed.entries.clear();
     store.touch(s.clone(), vec!["m1".into()]).await.unwrap();
-    assert!(matches!(
-        store
-            .finish_job(
-                pending,
-                MaintenanceUpdate {
-                    private: Some(proposed),
-                    ..Default::default()
-                }
-            )
-            .await,
-        Err(Error::Conflict("revision_conflict"))
-    ));
+    // Concurrent touch no longer fails the job with revision_conflict, AND the freshly
+    // recalled entry is preserved rather than erased by the stale snapshot.
+    store
+        .finish_job(
+            pending,
+            MaintenanceUpdate {
+                private: Some(proposed),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
     let saved = store.private(s).await.unwrap();
     assert_eq!(saved.entries.len(), 1);
     assert_eq!(saved.entries[0].usage.recall_count, 1);
@@ -923,7 +926,7 @@ async fn schema_four_summary_migrates_and_structured_notes_survive_restart() {
         c.execute("INSERT INTO summaries(owner_id,home_id,thread_id,text,through_seq,revision,updated_at_ms) VALUES('one','home','thread','旧摘要',0,0,1)",[]).unwrap();
     }
     let store = Store::open(&path).await.unwrap();
-    let s = scope("one", MASTER_AGENT);
+    let s = scope("one", DEFAULT_PUBLIC_AGENT);
     assert_eq!(store.summary(s.clone()).await.unwrap().text, "旧摘要");
     complete(&store, &s, "turn", "计划去苏州").await;
     let memory = claim_final_job(&store).await.unwrap().unwrap();

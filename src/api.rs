@@ -1,6 +1,6 @@
 use crate::{
     config::AgentSocket,
-    contract::{MessageInput, Scope, MASTER_AGENT},
+    contract::{MessageInput, Scope},
     error::{Error, Result},
     recall::Recall,
     store::Store,
@@ -77,6 +77,15 @@ struct QueryRequest {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct PrivateRecallRequest {
+    thread_id: String,
+    agent_id: Option<String>,
+    query: String,
+    #[serde(default)]
+    timeout_ms: Option<Value>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RecentRequest {
     thread_id: String,
     agent_id: Option<String>,
@@ -90,6 +99,8 @@ struct SearchRequest {
     query: String,
     max_turns: Option<usize>,
     max_bytes: Option<usize>,
+    #[serde(default)]
+    timeout_ms: Option<Value>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -278,13 +289,15 @@ async fn private_search(
     h: HeaderMap,
     Input(r): Input<SearchRequest>,
 ) -> Result<Json<Value>> {
+    let model_timeout_ms = crate::recall::parse_model_timeout_ms(r.timeout_ms.as_ref());
     Ok(Json(
         s.recall
-            .search_private_context(
+            .search_private_context_with_timeout(
                 scope(&s, &h, r.thread_id, r.agent_id)?,
                 &r.query,
                 r.max_turns.unwrap_or(10),
                 r.max_bytes.unwrap_or(4096),
+                model_timeout_ms,
             )
             .await?,
     ))
@@ -303,11 +316,16 @@ async fn public_memory(
 async fn private_memory(
     State(s): State<ApiState>,
     h: HeaderMap,
-    Input(r): Input<QueryRequest>,
+    Input(r): Input<PrivateRecallRequest>,
 ) -> Result<Json<Value>> {
+    let model_timeout_ms = crate::recall::parse_model_timeout_ms(r.timeout_ms.as_ref());
     Ok(Json(
         s.recall
-            .private_memory(scope(&s, &h, r.thread_id, r.agent_id)?, &r.query)
+            .private_memory_with_timeout(
+                scope(&s, &h, r.thread_id, r.agent_id)?,
+                &r.query,
+                model_timeout_ms,
+            )
             .await?,
     ))
 }
@@ -340,7 +358,7 @@ async fn clear(
     Input(r): Input<ClearRequest>,
 ) -> Result<Json<Value>> {
     let shared = matches!(r.scope, MemoryScope::Public);
-    if shared && s.caller.agent_id != MASTER_AGENT {
+    if shared && !s.caller.public_writer {
         return Err(Error::Forbidden);
     }
     s.store
@@ -353,7 +371,7 @@ async fn delete_thread(
     h: HeaderMap,
     Input(r): Input<ContextRequest>,
 ) -> Result<Json<Value>> {
-    if s.caller.agent_id != MASTER_AGENT {
+    if !s.caller.public_writer {
         return Err(Error::Forbidden);
     }
     s.store
@@ -473,4 +491,92 @@ async fn resolve_dead(
         .await?;
     s.wake.notify_waiters();
     Ok(Json(result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_recall_request_accepts_optional_and_invalid_timeout_ms_while_rejecting_unknown_fields(
+    ) {
+        let omitted: PrivateRecallRequest =
+            serde_json::from_value(json!({"thread_id": "t1", "query": "我喜欢什么咖啡？"}))
+                .unwrap();
+        assert_eq!(
+            crate::recall::parse_model_timeout_ms(omitted.timeout_ms.as_ref()),
+            None
+        );
+
+        let valid: PrivateRecallRequest = serde_json::from_value(
+            json!({"thread_id": "t1", "query": "我喜欢什么咖啡？", "timeout_ms": 1500}),
+        )
+        .unwrap();
+        assert_eq!(
+            crate::recall::parse_model_timeout_ms(valid.timeout_ms.as_ref()),
+            Some(1500)
+        );
+
+        for bypass in [json!(0), json!(-1), json!(-10)] {
+            let parsed: PrivateRecallRequest = serde_json::from_value(
+                json!({"thread_id": "t1", "query": "我喜欢什么咖啡？", "timeout_ms": bypass}),
+            )
+            .unwrap();
+            assert_eq!(
+                crate::recall::parse_model_timeout_ms(parsed.timeout_ms.as_ref()),
+                Some(0)
+            );
+            let search: SearchRequest = serde_json::from_value(
+                json!({"thread_id": "t1", "query": "昨天聊了什么？", "timeout_ms": bypass}),
+            )
+            .unwrap();
+            assert_eq!(
+                crate::recall::parse_model_timeout_ms(search.timeout_ms.as_ref()),
+                Some(0)
+            );
+        }
+
+        for invalid in [
+            json!(null),
+            json!(1.5),
+            json!("3000"),
+            json!(true),
+            json!(180_001),
+        ] {
+            let parsed: PrivateRecallRequest = serde_json::from_value(
+                json!({"thread_id": "t1", "query": "我喜欢什么咖啡？", "timeout_ms": invalid}),
+            )
+            .unwrap();
+            assert_eq!(
+                crate::recall::parse_model_timeout_ms(parsed.timeout_ms.as_ref()),
+                None
+            );
+            let search: SearchRequest = serde_json::from_value(
+                json!({"thread_id": "t1", "query": "昨天聊了什么？", "timeout_ms": invalid}),
+            )
+            .unwrap();
+            assert_eq!(
+                crate::recall::parse_model_timeout_ms(search.timeout_ms.as_ref()),
+                None
+            );
+        }
+
+        let valid_search: SearchRequest = serde_json::from_value(
+            json!({"thread_id": "t1", "query": "昨天聊了什么？", "timeout_ms": 2000}),
+        )
+        .unwrap();
+        assert_eq!(
+            crate::recall::parse_model_timeout_ms(valid_search.timeout_ms.as_ref()),
+            Some(2000)
+        );
+
+        let unknown = serde_json::from_value::<PrivateRecallRequest>(
+            json!({"thread_id": "t1", "query": "我喜欢什么咖啡？", "unknown": 1}),
+        );
+        assert!(unknown.is_err());
+        let unknown_search = serde_json::from_value::<SearchRequest>(
+            json!({"thread_id": "t1", "query": "昨天聊了什么？", "unknown": 1}),
+        );
+        assert!(unknown_search.is_err());
+    }
 }

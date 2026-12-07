@@ -1,11 +1,11 @@
 # Bounded noise and literal recall gates; memory semantics are decided by extract and Dream.
 noise = '(?i)^(你好|您好|嗨|早上好|晚上好|谢谢|好的|好吧|再见|晚安|哈哈|辛苦了|没事|我(今天|现在)?(很|有点|特别)?(开心|难过|累|烦|生气|无聊)|hello|hi|thanks|thank you|good morning|hallo|danke)[。.!！～~，, ]*$'
-device_command = '(?i)^(请|帮我|麻烦|把[^，,。;；]{1,20})?(打开|关闭|关掉|调高|调低|调到|播放|暂停|切换|降低|提高|turn on|turn off|play|pause|schalte|spiele)'
-no_recall = '(?i)(几加几|^\d+\s*[+*/=-]|什么是|解释一下|定义|what is|define|was ist)'
+device_command = '(?i)^(?:(?:请|帮我|麻烦|please)\s*)*(?:(?:把[^，,。;；]{1,20})(?:打开|关闭|关掉|调高|调低|调到|播放|暂停|切换|降低|提高)|(?:调高|调低|调到|播放|暂停|降低|提高)|(?:打开|关闭|关掉|切换)[^，,。;；]{0,14}(?:灯|灯光|空调|窗帘|电视|电视机|音响|音箱|音乐|歌曲|风扇|插座|开关|加湿器|净化器|扫地|投影|热水器|新风|地暖|摄像头|摄像机|监控|录像|音量|频道|模式|蓝牙|wifi|电源|屏幕|门锁|卧室|客厅|书房|厨房|阳台|主卧|次卧|玄关|卫生间)[。.!！ ]*$|turn on|turn off|play|pause|schalte|spiele)'
+no_recall = '(?i)(几加几|^\s*[0-9零〇一二两三四五六七八九十]+\s*(?:加|减|乘|除以|×|÷|[+*/=-])\s*[0-9零〇一二两三四五六七八九十]+|什么是|是什么|是多少|多少(?:克|千克|公斤|斤|米|公里|度|年|天|秒|分钟|小时)|多久|多远|多长|为什么.{0,24}(?:会|有|是|能)|解释一下|(?:的)?定义|what is|how many|how long|why (?:does|do|is|are)|define|was ist|wie viele|warum)'
 context_device_command = '(?i)^(?:请|帮我|麻烦|please\s+)?(?:查看|回放|调取|显示|播放|show|view|replay|play|zeige|spiele).*(?:摄像头|摄像机|监控|录像|画面|视频|音乐|歌曲|camera|recording|video|music|kamera|aufnahme|musik)'
-dialogue_reference = '(?i)(说过|说的|提过|提到|讨论|聊过|聊天|约定|记得|刚才|之前说|哪[里儿个些]|安装位置|say|said|mention|discuss|remember|gesagt|besprochen|erwähnt)'
+dialogue_reference = '(?i)(说过|说的|提过|提到|讨论|聊过|聊的|聊天|谈过|谈的|问过|确认过|确认的|约定|记得|刚才|之前说|这句话|那句话|这段|那段|哪[里儿个些]|安装位置|say|said|mention|discuss|remember|gesagt|besprochen|erwähnt)'
 durable = '(?i)(以后|默认|总是|每天|每周|每月|习惯|记住|计划|明天|后天|周[一二三四五六日天]|下周|预约|约定|订于|改为|改到|更正|取消|已经|已完成|已将|已把|from now on|every|remember|plan|tomorrow|changed|completed|künftig|jeden|morgen)'
-recall_intent = '(?i)(之前|以前|上次|记得|记忆|我(的|叫|是|住|在哪)|昨天|前天|上周|那个|这件|那件|行程|计划|预算|会议|before|remember|my |last |yesterday|that |previous|gestern|meine? |damals)'
+recall_intent = '(?i)(之前|以前|上次|记得|记忆|我(?:的|叫|是|住|在哪|在|常用|正式|喜欢|讨厌|计划|要|有|需要|去过|来自|养|负责|每周|每天|曾经)|今天|今日|今早|今晚|昨天|昨日|昨晚|昨儿|前天|大前天|前儿|前两天|半个月前|半月前|上周|上上周|本周|这周|下周|上月|上个月|上上个月|本月|这个月|下个月|去年|前年|[0-9一二两三四五六七八九十]+(?:个)?(?:天|日|周|星期|礼拜|月|年)前|(?:近|最近|过去)[0-9一二两三四五六七八九十]+(?:个)?(?:天|日|周|星期|礼拜|月)|[0-9]{1,2}月[0-9]{1,2}[日号]?|[0-9]{4}[-/.年][0-9]{1,2}|这次|那次|那个|这件|那件|行程|计划|预算|会议|before|remember|my |last |yesterday|today|this (?:morning|afternoon|evening|week|month)|next (?:week|month)|[0-9]+ (?:days?|weeks?|months?|years?) ago|that |previous|gestern|heute|vor [0-9]+ (?:tag|woche|monat|jahr)|diese[mnr]? |nächste[mnr]? |meine? |damals)'
 
 
 question = '(?i)([?？]|多少|什么|哪[里儿个些]|怎么|为什么|(?:吗|呢)[。.!！ ]*$|who |what |where |why |how |wer |was |wo |warum )'

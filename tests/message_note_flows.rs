@@ -31,6 +31,7 @@ fn message(turn: &str, ordinal: u32, role: Role, text: &str, final_message: bool
         ordinal,
         role,
         content: text.into(),
+        lang: "zh-Hans".into(),
         final_message,
     }
 }
@@ -81,7 +82,7 @@ async fn final_reply(store: &Store, s: &Scope, turn: &str, ordinal: u32) {
 #[tokio::test]
 async fn user_commits_before_assistant_checks_marker_and_summary_is_independent() {
     let (w, model) = worker(vec![("extract_public_memory", Ok(alias()))]).await;
-    let s = scope(MASTER_AGENT);
+    let s = scope(DEFAULT_PUBLIC_AGENT);
     w.store
         .append(
             s.clone(),
@@ -113,7 +114,7 @@ async fn noop_user_is_unmarked_and_final_turn_extracts_once() {
         ("extract_public_memory", Ok(alias())),
     ])
     .await;
-    let s = scope(MASTER_AGENT);
+    let s = scope(DEFAULT_PUBLIC_AGENT);
     let input = message("one", 0, Role::User, "宝宝房就是次卧", false);
     w.store.append(s.clone(), input.clone()).await.unwrap();
     let user = w.store.claim_job_kind("memory").await.unwrap().unwrap();
@@ -164,7 +165,7 @@ async fn nonfinal_and_tool_do_not_extract() {
 #[tokio::test]
 async fn no_memory_and_rollback_never_mark_the_user() {
     let (w, _) = worker(vec![("extract_public_memory", Ok(alias()))]).await;
-    let s = scope(MASTER_AGENT);
+    let s = scope(DEFAULT_PUBLIC_AGENT);
     w.store
         .append(
             s.clone(),
@@ -235,7 +236,7 @@ async fn owner_fifo_spans_threads_and_other_owners_can_progress() {
 #[tokio::test]
 async fn unmarked_greeting_after_a_recorded_setting_does_not_force_a_model_call() {
     let (w, model) = worker(vec![("extract_public_memory", Ok(alias()))]).await;
-    let s = scope(MASTER_AGENT);
+    let s = scope(DEFAULT_PUBLIC_AGENT);
     w.store
         .append(
             s.clone(),
@@ -259,8 +260,8 @@ async fn unmarked_greeting_after_a_recorded_setting_does_not_force_a_model_call(
         .unwrap();
     final_reply(&w.store, &s, "one", 2).await;
     let j = w.store.claim_job_kind("memory").await.unwrap().unwrap();
-    assert!(j.turn.messages[0].memory_extracted);
-    assert!(!j.turn.messages[1].memory_extracted);
+    assert_eq!(j.turn.messages.len(), 2);
+    assert!(!j.turn.messages[0].memory_extracted);
     let update = w.process(&j).await.unwrap();
     assert!(!update.memory_extracted);
     assert!(update.shared.is_empty());
@@ -272,9 +273,9 @@ async fn final_turn_still_processes_an_unmarked_eligible_user_setting() {
     let (w, model) = worker(vec![
         ("extract_public_memory", Ok(alias())),
         ("extract_public_memory", Ok(json!({"shared":[]}))),
-        ("extract_public_memory", Ok(json!({"shared":[{"category":"reply_preferences","operation":"upsert","value":[{"text":text}],"evidence":text,"replaces":[]}]}))),
+        ("extract_public_memory", Ok(json!({"shared":[{"category":"reply_preferences","operation":"upsert","value":[{"text":text}],"evidence":text}]}))),
     ]).await;
-    let s = scope(MASTER_AGENT);
+    let s = scope(DEFAULT_PUBLIC_AGENT);
     for (ordinal, content) in [(0, "宝宝房就是次卧"), (1, text)] {
         w.store
             .append(
@@ -291,8 +292,8 @@ async fn final_turn_still_processes_an_unmarked_eligible_user_setting() {
     }
     final_reply(&w.store, &s, "one", 2).await;
     let j = w.store.claim_job_kind("memory").await.unwrap().unwrap();
-    assert!(j.turn.messages[0].memory_extracted);
-    assert!(!j.turn.messages[1].memory_extracted);
+    assert_eq!(j.turn.messages.len(), 2);
+    assert!(!j.turn.messages[0].memory_extracted);
     let update = w.process(&j).await.unwrap();
     assert!(update.memory_extracted);
     assert_eq!(update.shared[0].category, "reply_preferences");
@@ -300,7 +301,7 @@ async fn final_turn_still_processes_an_unmarked_eligible_user_setting() {
 }
 
 async fn note_state(w: &Maintenance, text: &str) -> JobSnapshot {
-    let s = scope(MASTER_AGENT);
+    let s = scope(DEFAULT_PUBLIC_AGENT);
     w.store
         .append(s.clone(), message("one", 0, Role::User, text, false))
         .await
@@ -368,7 +369,7 @@ async fn compression_failure_keeps_old_notes_and_never_refines_current_turn() {
 }
 
 #[tokio::test]
-async fn incomplete_dead_user_retry_and_schema_five_event_recovery_survive_restart() {
+async fn legacy_dead_rows_retire_on_restart_and_schema_five_migrates_cleanly() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("migration.sqlite");
     {
@@ -399,18 +400,17 @@ async fn incomplete_dead_user_retry_and_schema_five_event_recovery_survive_resta
         .is_err());
     drop(store);
     let store = Store::open(&path).await.unwrap();
-    let retried = store.claim_job_kind("memory").await.unwrap().unwrap();
-    assert_eq!(retried.job.id, job.job.id);
-    assert_eq!(retried.job.attempts, 4);
-    store
-        .finish_job(retried, MaintenanceUpdate::default())
-        .await
-        .unwrap();
     assert!(store.claim_job_kind("memory").await.unwrap().is_none());
+    let state: String = c
+        .query_row("SELECT state FROM jobs WHERE id=?1", [job.job.id], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(state, "canceled");
     assert_eq!(
         c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        10
+        13
     );
     assert!(c
         .prepare("PRAGMA foreign_key_check")
@@ -455,4 +455,120 @@ async fn note_compression_cannot_invent_a_recurrence_or_completion_status() {
         assert!(state.summary.text.len() > 4096);
         assert!(w.process(&state).await.is_err());
     }
+}
+
+#[tokio::test]
+async fn user_tool_assistant_boundaries_work_without_ordinal_or_final_message() {
+    let (w, _model) = worker(vec![(
+        "note_refine",
+        Ok(json!({"has_value":true,"refined_dialogue":"用户：周六去苏州北站。助手：已查高铁票。"})),
+    )])
+    .await;
+    let s = scope(DEFAULT_PUBLIC_AGENT);
+    let u1 = MessageInput {
+        message_id: "m-u1".into(),
+        turn_id: "shared-tid".into(),
+        ordinal: 0,
+        role: Role::User,
+        content: "帮我查周六去苏州北站的高铁票".into(),
+        lang: "zh-Hans".into(),
+        final_message: false,
+    };
+    let t1 = MessageInput {
+        message_id: "m-t1".into(),
+        turn_id: "shared-tid".into(),
+        ordinal: 0,
+        role: Role::Tool,
+        content: "train_search: G7002 09:00".into(),
+        lang: "zh-Hans".into(),
+        final_message: false,
+    };
+    let a1 = MessageInput {
+        message_id: "m-a1".into(),
+        turn_id: "shared-tid".into(),
+        ordinal: 0,
+        role: Role::Assistant,
+        content: "已查到周六09:00的G7002次列车。".into(),
+        lang: "zh-Hans".into(),
+        final_message: false,
+    };
+    let r_u1 = w.store.append(s.clone(), u1).await.unwrap();
+    assert_eq!(r_u1["completed"], false);
+    let r_t1 = w.store.append(s.clone(), t1).await.unwrap();
+    assert_eq!(r_t1["completed"], false);
+    assert!(w.store.claim_job_kind("summary").await.unwrap().is_none());
+    let r_a1 = w.store.append(s.clone(), a1).await.unwrap();
+    assert_eq!(r_a1["completed"], true);
+
+    // User memory job sees only the single user message; Assistant memory & summary jobs see [User, Tool, Assistant].
+    let mem_user = w.store.claim_job_kind("memory").await.unwrap().unwrap();
+    assert_eq!(mem_user.turn.messages.len(), 1);
+    assert_eq!(mem_user.turn.messages[0].input.role, Role::User);
+    w.store
+        .finish_job(mem_user.clone(), w.process(&mem_user).await.unwrap())
+        .await
+        .unwrap();
+
+    let mem_assistant = w.store.claim_job_kind("memory").await.unwrap().unwrap();
+    assert_eq!(mem_assistant.turn.messages.len(), 3);
+    assert_eq!(mem_assistant.turn.messages[0].input.role, Role::User);
+    assert_eq!(mem_assistant.turn.messages[1].input.role, Role::Tool);
+    assert_eq!(mem_assistant.turn.messages[2].input.role, Role::Assistant);
+    w.store
+        .finish_job(
+            mem_assistant.clone(),
+            w.process(&mem_assistant).await.unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let summary_job = w.store.claim_job_kind("summary").await.unwrap().unwrap();
+    assert_eq!(summary_job.turn.messages.len(), 3);
+    assert_eq!(summary_job.turn.messages[0].input.role, Role::User);
+    assert_eq!(summary_job.turn.messages[1].input.role, Role::Tool);
+    assert_eq!(summary_job.turn.messages[2].input.role, Role::Assistant);
+    w.store
+        .finish_job(summary_job.clone(), w.process(&summary_job).await.unwrap())
+        .await
+        .unwrap();
+
+    // Second turn with reused turn_id, ordinal=0, final_message=false forms a clean 2-message turn.
+    w.store
+        .append(
+            s.clone(),
+            MessageInput {
+                message_id: "m-u2".into(),
+                turn_id: "shared-tid".into(),
+                ordinal: 0,
+                role: Role::User,
+                content: "好的谢谢".into(),
+                lang: "zh-Hans".into(),
+                final_message: false,
+            },
+        )
+        .await
+        .unwrap();
+    w.store
+        .append(
+            s.clone(),
+            MessageInput {
+                message_id: "m-a2".into(),
+                turn_id: "shared-tid".into(),
+                ordinal: 0,
+                role: Role::Assistant,
+                content: "不客气".into(),
+                lang: "zh-Hans".into(),
+                final_message: false,
+            },
+        )
+        .await
+        .unwrap();
+    let private_recent = w.store.recent(s.clone(), false, 5).await.unwrap();
+    assert_eq!(private_recent.len(), 2);
+    assert_eq!(private_recent[0].messages.len(), 3);
+    assert_eq!(private_recent[1].messages.len(), 2);
+    let public_recent = w.store.recent(s, true, 5).await.unwrap();
+    assert_eq!(public_recent.len(), 2);
+    assert_eq!(public_recent[0].messages.len(), 2);
+    assert_eq!(public_recent[1].messages.len(), 2);
 }

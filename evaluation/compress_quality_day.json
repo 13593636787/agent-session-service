@@ -1,0 +1,1579 @@
+{
+  "rounds": [
+    {
+      "id": "d001",
+      "phase": "morning",
+      "tier": "mainline",
+      "topic": "renovation",
+      "tag": "reno_1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "阳台天花板下雨渗水了，物业建议先找专业防水师傅做红外测漏。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议先检查楼上排水口和窗框密封胶，并拍照留存方便后续和物业及邻居沟通。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d002",
+      "phase": "morning",
+      "tier": "mainline",
+      "topic": "health_banquet",
+      "tag": "health_1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "妈妈今早测血压是150/95有点偏高，医生开的苯磺酸氨氯地平片每天早半片，家里药只剩5天的量。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "血压150/95需严格低盐饮食（每天5克以内）并连续监测一周，剩余5天药量记得本周末去药房补货。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d003",
+      "phase": "morning",
+      "tier": "mainline",
+      "topic": "hangzhou",
+      "tag": "hz_1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "计划下月中旬带爸妈和孩子一共4人去杭州玩3天，初步打算周五晚上坐夜车出发。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "4人3天休闲游推荐D1西湖东岸、D2灵隐寺+西溪湿地摇橹船、D3中国茶叶博物馆；高铁票提前15天开售。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d004",
+      "phase": "morning",
+      "tier": "mainline",
+      "topic": "qinghe",
+      "tag": "qh_1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "公司青禾项目二期由陈安负责统筹，原定预算5000元、下周五截止，目前鉴权和告警两个模块还没联调完。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议周三前完成鉴权联调、周四补齐告警模块，留出周五整天做集成回归测试。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d005",
+      "phase": "morning",
+      "tier": "anchor",
+      "topic": "finance",
+      "tag": "anchor_cmb",
+      "messages": [
+        {
+          "role": "user",
+          "content": "招商银行信用卡这期账单11850元，最后还款日是本月22号，别忘了核对自动还款。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录招行账单11850元、还款日22号，建议提前2天确认绑定借记卡余额充足。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d006",
+      "phase": "morning",
+      "tier": "anchor",
+      "topic": "reimbursement",
+      "tag": "anchor_reimb",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上趟上海出差的报销单总额1280元还没提交，财务提醒本月25号下午5点截止，必须附滴滴电子发票和酒店水单。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议24号前合并发票与水单上传OA系统，避免25号当天审批排队顺延至下月。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d007",
+      "phase": "morning",
+      "tier": "anchor",
+      "topic": "piano",
+      "tag": "anchor_piano",
+      "messages": [
+        {
+          "role": "user",
+          "content": "乐乐的钢琴课下周起从周三改到周四晚上7点，教室在琴行3楼302室，还要买新版汤普森第三册。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录周四19:00琴行3楼302室上钢琴课，汤普森第三册可在京东自营买人民音乐出版社正版（约32元）。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d008",
+      "phase": "morning",
+      "tier": "anchor",
+      "topic": "docs_loc",
+      "tag": "anchor_docs",
+      "messages": [
+        {
+          "role": "user",
+          "content": "打开书房文件柜第二层就能找到房产证和结婚证，家电保修卡在书房第二个抽屉透明文件袋里。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录重要证件与保修卡存放位置，建议房产证同时保留一份加密电子扫描件在NAS里。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d009",
+      "phase": "morning",
+      "tier": "anchor",
+      "topic": "keys_loc",
+      "tag": "anchor_keys",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里大门的备用机械钥匙放在玄关鞋柜最上层的蓝色小铁盒里，以防智能锁没电。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录大门备用钥匙在玄关鞋柜最上层蓝色铁盒；智能锁没电时也可用门外Type-C充电宝应急。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d010",
+      "phase": "morning",
+      "tier": "anchor",
+      "topic": "pet",
+      "tag": "anchor_pet",
+      "messages": [
+        {
+          "role": "user",
+          "content": "宠物猫团子下个月10号该打年度猫三联加强针了，打算去瑞鹏宠物医院后海分院。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "瑞鹏后海分院猫三联约120元/针，接种前确认团子近一周无软便，打完留院观察30分钟防过敏。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d011",
+      "phase": "morning",
+      "tier": "mainline",
+      "topic": "renovation",
+      "tag": "reno_quote_old",
+      "messages": [
+        {
+          "role": "user",
+          "content": "联系了防水师傅张强（电话尾号8821），他看照片初步报价1800元不含砸砖。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "1800元不含砸砖属于注浆修补方案，建议让师傅上门实地勘察并问清质保年限。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d012",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_coffee",
+      "tag": "lp_01",
+      "messages": [
+        {
+          "role": "user",
+          "content": "早上想换一种手冲咖啡豆，埃塞俄比亚耶加雪菲和哥伦比亚蕙兰哪个酸度低一点？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "哥伦比亚蕙兰酸度更柔和偏坚果巧克力风味，耶加雪菲花果香明显酸度偏高，手冲水温建议90度。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d013",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_plant",
+      "tag": "lp_02",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里阳台种的蓝莓盆栽叶子发黄掉叶，是什么原因造成的？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "蓝莓喜酸性土（pH4.5-5.5），叶黄多因自来水偏碱或盆土板结，可每两周浇一次稀释硫酸亚铁。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d014",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_fridge",
+      "tag": "lp_03",
+      "messages": [
+        {
+          "role": "user",
+          "content": "冰箱冷藏室下层偶尔积水，自己怎么处理比较方便？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "通常是后壁底部冷凝水排水孔被菜叶或冰渣堵住，断电后用细吸管或疏通针轻轻捅通即可。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d015",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_router",
+      "tag": "lp_04",
+      "messages": [
+        {
+          "role": "user",
+          "content": "书房华硕AX86U路由器偶尔5G信号弱，怎么调设置能改善？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "可将5G频段固定在36或149信道避开邻居干扰，或用网线接一台XD4组有线回程AiMesh。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d016",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_nas_fan",
+      "tag": "lp_05",
+      "messages": [
+        {
+          "role": "user",
+          "content": "书房NAS硬盘柜最近风扇声音有点大，怎么排查异响？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议先看系统温度与SMART状态，断电用气吹清理防尘网积灰，不行可换猫头鹰NF-A12风扇（约180元）。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d017",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_shoes",
+      "tag": "lp_06",
+      "messages": [
+        {
+          "role": "user",
+          "content": "白色网面运动鞋穿久了鞋头容易发黄，用什么清洗不伤鞋面？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议用中性洗衣液加少量小苏打软毛刷轻刷，洗完用白色卫生纸包裹放阴凉通风处晾干防氧化发黄。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d018",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_mouse",
+      "tag": "lp_07",
+      "messages": [
+        {
+          "role": "user",
+          "content": "办公无线鼠标滚轮偶尔回滚失灵，除了换新还能怎么修？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "多为编码器进灰，可拆开向滚轮编码器缝隙滴两滴无水酒精或WD-40精密电器清洁剂并反复滚动。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d019",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_tea",
+      "tag": "lp_08",
+      "messages": [
+        {
+          "role": "user",
+          "content": "爸爸晚上喝浓茶容易失眠，有没有适合老年人的晚间无咖啡因饮品？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "下午4点后建议不喝绿茶红茶，晚间可改喝温牛奶、洋甘菊花茶或炒大麦茶帮助安神。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d020",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_keyboard",
+      "tag": "lp_09",
+      "messages": [
+        {
+          "role": "user",
+          "content": "机械键盘青轴晚上打字太吵了，换成静音红轴还是茶轴合适？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "静音红轴触发轻且带消音垫最安静，适合夜间办公；茶轴有轻微段落感但声音仍比静音红轴大。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d021",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_monitor",
+      "tag": "lp_10",
+      "messages": [
+        {
+          "role": "user",
+          "content": "27寸4K显示器在Windows下缩放比例设150%还是175%更护眼？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "27寸4K设150%显示面积大且字体清晰，若看代码觉得偏小可调至175%并开启夜间暖色护眼模式。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d022",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_umbrella",
+      "tag": "lp_11",
+      "messages": [
+        {
+          "role": "user",
+          "content": "深圳夏天多暴雨，买折叠伞选黑胶防晒还是高密度碰击布好？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "晴雨两用优先选高密度碰击布加黑胶涂层、8骨抗风玻纤伞架，收伞甩干快且不易生锈。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d023",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_rice",
+      "tag": "lp_12",
+      "messages": [
+        {
+          "role": "user",
+          "content": "电饭煲煮糙米饭总是偏硬不好嚼，怎么煮口感更好？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "糙米提前冷水浸泡2小时，按糙米和白米1比1混合，水量比平时多加约20%，选杂粮饭模式即可。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d024",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_pillow",
+      "tag": "lp_13",
+      "messages": [
+        {
+          "role": "user",
+          "content": "最近早上起床脖子有点酸，记忆棉枕头和乳胶枕哪种支撑好？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "仰睡侧睡交替建议选分区波浪形天然乳胶枕（高10cm/低8cm），透气且回弹支撑颈椎曲度更稳定。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d025",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_pan",
+      "tag": "lp_14",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里的铁锅炒菜老粘锅，重新开锅需要注意什么步骤？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "先大火烧蓝去旧锈层，洗净烘干后中小火用肥猪肉反复擦拭锅壁5分钟形成油膜，静置一夜即可。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d026",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_battery",
+      "tag": "lp_15",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里闲置的备用充电宝长期不用，电量保持在多少最不伤电池？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "锂电池长期存放建议保持在50%-60%电量，放阴凉干燥处并每3个月补电一次避免过放鼓包。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d027",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_glasses",
+      "tag": "lp_16",
+      "messages": [
+        {
+          "role": "user",
+          "content": "眼镜片上的油膜总擦不干净，用什么洗最不伤镀膜？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "用冷水冲去灰尘后滴一滴中性洗洁精指腹轻搓，再用清水冲净并用柔软纸巾吸干，切忌用热水或酒精。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d028",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_socks",
+      "tag": "lp_17",
+      "messages": [
+        {
+          "role": "user",
+          "content": "慢跑5公里以上选什么材质的运动袜不容易磨脚起水泡？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议选Coolmax或美利奴羊毛混纺的加厚毛巾底跑步袜，排汗快摩擦力小，避免穿纯棉袜。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d029",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_chair_mat",
+      "tag": "lp_18",
+      "messages": [
+        {
+          "role": "user",
+          "content": "书房木地板怕办公椅滚轮压出划痕，铺什么地垫比较好？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "推荐铺3mm透明PVC磨砂护地板垫或静音软PU滚轮替换原厂硬轮，既保护木地板又减少滑动噪音。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d030",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_humidifier",
+      "tag": "lp_19",
+      "messages": [
+        {
+          "role": "user",
+          "content": "冬天开空调房间太干燥，超声波加湿器和无雾冷蒸发加湿器怎么选？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "无雾冷蒸发加湿器不产生白粉且对自来水友好，更适合有老人和小孩的家庭，但需定期清洗滤网。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d031",
+      "phase": "morning",
+      "tier": "low_priority",
+      "topic": "lp_airfryer",
+      "tag": "lp_20",
+      "messages": [
+        {
+          "role": "user",
+          "content": "空气炸锅烤鸡翅中用多少度烤多久外酥里嫩？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "鸡翅腌制1小时后铺硅油纸，180度烤12分钟翻面再烤6分钟即可外皮焦香内部多汁。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d032",
+      "phase": "noon",
+      "tier": "mainline",
+      "topic": "hangzhou",
+      "tag": "hz_update_time",
+      "messages": [
+        {
+          "role": "user",
+          "content": "考虑到爸妈休息，去杭州的出发时间从周五夜车改为周六上午9点的高铁。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "改到周六9:00出发对老人更友好，预计中午抵达杭州东站，建议先去酒店寄存行李再吃午饭。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d033",
+      "phase": "noon",
+      "tier": "mainline",
+      "topic": "health_banquet",
+      "tag": "health_checkup",
+      "messages": [
+        {
+          "role": "user",
+          "content": "全家预约了周日早上8点在市立医院体检中心做年度体检，爸爸额外加了颈动脉超声和幽门螺杆菌检测多花380元。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "体检前一晚22:00后禁食禁水，高血压药早起可一小口白水送服；呼气检测需近一月未服抗生素。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d034",
+      "phase": "noon",
+      "tier": "mainline",
+      "topic": "qinghe",
+      "tag": "qh_budget_new",
+      "messages": [
+        {
+          "role": "user",
+          "content": "陈安刚通知青禾项目二期的预算从5000元上调到了6500元，方便覆盖测试设备开销。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "青禾项目预算已更新为6500元，建议同步更新项目采购审批单与财务台账。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d035",
+      "phase": "noon",
+      "tier": "mainline",
+      "topic": "renovation",
+      "tag": "reno_quote_new",
+      "messages": [
+        {
+          "role": "user",
+          "content": "张强中午上门实地勘察后说防水层老化严重必须砸砖重做，总报价从1800元改为2200元并保修3年。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "2200元含砸砖重做防水和3年保修价格合理，建议签书面质保单并明确用东方雨虹柔性灰浆及24小时闭水试验。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d036",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_lunch",
+      "tag": "lp_21",
+      "messages": [
+        {
+          "role": "user",
+          "content": "中午点外卖想吃轻食沙拉，油醋汁和焙煎芝麻酱哪个热量低？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "油醋汁每袋约30-50大卡热量最低，焙煎芝麻酱含油脂较高每袋约150大卡，控脂优先选油醋汁。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d037",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_nap",
+      "tag": "lp_22",
+      "messages": [
+        {
+          "role": "user",
+          "content": "午休趴桌子睡容易手臂发麻，买哪种午睡枕比较舒服？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "推荐买中空透气斜坡记忆棉趴睡枕，底部留出呼吸和放手空间，午睡控制在20-30分钟防头昏。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d038",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_screen",
+      "tag": "lp_23",
+      "messages": [
+        {
+          "role": "user",
+          "content": "笔记本电脑屏幕沾了指纹，用湿纸巾擦会不会留水印？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "普通湿纸巾含酒精会伤防眩光涂层，建议用超细纤维眼镜布微湿蒸馏水单向轻擦。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d039",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_cable",
+      "tag": "lp_24",
+      "messages": [
+        {
+          "role": "user",
+          "content": "桌面充电线太乱了，怎么收纳比较整洁？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "可在桌下贴免打孔理线槽放插线板，桌面边缘用磁吸理线扣固定Type-C线头，配一台多口氮化镓充电器。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d040",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_ssd",
+      "tag": "lp_25",
+      "messages": [
+        {
+          "role": "user",
+          "content": "给旧笔记本加装M.2固态硬盘，PCIe 3.0和4.0日常办公差距大吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "日常办公和网页浏览几乎无感知差异，且PCIe 3.0发热更低，注意先确认主板是否支持NVMe协议。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d041",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_backup",
+      "tag": "lp_26",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里NAS里的家庭照片除了本地RAID1，还建议怎么异地备份？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议遵循3-2-1原则：NAS本地一份、外接移动硬盘每季度冷备一份、重要精选加密同步至云盘一份。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d042",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_tooth",
+      "tag": "lp_27",
+      "messages": [
+        {
+          "role": "user",
+          "content": "冲牙器家用台式和便携式怎么选，水压调哪一档合适？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "台式水箱大压力稳适合放卫生间全家共用，初次使用建议从轻柔档开始，沿牙龈线冲洗避免出血。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d043",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_sunscreen",
+      "tag": "lp_28",
+      "messages": [
+        {
+          "role": "user",
+          "content": "日常通勤防晒霜SPF30和SPF50区别大吗，需要用卸妆油吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "日常通勤SPF30 PA+++足够，若户外暴晒选SPF50+；非防水型普通氨基酸洗面奶即可洗净。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d044",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_car_wash",
+      "tag": "lp_29",
+      "messages": [
+        {
+          "role": "user",
+          "content": "汽车停在树下车身沾了很多树胶鸟粪，怎么洗不伤车漆？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "切勿干擦，先用温湿毛巾敷5分钟软化，再喷柏油树胶清洗剂轻拭并用清水冲净打蜡保护。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d045",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_wiper",
+      "tag": "lp_30",
+      "messages": [
+        {
+          "role": "user",
+          "content": "汽车雨刮器刮玻璃时跳动有异响，一定得换雨刮条吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "先用油膜去除剂彻底清洁前挡风玻璃，若仍跳动或留水痕再更换无骨胶条（一般1年一换）。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d046",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_suitcase",
+      "tag": "lp_31",
+      "messages": [
+        {
+          "role": "user",
+          "content": "24寸行李箱选纯PC材质还是ABS+PC混合材质更耐摔？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "纯PC材质韧性好抗冲击强、重量更轻，托运不易开裂，搭配万向静音双排轮推拉更顺滑。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d047",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_powerbank",
+      "tag": "lp_32",
+      "messages": [
+        {
+          "role": "user",
+          "content": "坐高铁和飞机随身带充电宝，额定能量上限是多少？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "民航规定单块充电宝额定能量不超过100Wh（约27000mAh）可直接随身携带，严禁托运且须有清晰标识。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d048",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_mosquito",
+      "tag": "lp_33",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里有小孩和宠物猫，夏天驱蚊用电蚊香液安全吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "含拟除虫菊酯的电蚊香液对猫咪有潜在毒性，有猫家庭优先采用纱窗、物理电蚊拍或蚊帐防蚊。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d049",
+      "phase": "noon",
+      "tier": "low_priority",
+      "topic": "lp_cat_litter",
+      "tag": "lp_34",
+      "messages": [
+        {
+          "role": "user",
+          "content": "豆腐猫砂和膨润土混合砂各有什么优缺点？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "混合砂结合了膨润土结团紧除臭好和豆腐砂粉尘低的优点，但不可直接大量冲马桶以防堵塞。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d050",
+      "phase": "afternoon",
+      "tier": "mainline",
+      "topic": "hangzhou",
+      "tag": "hz_hotel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "对比了凤起路亚朵和龙翔桥全季，决定订凤起路亚朵酒店两间大床房，每晚760元含双早。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "凤起路亚朵760元/晚含双早性价比高且近地铁1号线，建议选可免费取消房型待抢到高铁票后锁定。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d051",
+      "phase": "afternoon",
+      "tier": "mainline",
+      "topic": "qinghe",
+      "tag": "qh_gateway_review",
+      "messages": [
+        {
+          "role": "user",
+          "content": "青禾项目需要采购两台测试用边缘网关设备，单价1450元，已经提交财务审批；客户林青约周四下午3点在B座402开接口评审会。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "两台共2900元建议明日催审，周四15:00评审会前需准备好4xx/5xx错误码规范与超时重试对照表。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d052",
+      "phase": "afternoon",
+      "tier": "mainline",
+      "topic": "health_banquet",
+      "tag": "banquet_main",
+      "messages": [
+        {
+          "role": "user",
+          "content": "爷爷70岁大寿家宴定在下个月18号晚上6点，翠园酒家牡丹厅订了2桌，每桌2888元。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录下月18日18:00翠园酒家牡丹厅2桌（2888元/桌，合计5776元），建议提前一周核对菜单忌口。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d053",
+      "phase": "afternoon",
+      "tier": "mainline",
+      "topic": "renovation",
+      "tag": "reno_schedule",
+      "messages": [
+        {
+          "role": "user",
+          "content": "和张强确定本周六下午2点上门施工，工期两天，补砖选浅灰色300x300防滑砖。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已确认周六14:00张强施工（浅灰300x300防滑砖），提醒周五晚挪走阳台洗衣机花盆并避开12:00-14:00午休噪音。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d054",
+      "phase": "afternoon",
+      "tier": "mainline",
+      "topic": "hangzhou",
+      "tag": "hz_allergy",
+      "messages": [
+        {
+          "role": "user",
+          "content": "妈妈对海鲜过敏绝对不能吃虾和螃蟹，杭州选餐厅时一定要避开纯海鲜馆。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下母亲海鲜过敏忌虾蟹，去楼外楼等杭帮菜馆务必提前叮嘱勿上龙井虾仁、醉蟹等含虾菜品。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d055",
+      "phase": "afternoon",
+      "tier": "mainline",
+      "topic": "qinghe",
+      "tag": "qh_approved",
+      "messages": [
+        {
+          "role": "user",
+          "content": "好消息，财务刚审批通过了青禾项目两台边缘网关的采购单，供应商说周三下午顺丰发货，压测机192.168.50.12账号运维老周也开好了。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "网关预计周四到货后可直接接入192.168.50.12用k6做50到200并发阶梯压测。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d056",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_git",
+      "tag": "lp_35",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Git合并分支时用merge和rebase各适合什么场景？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "公共主干分支保留完整历史推荐merge，个人本地开发分支整理线性提交记录推荐rebase，切勿对已推送共享分支强行rebase。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d057",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_docker",
+      "tag": "lp_36",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Docker容器日志占用磁盘太大怎么限制单个容器日志大小？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "可在daemon.json配置json-file日志驱动的max-size（如50m）和max-file（如3），重建容器后自动轮转。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d058",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_sqlite",
+      "tag": "lp_37",
+      "messages": [
+        {
+          "role": "user",
+          "content": "SQLite在并发读写时经常报database is locked怎么优化？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "开启WAL日志模式、设置合理的busy_timeout（如3000ms），并保持写事务短小且避免在事务内做网络IO。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d059",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_rust",
+      "tag": "lp_38",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Rust里Arc<Mutex<T>>在async函数里跨await持锁为什么危险？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "std::sync::Mutex跨await持锁会阻塞Tokio工作线程甚至引发死锁，应缩小锁作用域或在必须跨await时改用tokio::sync::Mutex。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d060",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_linux",
+      "tag": "lp_39",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Linux服务器上想快速找出占用磁盘空间最大的前10个目录用什么命令？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "可用 du -h --max-depth=2 /path | sort -hr | head -n 10 快速定位大目录。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d061",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_ssh",
+      "tag": "lp_40",
+      "messages": [
+        {
+          "role": "user",
+          "content": "SSH连接远程开发机经常空闲几分钟就断开怎么解决？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "在本地~/.ssh/config添加 ServerAliveInterval 30 和 ServerAliveCountMax 3 定期发送心跳包保持连接。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d062",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_vscode",
+      "tag": "lp_41",
+      "messages": [
+        {
+          "role": "user",
+          "content": "终端里看超长JSON日志有什么命令行工具比cat好用？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "推荐用jq配合less -R高亮格式化查看，例如 tail -f app.log | jq . 可实时彩色解析每行JSON。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d063",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_dns",
+      "tag": "lp_42",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里宽带偶尔打不开网页但微信正常，是不是DNS出问题了？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "很可能是运营商默认DNS异常，可在路由器将主备DNS改为223.5.5.5（阿里）和119.29.29.29（腾讯）测试。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d064",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_hdmi",
+      "tag": "lp_43",
+      "messages": [
+        {
+          "role": "user",
+          "content": "买HDMI线接4K 120Hz电视，必须买HDMI 2.1认证线吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "4K 120Hz需48Gbps带宽，必须选带Ultra High Speed认证的HDMI 2.1线，超过3米建议选光纤HDMI线防衰减。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d065",
+      "phase": "afternoon",
+      "tier": "low_priority",
+      "topic": "lp_ups",
+      "tag": "lp_44",
+      "messages": [
+        {
+          "role": "user",
+          "content": "给家里NAS配一台UPS不间断电源，怎么选功率和接口？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "4盘位家用NAS功耗约50-80W，选600VA-800VA且带USB通讯口的UPS（如山特TG-BOX 850），断电可自动通知NAS安全关机。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d066",
+      "phase": "evening",
+      "tier": "mainline",
+      "topic": "health_banquet",
+      "tag": "banquet_detail",
+      "messages": [
+        {
+          "role": "user",
+          "content": "爷爷大寿的寿桃蛋糕打算在好利来订双层低糖款，姑姑一家三口确认18号晚从广州开车过来，需要帮他们留个小区访客车位。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "好利来定制蛋糕需提前2-3天确认款式并备注少奶油无坚果；建议17号在物业小程序登记姑姑车牌预留车位。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d067",
+      "phase": "evening",
+      "tier": "mainline",
+      "topic": "renovation",
+      "tag": "reno_permit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "刚才已经在物业小程序提交了阳台施工报备并交了500元押金，完工验收后可全额退还。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录物业报备与500元押金就绪，记得保留电子凭证并和楼下302邻居老陈打好招呼。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d068",
+      "phase": "evening",
+      "tier": "mainline",
+      "topic": "hangzhou",
+      "tag": "hz_budget_return",
+      "messages": [
+        {
+          "role": "user",
+          "content": "杭州回程高铁打算订周一傍晚5点左右的，这次4人3天总预算控制在6500元以内。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "周一17:00返程时间合理，总预算6500元（两晚亚朵约3040元，余下约3460元覆盖高铁门票餐饮）非常充裕。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d069",
+      "phase": "evening",
+      "tier": "mainline",
+      "topic": "qinghe",
+      "tag": "qh_freeze_new",
+      "messages": [
+        {
+          "role": "user",
+          "content": "陈安晚上拉会确认：青禾项目二期的内部封版时间提前一天到下周四晚上8点，周五专做全链路回归。",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新青禾项目最新节点：内部封版提前至下周四20:00，周五全链路回归与发版演练。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d070",
+      "phase": "evening",
+      "tier": "low_priority",
+      "topic": "lp_stretch",
+      "tag": "lp_45",
+      "messages": [
+        {
+          "role": "user",
+          "content": "久坐写代码一天腰背僵硬，睡前做哪几个拉伸动作最管用？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "推荐猫牛式伸展10次、婴儿式放松1分钟、靠墙天使15次和抱膝卷腹拉伸，动作缓慢配合深呼吸。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d071",
+      "phase": "evening",
+      "tier": "low_priority",
+      "topic": "lp_sleep",
+      "tag": "lp_46",
+      "messages": [
+        {
+          "role": "user",
+          "content": "睡前看手机蓝光影响褪黑素分泌，除了少看屏幕还有什么助眠习惯？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "睡前1小时调暗灯光、用40度温水泡脚15分钟、保持卧室温度22-24度并固定作息时间最有效。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d072",
+      "phase": "evening",
+      "tier": "low_priority",
+      "topic": "lp_book",
+      "tag": "lp_47",
+      "messages": [
+        {
+          "role": "user",
+          "content": "想挑一本通俗易懂的经济学入门书睡前翻翻，有推荐吗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "推荐曼昆《经济学原理》微观分册或薛兆丰《经济学讲义》，案例贴近日常生活读起来不枯燥。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d073",
+      "phase": "evening",
+      "tier": "low_priority",
+      "topic": "lp_music",
+      "tag": "lp_48",
+      "messages": [
+        {
+          "role": "user",
+          "content": "睡前想听点纯器乐放松，钢琴曲和大提琴曲哪类更助眠？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "低频柔和的大提琴独奏（如巴赫无伴奏大提琴组曲）或慢板钢琴曲（如德彪西月光）节奏平缓最助眠。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d074",
+      "phase": "evening",
+      "tier": "low_priority",
+      "topic": "lp_water",
+      "tag": "lp_49",
+      "messages": [
+        {
+          "role": "user",
+          "content": "晚上睡前口渴喝水怕半夜起夜，一般睡前多久停止大量喝水？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "建议睡前1小时内避免大量饮水，若口渴可小口抿两口温水润喉即可。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    },
+    {
+      "id": "d075",
+      "phase": "evening",
+      "tier": "low_priority",
+      "topic": "lp_laundry",
+      "tag": "lp_50",
+      "messages": [
+        {
+          "role": "user",
+          "content": "真丝睡衣能不能放洗衣机轻柔模式洗？",
+          "final_message": false,
+          "lang": "zh-Hans"
+        },
+        {
+          "role": "assistant",
+          "content": "真丝易勾丝缩水，建议冷水加真丝专用中性洗涤剂手洗轻压，不可拧干暴晒，阴凉反面晾干。",
+          "final_message": true,
+          "lang": "zh-Hans"
+        }
+      ]
+    }
+  ]
+}

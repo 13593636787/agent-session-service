@@ -186,7 +186,7 @@ fn timeout_ranking_uses_seventy_thirty_normalized_weights() {
 async fn dream_reads_public_user_and_assistant_and_commits_cursor() {
     let store = Store::open(":memory:").await.unwrap();
     seed(&store, "planner").await;
-    let mut public = scope(MASTER_AGENT);
+    let mut public = scope(DEFAULT_PUBLIC_AGENT);
     public.thread_id = "public-thread".into();
     append(
         &store,
@@ -237,7 +237,7 @@ async fn paginated_dialogue_drains_fixed_high_water_without_reextracting() {
     for body_size in [40, 1100] {
         let store = Store::open(":memory:").await.unwrap();
         seed(&store, "planner").await;
-        let public = scope(MASTER_AGENT);
+        let public = scope(DEFAULT_PUBLIC_AGENT);
         let mut expected = Vec::new();
         for i in 0..70 {
             let text = format!("自行车购买凭证记录{i} {}", "x".repeat(body_size));
@@ -328,7 +328,7 @@ async fn failed_relevance_and_invalid_checkpoint_leave_memory_and_cursor_unchang
     seed(&store, "planner").await;
     let end = append(
         &store,
-        &scope(MASTER_AGENT),
+        &scope(DEFAULT_PUBLIC_AGENT),
         "public",
         0,
         Role::User,
@@ -404,7 +404,7 @@ async fn concurrent_foreground_recall_and_dream_increment_are_both_preserved() {
     .await;
     append(
         &store,
-        &scope(MASTER_AGENT),
+        &scope(DEFAULT_PUBLIC_AGENT),
         "public",
         0,
         Role::User,
@@ -446,7 +446,7 @@ async fn cursor_persists_across_threads_and_isolates_agents_owners_homes_and_rol
     let path = dir.path().join("cursor.sqlite");
     let store = Store::open(&path).await.unwrap();
     seed(&store, "planner").await;
-    let public = scope(MASTER_AGENT);
+    let public = scope(DEFAULT_PUBLIC_AGENT);
     let first = append(&store, &public, "public", 0, Role::User, "自行车购买凭证").await;
     append(
         &store,
@@ -546,7 +546,7 @@ async fn clear_revokes_inflight_dream_and_prevents_historical_replay() {
     seed(&store, "planner").await;
     append(
         &store,
-        &scope(MASTER_AGENT),
+        &scope(DEFAULT_PUBLIC_AGENT),
         "public",
         0,
         Role::User,
@@ -682,7 +682,7 @@ async fn failed_page_retries_after_restart_without_losing_committed_progress() {
     for i in 0..66 {
         append(
             &store,
-            &scope(MASTER_AGENT),
+            &scope(DEFAULT_PUBLIC_AGENT),
             &format!("public-{i}"),
             0,
             Role::User,
@@ -757,7 +757,7 @@ async fn foreground_promotion_rejects_stale_dream_without_advancing_cursor() {
     seed(&store, "planner").await;
     append(
         &store,
-        &scope(MASTER_AGENT),
+        &scope(DEFAULT_PUBLIC_AGENT),
         "public",
         0,
         Role::User,
@@ -799,7 +799,7 @@ async fn foreground_promotion_rejects_stale_dream_without_advancing_cursor() {
 async fn deleting_public_thread_revokes_its_inflight_dialogue_page() {
     let store = Store::open(":memory:").await.unwrap();
     seed(&store, "planner").await;
-    let mut public = scope(MASTER_AGENT);
+    let mut public = scope(DEFAULT_PUBLIC_AGENT);
     public.thread_id = "delete-public".into();
     append(
         &store,

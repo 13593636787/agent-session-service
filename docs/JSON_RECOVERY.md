@@ -1,27 +1,66 @@
-# 模型 JSON 恢复合同
+# 模型 JSON 恢复与宽容结构规范化
 
-调用顺序：严格load → 确定性syntax repair → 必要根字段提取 → 单次模型纠正 → 调用方schema/证据/ID校验。
+模型输出是不可信数据。服务先保证只有一个结构明确的 JSON 根对象，再由任务级规范化器补齐展示字段和修正可确定的结构错位；证据、ID、主体范围、凭据、容量和破坏性操作授权继续由确定性准入代码校验。
 
-首次load使用拒绝任何层级重复键的解析器。失败时仅在内存保留完整首次原文、首次错误（包含行列），不会用后续修复错误覆盖它。传输层HTTP错误、响应体超限、finish_reason截断、多个choice或tool调用不当作可修复的JSON。
+## 处理顺序
 
-本地repair支持完整Markdown围栏、字符串之外的尾逗号、完整值之后缺失的容器闭合、最多两个多余末尾花括号。不会改写字符串、否定、数值或补齐截断字符串、缺失值。随后手动提取只读取一个根记录中的完整JSON值，支持必要字段名缺少引号/单引号、字段间缺少逗号或使用分号；所有必需字段必须存在、类型正确、字段唯一。不会从任意嵌套对象或多个答案中挑选有利字段。遗漏的记忆列表不会被凭空补成空数组。
+1. 严格 load，拒绝重复键和多个竞争答案。
+2. 使用 `jsonrepair-rs`（依赖别名 `json-repair`）做标准语法修复。
+3. 再次严格 load，重复键和多根对象仍被拒绝。
+4. 按任务规范化对象：
+   - 提取任务缺省 `shared`/`private` 时补空数组；
+   - 缺省字符串补 `""`、数组补 `[]`、可选替换 ID 补 `null`；
+   - 未知展示字段忽略，不进入存储和模型上下文；
+   - `insert`、`update`、`delete` 是当前协议；`upsert` 只用于旧客户端/旧数据兼容读取；
+   - dream 的 `triggers`、`merges`、`deletes` 错放进另一个根数组时，将可识别的根结构提升到顶层。
+5. 执行业务准入。缺失 evidence、未知 ID、跨 owner、凭据、无显式声明的公共设置和容量越界不会被补造成合法操作。
 
-若两步都不能恢复，向同一模型再次发送原任务输入与json_repair.original_error、json_repair.original_output，系统要求严格按原任务输出JSON。最多一次纠正，仍失败返回invalid_model_output；重试不延长调用方总deadline。model.json_repair_retries=0可关闭额外模型调用，默认1且不允许大于1。
+严格对象边界用于阻止裸文本或 JSON 数组被误当成任务结果。字段缺失不再等同于 schema 崩溃，但抽掉业务字段后形成的空操作不会被解释成新的用户事实。
 
-恢复只负责语法，不改变调用方安全边界：手动提取发现未知根字段时不静默丢弃，而是进入模型纠正；公共类别固定schema、逐字证据、用户身份、已抽取标记、候选ID白名单和容量约束仍必须通过。语法合法但业务schema/证据非法的抽取继续使用已有的有界业务纠正，并携带首次被拒绝的对象和错误码；它与传输JSON纠正是不同计数。整个维护任务仍受maintenance.deadline_ms限制；最坏情况每个抽取语义尝试可有2次模型I/O，共2个语义尝试，队列最多3次维护尝试，不存在无界修复循环。
+## 提取操作
 
-note_compress要求纯文本，不启用JSON恢复。日志只记录任务名、恢复阶段、耗时和稳定错误码；首次原文和解析错误不落日志、不进入对外错误响应。
+公共和私有提取都使用：
 
-没有引入第三方repair_json依赖：使用现有serde_json配合有界词法扫描，修复范围可由单元测试明确验证。原始模型格式质量仍须单独报告，修复成功不等价于模型首次输出成功。
+- `insert`：新增；公共条目 ID 为空，私有 `target_ids` 为空。
+- `update`：更新。公共条目缺省 `id` 时，程序只按可确定的业务键唯一匹配：
+  - `device_aliases` 使用 `alias`；
+  - `clarification_defaults` 使用 `command`；
+  - `volume_preference` 和 `locale_preference` 在类别只有一个条目时使用该条目。
+  找不到唯一目标时将带证据的更新按新增处理；存在多个相同业务键时不会猜测。
+- `delete`：删除；必须使用已有 ID。
 
-公共模型提案另有确定性表示规范化：媒体偏好省略的列表补为空增量（不会删除已有列表），0–100整型音量转换为十进制字符串；存储schema保持四个媒体键及字符串音量，值仍需通过用户原文与极性校验。这是准入前的表示转换，不属于JSON语法修复。
+内部存储继续把 insert/update 统一映射为 `upsert` 的增量写入语义，避免改变 revision 和事务协议。未返回的条目不会被删除。
 
-证据定位允许有限排版差异：中英文等价标点，以及汉字与ASCII字母/数字交界处的普通空格。匹配后返回并保存用户消息中的原始连续片段，不保存模型改写；数字内部空格、ASCII单词边界、汉字之间的空格、换行、大小写及否定内容不折叠。字段值仍须通过原文一致性校验。该步骤仅定位证据，不补造事实。
+## Dream 根结构修复
 
-若模型仅给整条无句末标点的原消息补一个句号（`。` 或 `.`），去掉这个新增句号后必须与完整原消息匹配，才恢复并保存原文。不能用这条规则接受句子片段、去掉问号或感叹号、截掉后续限定条件，或改变数字、实体、否定。此规则解决模型反复给 evidence 补句号导致合法写入进入 dead 状态的问题；不增加模型重试。
+Dream 必须返回：
 
-公私提取已物理分离：extract_public_memory只接受shared根数组，extract_private_memory只接受private根数组。cold_conflicts需conflicts，cold_conflict_verify需accepted_ids；未知或另一条路由的根字段不能通过修复被静默丢弃。
+```json
+{"triggers":[],"merges":[],"deletes":[]}
+```
 
-提案的JSON语法正确但业务schema错误时，首次拒绝同时保存稳定错误码、原始输出和有界`schema_error`细节（例如missing field），在同一次有界提案纠错中发回模型；不把缺失evidence等结构错误一概压成无法行动的错误。细节只在调用内存和纠错请求中传递，日志/HTTP仍使用稳定码；不会通过自动填造证据绕过schema。
+若模型把 `deletes` 放入 `merges`，或把 `merges/deletes` 放入 `triggers`，程序会移出嵌套根字段并追加到对应顶层数组。嵌套对象若同时携带合法条目的其他字段，会保留该条目。修复不会补造 ID、evidence seq 或合并正文。
 
-公共提案的单项列表若误写为一个对象，可包装成单元素列表后继续执行严格条目schema；不会补造字段。提案重复携带当前分区的既有数组值时，只扣除完全相同的旧值，再验证新增增量是否受当前原话支持；没有把整份旧快照当作当前用户的新断言。
+## 重试
+
+语法纠正最多执行 2 次。每次重试都发送完整模型对话：
+
+```text
+user(original task input)
+assistant(original invalid output)
+user(error + correction requirements)
+```
+
+第二次纠正仍失败时再追加第二个 assistant/user 对，因此最多形成 5 条非 system 消息。`config/service.example.toml` 的 `json_repair_retries` 默认 2，允许范围 0..2。
+
+业务准入失败也最多重试 2 次。extract 和 dream 会保留被拒绝的原始输出及稳定错误码，并把此前所有尝试作为完整对话追加。所有尝试共享调用方 maintenance deadline，不形成开放式 model/tool loop。`note_compress` 是纯文本，不启用 JSON 恢复。
+
+## 安全边界
+
+- 重复键、截断的响应体、多个 choice、tool call 和非成功 HTTP 响应不会被 repair 成授权结果。
+- 缺省 evidence 只在内存中形成空值，最终仍因无法与用户原文核对而失败或触发纠正。
+- 模型不能通过未知字段提供 executable、argv、权限、owner、home、agent 或可信 ID。
+- 修复成功与模型首次格式正确分开记录；修复后的业务失败不计为格式通过。
+- 首次错误、原始模型输出和纠正诊断不写日志或公开错误响应。
+
+task2–task4 的离线评测器使用官方 Python `json-repair` 包复现语法恢复边界，依赖固定在 `scripts/task_eval_requirements.txt`。服务运行时使用 Rust `jsonrepair-rs`。

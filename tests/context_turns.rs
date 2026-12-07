@@ -41,6 +41,7 @@ async fn chain(db: &Store, id: &str) {
                 ordinal: i as u32,
                 role,
                 content: text.into(),
+                lang: "zh-Hans".into(),
                 final_message: i == 3,
             },
         )
@@ -76,6 +77,14 @@ async fn recent_count_and_search_whole_turns_obey_content_bytes_and_chronology()
         .await
         .unwrap();
     assert_eq!(got["turn_count"], 10);
+    let turns = got["turns"].as_array().unwrap();
+    assert_eq!(turns.len(), 10);
+    assert_eq!(turns[0]["turn_id"], "t2");
+    assert_eq!(turns[9]["turn_id"], "t11");
+    assert_eq!(turns[0]["messages"].as_array().unwrap().len(), 4);
+    assert!(
+        chrono::DateTime::parse_from_rfc3339(turns[0]["create_time"].as_str().unwrap()).is_ok()
+    );
     assert_eq!(got["messages"].as_array().unwrap().len(), 40);
     assert_eq!(got["messages"][0]["turn_id"], "t2");
     assert_eq!(got["messages"][39]["turn_id"], "t11");

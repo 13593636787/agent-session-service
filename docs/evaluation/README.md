@@ -10,7 +10,7 @@
 
 `scripts/evaluate_live.py --skip-model-cases --focus lifecycle --model-ready <ready.json>` 单独复测六条私有事实、独立分层、兼容事实共存和明确遗忘。此子集沿用完整测试的事实与预期，报告需与完整测试分别保留。
 
-`scripts/evaluate_capacity.py --model-ready <ready.json>` 在独立临时 SQLite 直接填入 40 条合成事实（精确 2 KiB），分别记录模型等待2000ms、API总预算2100ms下完整私有召回 API 的耗时、降级与正确证据，以及同候选的原始模型实际耗时。它只评估召回容量，不代表记忆提取或分层维护的满容量质量。此诊断应单独运行，避免与其它真实模型评测争用 NAS。
+`scripts/evaluate_capacity.py --model-ready <ready.json>` 在独立临时 SQLite 直接填入 40 条合成事实（精确 2 KiB），记录默认2000ms私有召回预算下的 API 耗时、降级与正确证据，以及同候选的原始模型实际耗时。长预算诊断可显式调大`recall.timeout_ms`；它只评估召回容量，不代表记忆提取或分层维护的满容量质量。此诊断应单独运行，避免与其它真实模型评测争用 NAS。
 
 `forget_cases.jsonl` 单独覆盖统一私有 extract 的明确遗忘和无匹配空集，可通过 `--model-only --fixtures evaluation/forget_cases.jsonl` 运行。API路径仍经过程序的身份、证据、候选、事实审核与删除谱系校验。
 

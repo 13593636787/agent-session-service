@@ -207,7 +207,7 @@ def build():
     text(1760,1680,'norm(x)=x/max(x) · degraded=true',21,'muted')
     line('M1738,1542 H1693','amber',True)
     text(84,1754,'BM25：中文双字 / 拉丁词元，k1=1.2，b=0.75；只筛冷候选，不预裁 active。',22,'muted')
-    text(2316,1754,'2s 为召回目标；默认私有记忆总预算 2100ms。',22,'muted',anchor='end')
+    text(2316,1754,'2s 为默认召回预算与优化目标；配置值可显式调大。',22,'muted',anchor='end')
     parts.append('</g>')
 
     rect(60,1827,2280,91,'ink',radius=22)

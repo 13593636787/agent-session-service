@@ -39,6 +39,12 @@ cargo test --test single_memory_live nas_extract_dream_recall_quality -- --ignor
 
 测试框架正常完成不表示语义全对：质量结果以报告的每例passed/errors为准。程序崩溃/连接失败与模型语义错误分别记录。当前结果与不足见 [实测报告](SINGLE_MEMORY_EVALUATION.md)。
 
+公共记忆的百轮回归使用 `evaluation/public_memory_120.jsonl`。`scripts/evaluate_public_memory_120.py` 用于模型语义对照；`scripts/evaluate_public_memory_e2e_120.py` 启动正式 daemon，经真实 `/v1/messages`、maintenance queue、准入和 SQLite 提交后读取最终状态，是公共记忆模块的正式验收轨道。覆盖六类新增、更新、删除、无效输入和跨类别混合。运行方法、回放方式、逐条结果和当前结果见 [公共记忆120轮评测](evaluation/PUBLIC_MEMORY_120.md)。
+
+私有记忆 extract 与 Dream 的百轮回归使用 `evaluation/private_memory_120.jsonl` 和 `evaluation/dream_120.jsonl`。`tests/private_dream_policy_120.rs` 验证 `PrivatePolicy::no_information`、`PrivatePolicy::admits` 和 fixture 结构；`scripts/evaluate_private_dream_e2e_120.py` 分别运行正式消息写入链路和正式 Dream job，检查最终 memory、trigger、validity、dead queue 与 JSON 恢复。运行方法、覆盖和当前结果见 [私有记忆与Dream 120轮评测](evaluation/PRIVATE_DREAM_120.md)。
+
+私有记忆召回使用 `evaluation/private_recall_policy_120.jsonl` 验证 `PrivatePolicy::skip_recall`，并用 `evaluation/private_recall_quality_60.jsonl` 覆盖词面、触发词、上下文、时间锚点和无答案场景。`scripts/evaluate_private_recall_60.py` 支持默认2秒预算和长预算诊断，分别报告质量、降级、过期泄漏与模型真实效率，见 [私有记忆召回评测](evaluation/PRIVATE_RECALL_60.md)。
+
 ## 评判原则
 
 - extract：正例覆盖身份、关系、持续安排、限制、更新、删除、长文；负例覆盖问候、即时操作、情绪、假设、一般知识和凭据。

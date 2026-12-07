@@ -64,6 +64,16 @@ pub async fn bind(path: &Path) -> Result<(UnixListener, SocketGuard)> {
         .map_err(|_| Error::Storage)?;
     Ok((listener, guard))
 }
+fn is_connection_error(err: &std::io::Error) -> bool {
+    matches!(
+        err.kind(),
+        std::io::ErrorKind::ConnectionRefused
+            | std::io::ErrorKind::ConnectionAborted
+            | std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::Interrupted
+    )
+}
+
 pub async fn serve(
     listener: UnixListener,
     state: ApiState,
@@ -78,7 +88,24 @@ pub async fn serve(
             _=cancel.cancelled()=>break,
             Some(result)=tasks.join_next(),if !tasks.is_empty()=>{if result.is_err(){tracing::warn!(stage="http_connection",status="task_failed");}},
             result=listener.accept()=>{
-                let (stream,_)=result.map_err(|_|Error::Storage)?;
+                let (stream, _) = match result {
+                    Ok(pair) => pair,
+                    Err(err) => {
+                        tracing::warn!(
+                            stage = "accept",
+                            agent_id = %state.caller.agent_id,
+                            error = %err,
+                            kind = ?err.kind(),
+                        );
+                        if !is_connection_error(&err) {
+                            tokio::select! {
+                                _ = cancel.cancelled() => break,
+                                _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+                            }
+                        }
+                        continue;
+                    }
+                };
                 let Ok(peer)=stream.peer_cred() else {continue};
                 if !state.caller.allowed_uids.contains(&peer.uid()){continue}
                 let Ok(permit)=slots.clone().try_acquire_owned() else {continue};
@@ -103,4 +130,26 @@ pub async fn serve(
         while tasks.join_next().await.is_some() {}
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_connection_error;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn accept_error_classification_separates_peer_drops_from_resource_pressure() {
+        for kind in [
+            ErrorKind::ConnectionRefused,
+            ErrorKind::ConnectionAborted,
+            ErrorKind::ConnectionReset,
+            ErrorKind::Interrupted,
+        ] {
+            assert!(is_connection_error(&Error::from(kind)), "{kind:?}");
+        }
+        // Linux EMFILE (24) / ENFILE (23) must take the backoff branch rather than tight-looping.
+        for raw in [23, 24] {
+            assert!(!is_connection_error(&Error::from_raw_os_error(raw)), "{raw}");
+        }
+    }
 }

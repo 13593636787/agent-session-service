@@ -80,7 +80,15 @@ async fn run() -> Result<()> {
         Policy::defaults()?
     };
     private_parent(&config.database_path)?;
-    let store = Store::open(&config.database_path).await?;
+    let public_agent_id = config
+        .agents
+        .iter()
+        .find(|agent| agent.public_writer)
+        .map(|agent| agent.agent_id.clone())
+        .ok_or(Error::Invalid("public_writer_required"))?;
+    let store = Store::open_with_public_agent(&config.database_path, public_agent_id)
+        .await?
+        .with_dream_enabled(config.maintenance.dream_enabled);
     std::fs::set_permissions(
         &config.database_path,
         std::fs::Permissions::from_mode(0o600),

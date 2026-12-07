@@ -30,7 +30,7 @@ flowchart LR
 
 owner 由可信 Agent 转发的 OpenID 确定，home 来自相同身份边界。HTTP payload 不能覆盖 owner；agent_id 与监听 socket 绑定且必须通过 UID 白名单。生产 listener 的 UID 不重叠。公共数据也带 owner，不能用同 home 作为跨用户读取权限。原始对话严格 thread 隔离，长期记忆则按用户已确认的要求跨 thread 复用。
 
-消息使用客户端稳定 message_id、turn_id、连续 ordinal，实现精确重试；同 key 不同内容返回冲突。user 开始，assistant final 结束，中间可有多次澄清问答和执行过程。完成消息、轮次状态与后台任务在同一事务提交，因此重启不会漏掉维护。只有 master-agent 的user/assistant对话同时投影到公共表，tool只保存为私有执行轨迹。每次 model call 使用服务端构造的 scoped snapshot，模型不能选择 owner、home、Agent 或 SQL。
+消息使用客户端稳定 message_id、turn_id、连续 ordinal，实现精确重试；同 key 不同内容返回冲突。user 开始，assistant final 结束，中间可有多次澄清问答和执行过程。完成消息、轮次状态与后台任务在同一事务提交，因此重启不会漏掉维护。只有配置为 `public_writer=true` 的 Agent 的 user/assistant 对话同时投影到公共表，tool只保存为私有执行轨迹。每次 model call 使用服务端构造的 scoped snapshot，模型不能选择 owner、home、Agent 或 SQL。
 
 ## 公共记忆
 
@@ -40,16 +40,16 @@ owner 由可信 Agent 转发的 OpenID 确定，home 来自相同身份边界。
 |---|---|
 | device_aliases | `[{"alias":"宝宝房","map":"次卧"}]` |
 | clarification_defaults | `[{"command":"打开卧室灯光","clarify":"一楼"}]` |
-| media_preferences | `{"music_like":[],"music_dislike":[],"video_like":[],"video_dislike":[]}` |
-| volume_preference | `{"defaultVolumeCap":"40"}` |
-| locale_preference | `{"locale":"zh-Hans"}`，支持 en/de |
+| media_preferences | `[{"music_like":[],"music_dislike":[],"video_like":[],"video_dislike":[]}]` |
+| volume_preference | `[{"defaultVolumeCap":"40"}]` |
+| locale_preference | `[{"locale":"zh-Hans"}]`，支持 en/de |
 | reply_preferences | `[{"text":"以后回复简洁明了"}]` |
 
-维护载入各类别全部已有值，Qwen 提出有原文 evidence 的增量变化，确定性代码检查类别、字段、类型、显式声明规则、领域词和实体字面来源。临时指令、假设、引用或无证据输出不能直接变成公共偏好。规则位于启动时编译验证的 `config/memory_policy.toml`；它是保守的声明准入词典，复杂/间接表述可能漏记，需持续用真实模型评测改进。
+维护载入 owner/home 下已有公共条目，Qwen 返回条目级 `insert/update/delete` 操作（兼容旧 `upsert`），确定性代码检查类别、条目 id、字段、类型、显式声明规则、领域词和实体字面来源；程序按 id 原子增量提交。临时指令、假设、引用或无证据输出不能直接变成公共偏好。规则位于启动时编译验证的 `config/memory_policy.toml`。
 
 如果模型仅换写了中文/ASCII 的句号、逗号、分号、冒号、问号或感叹号，服务可按逐字符等价关系找回原文实际片段，再进行上述校验并保存原文。该恢复不会改动文字、空格、顺序、数字或否定；无法重新匹配来源的 evidence 仍拒绝，原始单次模型评测仍按严格预期判分。
 
-同 alias/command 更新其目标，不删除同类其他条目；媒体 like/dislike 冲突原子移到相反列表；音量/语种单值替换；回复风格只按已存在的 replaces 项删除冲突。每一类别 revision CAS；任何 schema/CAS 错误不留下半次写入。删除需要用户明确表达或使用受权限控制的清空接口。reply 原文保留，不让模型扩大用户要求。
+每个 proposal 只影响一条公共记忆。新增使用 insert 和空 id，修改使用 update，删除使用 delete；update 缺省 id 时只按唯一业务键补全，不能唯一定位的目标不会猜测。未出现的条目不会被隐式删除。媒体、音量、语种和通用偏好使用单条对象；每一类别 revision 做 CAS，任何 ID、证据或 CAS 错误都不会留下半次写入。
 
 实体出现不等于允许任意改写它的含义。准入还依据完整原话中的对应子句校验媒体喜恶极性、别名目标/语种/音量的否定关系；音量必须命中完整数字，不能从 `140` 截出 `40`。删除不仅需要遗忘意图，还须匹配被删除类别的对象：删除音量偏好不能顺带删除语种偏好，`不要忘记` 不能当作遗忘命令。校验不通过的提案不会写入；复杂表述的支持程度由回归用例和真实模型评测约束，不能据此宣称任意自然语言均已覆盖。
 
@@ -77,11 +77,11 @@ profile最多5条/4096字节，active最多2048字节，outdated最多10240字�
 
 private context search 读取最近三轮受限片段，Qwen 只输出 date_term/keywords。日期必须是 query 原词且由本地时区解析，拒绝模型扩大范围；关键词是最多八个字面字符串，SQL 参数化并进行 Unicode 小写化后字面匹配，不执行 regex/glob 命令。历史结果带真实时间。无需检索时两个数组为空，不扫描全库。
 
-private memory对无信息输入直接返回空，其余加载profile，模型从全部active和BM25冷候选5条中最多选5条。模型等待最多2000ms、私有请求默认2100ms；失败在完整冷热集合做BM25/时间频次0.7/0.3混合回退，明确标记degraded。
+private memory对无信息输入直接返回空，其余加载memory，模型从BM25F top20和usage top10组成的候选集最多选5条。模型等待和私有请求总预算均使用`recall.timeout_ms`，默认2000ms且配置值严格生效；失败在完整memory集合做BM25/时间频次0.7/0.3混合回退，明确标记degraded。
 
 模型 transport 区分 foreground/background 并发预算，后台不会占满客户端前台信号量，但无法强制端侧推理引擎抢占已经运行的生成。需分别报告空闲、混合负载的 p50/p95、正确率及 degraded 比例。此次不引入会增加删除失效风险的语义缓存；SQL scope 索引和轻量 prompt 是主要降时延手段。
 
-2000ms是模型等待上限，2100ms是默认私有请求预算，2s仍是接口优化目标，均不是已测得的生产 SLA。开发机经 SSH 代理到 NAS 的测量包含代理/网络耗时；同机 UDS 部署不能直接照搬该耗时，反之也不能把超时降级响应计作模型正确召回。完整接入、生产并发与长上下文压力测试仍须在实际部署组合上完成。
+默认2000ms同时约束模型等待和私有请求总预算，2s仍是接口优化目标，不是已测得的生产 SLA。开发机经 SSH 代理到 NAS 的测量包含代理/网络耗时；同机 UDS 部署不能直接照搬该耗时，也不能把超时降级响应计作模型正确召回。完整接入、生产并发与长上下文压力测试仍须在实际部署组合上完成。
 
 ## 对原始十六项需求的覆盖
 

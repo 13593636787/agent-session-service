@@ -68,7 +68,7 @@ fn entry(id: &str, text: &str) -> MemoryEntry {
 fn typography_only_evidence_is_restored_to_the_exact_source_span() {
     let policy = Policy::defaults().unwrap();
     let mut public = state("宝宝房就是次卧。");
-    public.job.scope.agent_id = MASTER_AGENT.into();
+    public.job.scope.agent_id = DEFAULT_PUBLIC_AGENT.into();
     let result = admit_extraction(
         &public,
         json!({"shared":[{
@@ -130,7 +130,7 @@ fn rejected_private(state: &JobSnapshot, proposal: Value) -> bool {
 
 fn rejected_public(state: &JobSnapshot, proposal: Value) -> bool {
     let mut public_state = state.clone();
-    public_state.job.scope.agent_id = MASTER_AGENT.into();
+    public_state.job.scope.agent_id = DEFAULT_PUBLIC_AGENT.into();
     let state = &public_state;
     admit_extraction(
         state,

@@ -22,6 +22,7 @@ fn config(path: PathBuf, limit: usize) -> ModelConfig {
         json_repair_retries: 0,
         token_limits: TokenLimits::default(),
         slots: Default::default(),
+        background_concurrency: None,
     }
 }
 
@@ -104,8 +105,8 @@ async fn sends_bounded_json_protocol_and_accepts_whole_fenced_json() {
     assert_eq!(request["temperature"], 0);
     assert_eq!(request["max_tokens"], 128);
     assert_eq!(request["n_predict"], 128);
-    assert_eq!(request["stream"], false);
-    assert_eq!(request["id_slot"], 0);
+    assert_eq!(request["stream"], true);
+    assert!(request.get("id_slot").is_none());
     assert!(request.get("tools").is_none());
 }
 
@@ -128,12 +129,32 @@ async fn dream_uses_bounded_configured_output_budget() {
     assert_eq!(output, json!({"accepted_ids":["p0"]}));
     let request = server.await.unwrap();
     assert_eq!(request["id_slot"], 3);
+    assert_eq!(request["stream"], true);
     assert_eq!(request["max_tokens"], 4096);
     assert_eq!(request["n_predict"], 4096);
     assert!(request["messages"][0]["content"]
         .as_str()
         .unwrap()
         .contains("## Responsibilities"));
+}
+
+#[tokio::test]
+async fn system_prompt_carries_the_message_language() {
+    let (_temp, model, server) =
+        fixture(response("{\"ids\":[]}", "stop"), 200, Duration::ZERO).await;
+    model
+        .complete(
+            "select_memory",
+            json!({"lang":"de","query":"Musik","candidates":{}}),
+            Duration::from_secs(1),
+        )
+        .await
+        .unwrap();
+    let request = server.await.unwrap();
+    assert!(request["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .contains("lang=de"));
 }
 
 #[tokio::test]
@@ -155,6 +176,27 @@ async fn rejects_duplicate_nested_keys_truncation_and_free_text() {
         ));
         server.await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn standard_repair_recovers_extra_array_closer_without_model_retry() {
+    let content = r#"{"private":[{"operation":"upsert","target_ids":[],"text":"用户这周准备去泰山旅游，下个月3号有一个会议。","recall_triggers":["本周","下周","旅行","爬山","会议"],"validity_date":"","evidence":"我这周准备去泰山旅游，下个月3号还有一个会议"}]}]"#;
+    let (_temp, model, server) = fixture(response(content, "stop"), 200, Duration::ZERO).await;
+    let output = model
+        .complete(
+            "extract_private_memory",
+            json!({"lang":"zh-Hans","messages":[]}),
+            Duration::from_secs(1),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        output["private"][0]["text"],
+        "用户这周准备去泰山旅游，下个月3号有一个会议。"
+    );
+    let request = server.await.unwrap();
+    assert_eq!(request["id_slot"], 3);
+    assert_eq!(request["stream"], true);
 }
 
 #[tokio::test]
@@ -233,8 +275,14 @@ fn startup_validates_config_without_echoing_secret_values() {
     value.openid_env = None;
     value.app_id = Some("bad\r\nheader".into());
     assert!(matches!(
-        QwenModel::new(value),
+        QwenModel::new(value.clone()),
         Err(Error::Invalid("invalid_model_app_id"))
+    ));
+    value.app_id = None;
+    value.json_repair_retries = 3;
+    assert!(matches!(
+        QwenModel::new(value),
+        Err(Error::Invalid("invalid_model_config"))
     ));
 }
 
@@ -290,7 +338,7 @@ async fn foreground_capacity_survives_background_and_queue_wait_counts_toward_de
 
 #[tokio::test]
 async fn accepts_only_redundant_final_object_closers_without_repairing_semantics() {
-    for content in ["{\"ids\":[]}}", "{\"ids\":[]}}}"] {
+    for content in ["{\"ids\":[]}}", "{\"ids\":[]}}}", "{\"ids\":[]}}}}"] {
         let (_temp, model, server) = fixture(response(content, "stop"), 200, Duration::ZERO).await;
         assert_eq!(
             model
@@ -304,7 +352,6 @@ async fn accepts_only_redundant_final_object_closers_without_repairing_semantics
     for content in [
         "{\"ids\":[],\"ids\":[\"bad\"]}}",
         "{\"ids\":[]}{}",
-        "{\"ids\":[]}}}}",
         "{\"ids\":[]}注释",
     ] {
         let (_temp, model, server) = fixture(response(content, "stop"), 200, Duration::ZERO).await;
@@ -345,6 +392,14 @@ async fn notes_compression_accepts_plain_text_but_other_tasks_require_json() {
 async fn correction_fixture(
     contents: Vec<&str>,
     second_delay: Duration,
+) -> (TempDir, QwenModel, JoinHandle<Vec<Value>>) {
+    correction_fixture_with_retries(contents, second_delay, 1).await
+}
+
+async fn correction_fixture_with_retries(
+    contents: Vec<&str>,
+    second_delay: Duration,
+    retries: u8,
 ) -> (TempDir, QwenModel, JoinHandle<Vec<Value>>) {
     let temp = TempDir::new().unwrap();
     let socket = temp.path().join("repair.sock");
@@ -394,13 +449,13 @@ async fn correction_fixture(
         requests
     });
     let mut cfg = config(socket, 4096);
-    cfg.json_repair_retries = 1;
+    cfg.json_repair_retries = retries;
     (temp, QwenModel::new(cfg).unwrap(), server)
 }
 
 #[tokio::test]
 async fn retries_once_with_first_parse_error_and_exact_original_output() {
-    let original = "{\"ids\":[broken";
+    let original = r#"{"ids":[]} {"ids":["c0"]}"#;
     let (_temp, model, server) =
         correction_fixture(vec![original, r#"{"ids":["c0"]}"#], Duration::ZERO).await;
     let result = model
@@ -414,16 +469,22 @@ async fn retries_once_with_first_parse_error_and_exact_original_output() {
     assert_eq!(result, json!({"ids":["c0"]}));
     let requests = server.await.unwrap();
     assert_eq!(requests.len(), 2);
-    let retry: Value =
-        serde_json::from_str(requests[1]["messages"][1]["content"].as_str().unwrap()).unwrap();
-    assert_eq!(retry["json_repair"]["original_output"], original);
+    let messages = requests[1]["messages"].as_array().unwrap();
+    assert_eq!(messages.len(), 4);
+    assert_eq!(messages[1]["role"], "user");
+    assert_eq!(messages[2]["role"], "assistant");
+    assert_eq!(messages[2]["content"], original);
+    assert_eq!(messages[3]["role"], "user");
+    let correction: Value = serde_json::from_str(messages[3]["content"].as_str().unwrap()).unwrap();
     assert_eq!(
-        retry["json_repair"]["original_error"],
+        correction["diagnostic"]["original_error"],
         serde_json::from_str::<Value>(original)
             .unwrap_err()
             .to_string()
     );
-    assert_eq!(retry["original_input"]["query"], "原任务");
+    let original_input: Value =
+        serde_json::from_str(messages[1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(original_input["query"], "原任务");
 }
 
 #[tokio::test]
@@ -443,17 +504,29 @@ async fn local_json_repair_does_not_issue_another_model_call() {
 
 #[tokio::test]
 async fn repair_retry_has_shared_deadline_and_never_loops() {
-    let (_temp, model, server) =
-        correction_fixture(vec!["broken", "still broken"], Duration::ZERO).await;
+    let (_temp, model, server) = correction_fixture_with_retries(
+        vec!["broken", "still broken", "broken again"],
+        Duration::ZERO,
+        2,
+    )
+    .await;
     assert!(matches!(
         model
             .complete("select_memory", json!({}), Duration::from_secs(1))
             .await,
         Err(Error::ModelOutput)
     ));
-    assert_eq!(server.await.unwrap().len(), 2);
-    let (_temp, model, server) =
-        correction_fixture(vec!["broken", r#"{"ids":[]}"#], Duration::from_millis(150)).await;
+    let requests = tokio::time::timeout(Duration::from_secs(2), server)
+        .await
+        .expect("server must receive the bounded retry chain")
+        .unwrap();
+    assert_eq!(requests.len(), 3);
+    let (_temp, model, server) = correction_fixture_with_retries(
+        vec!["broken", "still broken", r#"{"ids":[]}"#],
+        Duration::from_millis(150),
+        2,
+    )
+    .await;
     let started = tokio::time::Instant::now();
     assert!(matches!(
         model
@@ -462,17 +535,433 @@ async fn repair_retry_has_shared_deadline_and_never_loops() {
         Err(Error::Deadline)
     ));
     assert!(started.elapsed() < Duration::from_millis(120));
-    server.await.unwrap();
+    server.abort();
+    let _ = server.await;
 }
 
 #[tokio::test]
-async fn extract_public_and_private_use_maintenance_slot() {
-    for task in ["extract_public_memory", "extract_private_memory"] {
+async fn slot_routing_defaults_to_slot3_for_maintenance_and_omits_for_recall_and_notes() {
+    for task in [
+        "extract_public_memory",
+        "extract_private_memory",
+        "dream_consolidate",
+    ] {
         let (_temp, model, server) = fixture(response("{}", "stop"), 200, Duration::ZERO).await;
         model
             .complete(task, json!({}), Duration::from_secs(1))
             .await
             .unwrap();
-        assert_eq!(server.await.unwrap()["id_slot"], 3);
+        let req = server.await.unwrap();
+        assert_eq!(req["id_slot"], 3);
+        assert_eq!(req["stream"], true);
     }
+    for task in ["select_memory", "search_plan", "note_refine"] {
+        let (_temp, model, server) = fixture(response("{}", "stop"), 200, Duration::ZERO).await;
+        model
+            .complete(task, json!({}), Duration::from_secs(1))
+            .await
+            .unwrap();
+        let req = server.await.unwrap();
+        assert!(req.get("id_slot").is_none());
+        assert_eq!(req["stream"], true);
+    }
+    // Setting maintenance = None omits id_slot even for maintenance tasks.
+    let temp = TempDir::new().unwrap();
+    let socket = temp.path().join("no-slot.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut bytes = Vec::new();
+        let (header_len, length) = loop {
+            let mut buffer = [0_u8; 1024];
+            let count = stream.read(&mut buffer).await.unwrap();
+            bytes.extend_from_slice(&buffer[..count]);
+            if let Some(end) = bytes.windows(4).position(|v| v == b"\r\n\r\n") {
+                let header = String::from_utf8_lossy(&bytes[..end]);
+                let length = header
+                    .lines()
+                    .find_map(|line| {
+                        line.to_lowercase()
+                            .strip_prefix("content-length: ")
+                            .map(str::to_string)
+                    })
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap();
+                break (end + 4, length);
+            }
+        };
+        while bytes.len() < header_len + length {
+            let mut buffer = [0_u8; 1024];
+            let count = stream.read(&mut buffer).await.unwrap();
+            bytes.extend_from_slice(&buffer[..count]);
+        }
+        let req: Value = serde_json::from_slice(&bytes[header_len..header_len + length]).unwrap();
+        let body = response("{}", "stop");
+        let http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(http.as_bytes()).await.unwrap();
+        req
+    });
+    let mut cfg = config(socket, 4096);
+    cfg.slots.maintenance = None;
+    let model = QwenModel::new(cfg).unwrap();
+    model
+        .complete("extract_private_memory", json!({}), Duration::from_secs(1))
+        .await
+        .unwrap();
+    let req = server.await.unwrap();
+    assert!(req.get("id_slot").is_none());
+}
+
+#[tokio::test]
+async fn streaming_sse_assembles_chunks_and_rejects_length_truncation() {
+    let temp = TempDir::new().unwrap();
+    let socket = temp.path().join("sse.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let server = tokio::spawn(async move {
+        // 1. Multi-chunk valid SSE with usage-only trailing chunk + [DONE]
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut scratch = [0_u8; 4096];
+        let _ = stream.read(&mut scratch).await.unwrap();
+        let sse_body = concat!(
+            ": keep-alive\n\n",
+            "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"{\\\"ids\\\":[\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"\\\"c0\\\"]}\"},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: {\"choices\":[],\"usage\":{\"total_tokens\":12}}\n\n",
+            "data: [DONE]\n\n"
+        );
+        let http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n{sse_body}"
+        );
+        stream.write_all(http.as_bytes()).await.unwrap();
+        drop(stream);
+
+        // 2. Truncated SSE (finish_reason = "length") must fail with ModelOutput
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let _ = stream.read(&mut scratch).await.unwrap();
+        let truncated = concat!(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"{\\\"ids\\\":[]}\"},\"finish_reason\":\"length\"}]}\n\n",
+            "data: [DONE]\n\n"
+        );
+        let http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n{truncated}"
+        );
+        stream.write_all(http.as_bytes()).await.unwrap();
+    });
+
+    let model = QwenModel::new(config(socket, 4096)).unwrap();
+    let ok = model
+        .complete("select_memory", json!({}), Duration::from_secs(1))
+        .await
+        .unwrap();
+    assert_eq!(ok, json!({"ids": ["c0"]}));
+
+    let err = model
+        .complete("select_memory", json!({}), Duration::from_secs(1))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::ModelOutput));
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn streaming_timeout_closes_socket_so_server_detects_disconnect() {
+    let temp = TempDir::new().unwrap();
+    let socket = temp.path().join("sse_abort.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let (broken_tx, broken_rx) = tokio::sync::oneshot::channel();
+
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut scratch = [0_u8; 4096];
+        let _ = stream.read(&mut scratch).await.unwrap();
+        let header = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
+        stream.write_all(header.as_bytes()).await.unwrap();
+        let chunk = "data: {\"choices\":[{\"delta\":{\"content\":\"a\"},\"finish_reason\":null}]}\n\n";
+        let mut saw_disconnect = false;
+        for _ in 0..40 {
+            if stream.write_all(chunk.as_bytes()).await.is_err() {
+                saw_disconnect = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let _ = broken_tx.send(saw_disconnect);
+    });
+
+    let model = QwenModel::new(config(socket, 4096)).unwrap();
+    let err = model
+        .complete("select_memory", json!({}), Duration::from_millis(35))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Deadline));
+    assert!(
+        broken_rx.await.unwrap(),
+        "server must observe broken pipe shortly after streaming client deadline expires"
+    );
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn queued_background_yields_to_foreground_and_background_tasks_serialize() {
+    use std::sync::{Arc, Mutex};
+    let temp = TempDir::new().unwrap();
+    let socket = temp.path().join("fg_priority.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let order: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let order_srv = order.clone();
+    let (bg1_started_tx, bg1_started_rx) = tokio::sync::oneshot::channel();
+    let (release_bg1_tx, release_bg1_rx) = tokio::sync::oneshot::channel();
+
+    let server = tokio::spawn(async move {
+        async fn read_req(stream: &mut tokio::net::UnixStream) -> Value {
+            let mut bytes = Vec::new();
+            let (offset, len) = loop {
+                let mut buf = [0_u8; 2048];
+                let n = stream.read(&mut buf).await.unwrap();
+                assert!(n > 0);
+                bytes.extend_from_slice(&buf[..n]);
+                if let Some(end) = bytes.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let hdr = String::from_utf8_lossy(&bytes[..end]).to_lowercase();
+                    let len = hdr
+                        .lines()
+                        .find_map(|l| l.strip_prefix("content-length: "))
+                        .unwrap()
+                        .parse::<usize>()
+                        .unwrap();
+                    break (end + 4, len);
+                }
+            };
+            while bytes.len() < offset + len {
+                let mut buf = [0_u8; 2048];
+                let n = stream.read(&mut buf).await.unwrap();
+                assert!(n > 0);
+                bytes.extend_from_slice(&buf[..n]);
+            }
+            serde_json::from_slice::<Value>(&bytes[offset..offset + len]).unwrap()
+        }
+
+        // Connection 1: background #1 arrives first and holds the single background slot.
+        let (mut bg1, _) = listener.accept().await.unwrap();
+        let req1 = read_req(&mut bg1).await;
+        order_srv
+            .lock()
+            .unwrap()
+            .push(req1["messages"][1]["content"].as_str().unwrap().to_owned());
+        let _ = bg1_started_tx.send(());
+
+        // Connection 2: foreground arrives while bg1 is running and bg2 is queued -> must be admitted immediately!
+        let (mut fg, _) = listener.accept().await.unwrap();
+        let req_fg = read_req(&mut fg).await;
+        order_srv
+            .lock()
+            .unwrap()
+            .push(req_fg["messages"][1]["content"].as_str().unwrap().to_owned());
+
+        // Now finish bg1 BEFORE finishing fg: bg2 must STILL wait until fg completes!
+        let _ = release_bg1_rx.await;
+        let bg_reply = response("{\"has_value\":false,\"refined_dialogue\":\"\"}", "stop");
+        let bg_http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{bg_reply}",
+            bg_reply.len()
+        );
+        bg1.write_all(bg_http.as_bytes()).await.unwrap();
+        drop(bg1);
+
+        // Give bg2 a moment: it must NOT connect while fg is still in flight.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(40), listener.accept())
+                .await
+                .is_err(),
+            "background task must not start while foreground is still active"
+        );
+
+        // Now complete foreground; only then should bg2 connect!
+        let fg_reply = response("{\"ids\":[]}", "stop");
+        let fg_http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{fg_reply}",
+            fg_reply.len()
+        );
+        fg.write_all(fg_http.as_bytes()).await.unwrap();
+        drop(fg);
+
+        let (mut bg2, _) = listener.accept().await.unwrap();
+        let req2 = read_req(&mut bg2).await;
+        order_srv
+            .lock()
+            .unwrap()
+            .push(req2["messages"][1]["content"].as_str().unwrap().to_owned());
+        let bg2_reply = response("{\"private\":[]}", "stop");
+        let bg2_http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{bg2_reply}",
+            bg2_reply.len()
+        );
+        bg2.write_all(bg2_http.as_bytes()).await.unwrap();
+    });
+
+    let mut cfg = config(socket, 4096);
+    cfg.background_concurrency = Some(1);
+    let model = Arc::new(QwenModel::with_maintenance_workers(cfg, 4).unwrap());
+    let m1 = model.clone();
+    let h_bg1 = tokio::spawn(async move {
+        m1.complete("note_refine", json!({"tag":"bg1"}), Duration::from_secs(2))
+            .await
+    });
+    bg1_started_rx.await.unwrap();
+
+    // Queue bg2 (maintenance) while bg1 (notes) is running — must serialize on the shared background permit.
+    let m2 = model.clone();
+    let h_bg2 = tokio::spawn(async move {
+        m2.complete(
+            "extract_private_memory",
+            json!({"tag":"bg2"}),
+            Duration::from_secs(2),
+        )
+        .await
+    });
+    tokio::time::sleep(Duration::from_millis(15)).await;
+
+    // Launch foreground while bg1 is running and bg2 is queued.
+    let m_fg = model.clone();
+    let h_fg = tokio::spawn(async move {
+        m_fg.complete("select_memory", json!({"tag":"fg"}), Duration::from_secs(2))
+            .await
+    });
+    tokio::time::sleep(Duration::from_millis(15)).await;
+    let _ = release_bg1_tx.send(());
+
+    h_bg1.await.unwrap().unwrap();
+    h_fg.await.unwrap().unwrap();
+    h_bg2.await.unwrap().unwrap();
+    server.await.unwrap();
+
+    let recorded = order.lock().unwrap();
+    assert_eq!(recorded.len(), 3);
+    assert!(recorded[0].contains("bg1"));
+    assert!(recorded[1].contains("fg"));
+    assert!(recorded[2].contains("bg2"));
+}
+
+#[tokio::test]
+async fn background_concurrency_defaults_to_two_and_is_configurable() {
+    use std::sync::Arc;
+    let temp = TempDir::new().unwrap();
+    let socket = temp.path().join("bg2.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let (both_connected_tx, both_connected_rx) = tokio::sync::oneshot::channel();
+
+    let server = tokio::spawn(async move {
+        // Default background concurrency = 2: two maintenance requests must be accepted concurrently!
+        let (mut c1, _) = listener.accept().await.unwrap();
+        let mut scratch = [0_u8; 4096];
+        let _ = c1.read(&mut scratch).await.unwrap();
+        let (mut c2, _) = tokio::time::timeout(Duration::from_millis(500), listener.accept())
+            .await
+            .expect("second background request must run concurrently with default concurrency 2")
+            .unwrap();
+        let _ = c2.read(&mut scratch).await.unwrap();
+        let _ = both_connected_tx.send(());
+
+        // A 3rd background request must wait until one of the 2 finishes.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(40), listener.accept())
+                .await
+                .is_err(),
+            "third background request must queue when concurrency is 2"
+        );
+
+        let body = response("{\"private\":[]}", "stop");
+        let http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        c1.write_all(http.as_bytes()).await.unwrap();
+        drop(c1);
+
+        let (mut c3, _) = listener.accept().await.unwrap();
+        let _ = c3.read(&mut scratch).await.unwrap();
+        c2.write_all(http.as_bytes()).await.unwrap();
+        c3.write_all(http.as_bytes()).await.unwrap();
+    });
+
+    // Default QwenModel::new uses workers=2 -> background concurrency = 2.
+    let model = Arc::new(QwenModel::new(config(socket, 4096)).unwrap());
+    let m1 = model.clone();
+    let m2 = model.clone();
+    let m3 = model.clone();
+    let h1 = tokio::spawn(async move {
+        m1.complete("extract_private_memory", json!({"n":1}), Duration::from_secs(2))
+            .await
+    });
+    let h2 = tokio::spawn(async move {
+        m2.complete("extract_private_memory", json!({"n":2}), Duration::from_secs(2))
+            .await
+    });
+    both_connected_rx.await.unwrap();
+    let h3 = tokio::spawn(async move {
+        m3.complete("extract_private_memory", json!({"n":3}), Duration::from_secs(2))
+            .await
+    });
+    h1.await.unwrap().unwrap();
+    h2.await.unwrap().unwrap();
+    h3.await.unwrap().unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn streaming_sse_bounds_content_bytes_not_sse_envelope_bytes() {
+    let temp = TempDir::new().unwrap();
+    let socket = temp.path().join("sse-cap.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+
+    let server = tokio::spawn(async move {
+        // 1. Small content (~120 bytes) wrapped in >15 KB of per-token SSE JSON envelopes must succeed
+        // even when max_response_bytes is 512.
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut scratch = [0_u8; 4096];
+        let _ = stream.read(&mut scratch).await.unwrap();
+        let mut sse_body = String::new();
+        let payload = "A".repeat(120);
+        for ch in payload.chars() {
+            sse_body.push_str(&format!(
+                "data: {{\"id\":\"chatcmpl-test\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"Qwen3.5-4B-llm\",\"system_fingerprint\":\"b5166\",\"choices\":[{{\"index\":0,\"delta\":{{\"content\":\"{ch}\"}},\"finish_reason\":null}}]}}\n\n"
+            ));
+        }
+        sse_body.push_str("data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
+        assert!(sse_body.len() > 15_000);
+        let http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n{sse_body}"
+        );
+        stream.write_all(http.as_bytes()).await.unwrap();
+        drop(stream);
+
+        // 2. Assembled content exceeding max_response_bytes (512) must still fail with Error::Capacity.
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let _ = stream.read(&mut scratch).await.unwrap();
+        let big_piece = "B".repeat(600);
+        let sse_over = format!(
+            "data: {{\"choices\":[{{\"index\":0,\"delta\":{{\"content\":\"{big_piece}\"}},\"finish_reason\":\"stop\"}}]}}\n\ndata: [DONE]\n\n"
+        );
+        let http = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n{sse_over}"
+        );
+        let _ = stream.write_all(http.as_bytes()).await;
+    });
+
+    let model = QwenModel::new(config(socket, 512)).unwrap();
+    let ok = model
+        .complete("note_compress", json!({}), Duration::from_secs(2))
+        .await
+        .unwrap();
+    assert_eq!(ok, json!("A".repeat(120)));
+
+    let err = model
+        .complete("note_compress", json!({}), Duration::from_secs(2))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Capacity));
+    server.await.unwrap();
 }

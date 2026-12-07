@@ -91,6 +91,7 @@ impl PrivatePolicy {
     pub fn skip_recall(&self, text: &str) -> bool {
         self.noise_only(text)
             || (!self.recall_intent.is_match(text)
+                && !self.dialogue_reference.is_match(text)
                 && (self.no_information(text) || self.no_recall.is_match(text)))
     }
     pub fn admits(&self, text: &str) -> bool {

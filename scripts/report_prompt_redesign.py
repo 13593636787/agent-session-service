@@ -61,7 +61,7 @@ def generate(directory):
                 f"全部API耗时：`{json.dumps(m['latency_all'])}`。",
                 f"正确且未降级耗时：`{json.dumps(m['latency_correct_non_degraded'])}`。",
                 f"回退耗时：`{json.dumps(m['latency_degraded'])}`。",
-                '模型等待上限2000ms，API总预算默认2100ms；观测样本最大值不是生产SLA。超时返回完整active+outdated的BM25/衰减频次0.7/0.3混合结果，不能把回退当成模型成功。']
+                '模型等待和API总预算默认均为2000ms，配置值严格生效；观测样本最大值不是生产SLA。超时返回完整memory的BM25/衰减频次0.7/0.3混合结果，不能把回退当成模型成功。']
     if 'context' in records:lines+=['','私有上下文指标：`'+json.dumps(records['context'].get('metrics',{}),ensure_ascii=False)+'`。']
     lines+=['','## 未通过与限制','']+(failures or ['已执行样例未出现失败；完整性仍须检查上表及manifest状态。'])
     lines+=['',

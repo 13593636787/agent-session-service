@@ -80,7 +80,8 @@
         "folder"
       ],
       "absent": [],
-      "count": null
+      "count": null,
+      "lang": "en"
     },
     {
       "id": "german_fact",
@@ -91,7 +92,8 @@
         "Bremen"
       ],
       "absent": [],
-      "count": null
+      "count": null,
+      "lang": "de"
     },
     {
       "id": "noise_greeting",
@@ -284,7 +286,8 @@
         "Friday"
       ],
       "absent": [],
-      "count": null
+      "count": null,
+      "lang": "en"
     },
     {
       "id": "heldout_german",
@@ -296,7 +299,8 @@
         "Schrank"
       ],
       "absent": [],
-      "count": null
+      "count": null,
+      "lang": "de"
     },
     {
       "id": "scale200-extract",

@@ -14,6 +14,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "jsonrepair-rs",
  "regex",
  "rusqlite",
  "serde",
@@ -503,6 +504,12 @@ dependencies = [
  "futures-util",
  "wasm-bindgen",
 ]
+
+[[package]]
+name = "jsonrepair-rs"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14bd602a32b4be9d26fd078fb33ed52ae7e7c5359797a1fbdf1c501ef1c9f1f0"
 
 [[package]]
 name = "lazy_static"

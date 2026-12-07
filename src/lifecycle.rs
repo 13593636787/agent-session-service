@@ -26,10 +26,23 @@ pub fn admit_extraction(
     output: Value,
     policy: &Policy,
 ) -> Result<MaintenanceUpdate> {
-    if state.job.scope.agent_id == MASTER_AGENT {
-        crate::extraction::public::admit(state, output, policy)
+    admit_extraction_with_role(
+        state,
+        output,
+        policy,
+        state.job.scope.agent_id == DEFAULT_PUBLIC_AGENT,
+    )
+}
+fn admit_extraction_with_role(
+    state: &JobSnapshot,
+    output: Value,
+    policy: &Policy,
+    public_writer: bool,
+) -> Result<MaintenanceUpdate> {
+    if public_writer {
+        crate::extraction::public::admit(state, output, policy, true)
     } else {
-        crate::extraction::private::admit(state, output, policy)
+        crate::extraction::private::admit(state, output, policy, false)
     }
 }
 pub(crate) fn forget_private_component(entries: &mut Vec<MemoryEntry>, requested: &[String]) {
@@ -43,6 +56,7 @@ pub struct MaintenanceConfig {
     pub deadline_ms: u64,
     pub poll_ms: u64,
     pub workers: usize,
+    pub dream_enabled: bool,
 }
 impl Default for MaintenanceConfig {
     fn default() -> Self {
@@ -50,6 +64,7 @@ impl Default for MaintenanceConfig {
             deadline_ms: 120_000,
             poll_ms: 1000,
             workers: 2,
+            dream_enabled: true,
         }
     }
 }
@@ -70,8 +85,19 @@ impl Maintenance {
         }
 
         if state.job.kind == "dream" {
-            return crate::memory_stages::dream::maintain(self.model.as_ref(), state, deadline)
-                .await;
+            if !self.config.dream_enabled {
+                return Ok(MaintenanceUpdate {
+                    dream_cursor: Some(state.dream.end_seq),
+                    ..Default::default()
+                });
+            }
+            return crate::memory_stages::dream::maintain_with_role(
+                self.model.as_ref(),
+                state,
+                deadline,
+                self.store.is_public_agent(&state.job.scope.agent_id),
+            )
+            .await;
         }
         let event = state
             .turn
@@ -80,9 +106,8 @@ impl Maintenance {
             .find(|m| m.seq == state.job.message_seq)
             .ok_or(Error::Invalid("missing_job_message"))?;
         if event.input.role == Role::Tool
-            || (event.input.role == Role::Assistant && !event.input.final_message)
             || (event.input.role == Role::User && event.memory_extracted)
-            || (event.input.final_message
+            || (event.input.role == Role::Assistant
                 && state
                     .turn
                     .messages
@@ -119,7 +144,7 @@ impl Maintenance {
             .iter()
             .map(|m| m.input.content.as_str())
             .collect::<Vec<_>>();
-        let public = state.job.scope.agent_id == MASTER_AGENT;
+        let public = self.store.is_public_agent(&state.job.scope.agent_id);
         let mut eligible_shared = Vec::new();
         if public {
             for text in &user_text {
@@ -149,31 +174,49 @@ impl Maintenance {
             "extract_private_memory"
         };
         let input = if public {
-            json!({"messages":model_turn(&state.turn)["messages"],"existing_shared":state.shared,
+            json!({"lang":turn_lang(&state.turn),"messages":model_turn(&state.turn)["messages"],"existing_shared":public_items(&state.shared),
                 "eligible_shared_upserts":eligible_shared})
         } else {
-            crate::extraction::private::context(state)
+            let mut input = crate::extraction::private::context(state);
+            input["lang"] = Value::String(turn_lang(&state.turn).to_owned());
+            input
         };
         let mut admitted = None;
-        let mut first_rejection: Option<Value> = None;
-        for attempt in 0..2 {
+        let mut conversation = crate::model::start_conversation(&input);
+        let mut latest_rejection: Option<Value> = None;
+        let mut last_error: Option<Error> = None;
+        for attempt in 0..=2 {
             let mut request = input.clone();
             if attempt > 0 {
-                request["first_rejection"] = first_rejection.clone().unwrap_or(Value::Null);
-                request["correction"] = json!("上次输出未通过当前任务的固定 JSON/schema/evidence 校验。根据 first_rejection 纠正错误，只输出本任务指定的唯一根数组及完整字段，evidence 必须逐字引用当前消息。不得增加另一种记忆根字段或无证据事实。");
+                request["latest_rejection"] = latest_rejection.clone().unwrap_or(Value::Null);
+                request["correction"] = json!("上次输出未通过当前任务校验。根据 latest_rejection 和此前完整对话纠正错误，只输出本任务指定的唯一根对象及字段；缺省展示字段可以省略，但 evidence、ID、否定、数值和事实不得编造。");
+                request = crate::model::with_conversation(request, &conversation);
             }
             let result = match self.model.complete(task, request, remaining()).await {
-                Ok(mut output) => {
+                Ok(output) => {
                     let original_output = output.clone();
-                    let result = match expand_extraction_ids(&mut output, &labels) {
-                        Ok(()) => admit_extraction(state, output, &self.policy),
+                    let mut normalized = crate::model::normalize_output(task, output);
+                    let result = match expand_extraction_ids(&mut normalized, &labels) {
+                        Ok(()) => {
+                            admit_extraction_with_role(state, normalized, &self.policy, public)
+                        }
                         Err(e) => Err(e),
                     };
                     if let Err(error) = &result {
-                        if first_rejection.is_none() {
-                            first_rejection = Some(
-                                json!({"original_error":error.to_string(),"schema_error":crate::extraction::schema_error(public,&original_output),"repair_hint":if matches!(error, Error::Invalid("private_evidence_not_verbatim")){Some("evidence必须是当前消息中连续、逐字存在的片段；不能使用省略号拼接，不要改写。只引用支持精炼事实的最短完整片段。无法提供证据的变更应省略。")}else{None},"original_output":original_output}),
-                            );
+                        let detail = json!({
+                            "original_error": error.to_string(),
+                            "schema_error": crate::extraction::schema_error(public, &original_output),
+                            "repair_hint": Some("只修改必要的结构或ID；保留已提供的事实。"),
+                            "original_output": original_output.clone(),
+                            "attempt": attempt,
+                        });
+                        latest_rejection = Some(detail.clone());
+                        if !matches!(error, Error::Model | Error::Deadline | Error::Capacity) {
+                            crate::model::append_correction(
+                                &mut conversation,
+                                &original_output,
+                                &detail,
+                            )?;
                         }
                     }
                     result
@@ -189,11 +232,19 @@ impl Maintenance {
                     return Err(error)
                 }
                 Err(error) => {
-                    tracing::warn!(stage="memory_extract",status="proposal_rejected",attempt,code=%error);
+                    tracing::warn!(
+                        stage = "memory_extract",
+                        job_id = state.job.id,
+                        turn_id = %state.job.turn_id,
+                        status = "proposal_rejected",
+                        attempt,
+                        code = %error
+                    );
+                    last_error = Some(error);
                 }
             }
         }
-        admitted.ok_or(Error::ModelOutput)
+        admitted.ok_or_else(|| last_error.unwrap_or(Error::ModelOutput))
     }
     pub async fn run(self: Arc<Self>, cancel: CancellationToken, kind: &'static str) {
         loop {
@@ -213,7 +264,18 @@ impl Maintenance {
                 }
             };
             let started = std::time::Instant::now();
-            let outcome = tokio::select! {_ = cancel.cancelled()=>Err(Error::Deadline),result=tokio::time::timeout(Duration::from_millis(self.config.deadline_ms),self.process(&state))=>result.unwrap_or(Err(Error::Deadline))};
+            let step = tokio::select! {
+                _ = cancel.cancelled() => None,
+                result = tokio::time::timeout(Duration::from_millis(self.config.deadline_ms), self.process(&state)) => {
+                    Some(result.unwrap_or(Err(Error::Deadline)))
+                }
+            };
+            let Some(outcome) = step else {
+                if let Err(e) = self.store.release_job(state.job).await {
+                    tracing::warn!(stage="maintenance_release",code=%e);
+                }
+                break;
+            };
             let result = match outcome {
                 Ok(update) => self.store.finish_job(state.clone(), update).await,
                 Err(e) => Err(e),
@@ -233,8 +295,30 @@ impl Maintenance {
     }
 }
 
+fn public_items(shared: &[SharedCategory]) -> Value {
+    let mut items = Vec::new();
+    for category in shared {
+        if let Some(values) = category.value.as_array() {
+            for (index, value) in values.iter().enumerate() {
+                let id = value
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| format!("c{index}"));
+                let mut clean = value.clone();
+                if let Some(object) = clean.as_object_mut() {
+                    object.remove("id");
+                    object.remove("create_time");
+                }
+                items.push(json!({"id":id,"category":category.category,"value":clean}));
+            }
+        }
+    }
+    Value::Array(items)
+}
+
 fn model_turn(turn: &Turn) -> Value {
-    json!({"messages":turn.messages.iter().filter(|m|m.input.role!=Role::Tool).map(|m|json!({"role":m.input.role,"content":m.input.content,"memory_extracted":m.memory_extracted,"created_at_ms":m.created_at_ms})).collect::<Vec<_>>(),"completed_at_ms":turn.completed_at_ms})
+    json!({"messages":turn.messages.iter().filter(|m|m.input.role!=Role::Tool).map(|m|json!({"role":m.input.role,"content":m.input.content,"lang":m.input.lang,"memory_extracted":m.memory_extracted,"created_at_ms":m.created_at_ms})).collect::<Vec<_>>(),"completed_at_ms":turn.completed_at_ms})
 }
 fn expand_ids(value: &mut Value, labels: &BTreeMap<String, String>) -> Result<()> {
     for id in value.as_array_mut().ok_or(Error::ModelOutput)? {
@@ -259,21 +343,28 @@ fn expand_extraction_ids(output: &mut Value, labels: &BTreeMap<String, String>) 
 
 /// Semantic writes, not tier-only reshuffles or recall bookkeeping, justify a marker.
 pub(crate) fn memory_content_changed(state: &JobSnapshot, update: &MaintenanceUpdate) -> bool {
-    update.shared.iter().any(|new| {
-        state
+    update
+        .shared
+        .iter()
+        .any(|new| new.operation != crate::shared::Operation::Delete)
+        || update
             .shared
             .iter()
-            .find(|old| old.category == new.category)
-            .is_none_or(|old| old.value != new.value)
-    }) || update.private.as_ref().is_some_and(|new| {
-        new.entries.len() != state.private.entries.len()
-            || new.entries.iter().any(|entry| {
-                state
-                    .private
-                    .entries
-                    .iter()
-                    .find(|old| old.id == entry.id)
-                    .is_none_or(|old| old.text != entry.text || old.evidence != entry.evidence)
-            })
-    })
+            .any(|new| new.operation == crate::shared::Operation::Delete)
+        || update.private.as_ref().is_some_and(|new| {
+            new.entries.len() != state.private.entries.len()
+                || new.entries.iter().any(|entry| {
+                    state
+                        .private
+                        .entries
+                        .iter()
+                        .find(|old| old.id == entry.id)
+                        .is_none_or(|old| {
+                            old.text != entry.text
+                                || old.evidence != entry.evidence
+                                || old.recall_triggers != entry.recall_triggers
+                                || old.validity_date != entry.validity_date
+                        })
+                })
+        })
 }

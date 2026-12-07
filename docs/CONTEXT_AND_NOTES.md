@@ -14,7 +14,7 @@
 
 ## 2. 公共原始轮次与澄清
 
-公共写入身份唯一为 `master-agent`。一个turn可以包含：user原话 → assistant澄清 → user补充 → assistant最终统一回复。只有最终消息设置 `final_message=true`，中间澄清不提前结束轮次。
+公共写入 API 只允许配置为 `public_writer=true` 的唯一 Agent；示例配置为 `ha_agent`。一个turn可以包含：user原话 → assistant澄清 → user补充 → assistant最终统一回复。只有最终消息设置 `final_message=true`，中间澄清不提前结束轮次。
 
 私有tool消息仍落在发起agent的轨迹中；即便来自master，也不投影到公共表。子Agent局部回复不会自动写入公共表，Master负责统一记账和避免重复。
 

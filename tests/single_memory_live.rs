@@ -37,12 +37,15 @@ fn item(id: &str, text: &str) -> MemoryEntry {
         text: text.into(),
         kind: MemoryKind::Memory,
         created_at_ms: now,
+        create_time: "1970/01/01".into(),
+        validity_date: String::new(),
         updated_at_ms: now,
         last_accessed_at_ms: now,
         source_thread_id: "seed".into(),
         source_turn_id: "seed".into(),
         user_asserted: true,
         evidence: text.into(),
+        recall_triggers: vec![],
         usage: Default::default(),
     }
 }
@@ -54,7 +57,7 @@ fn scope(id: &str) -> Scope {
         agent_id: "planner".into(),
     }
 }
-async fn msg(store: &Store, s: &Scope, turn: &str, role: Role, text: &str) {
+async fn msg_with_lang(store: &Store, s: &Scope, turn: &str, role: Role, text: &str, lang: &str) {
     store
         .append(
             s.clone(),
@@ -62,6 +65,7 @@ async fn msg(store: &Store, s: &Scope, turn: &str, role: Role, text: &str) {
                 message_id: format!("{turn}-{role:?}"),
                 turn_id: turn.into(),
                 ordinal: if role == Role::User { 0 } else { 1 },
+                lang: lang.into(),
                 final_message: role == Role::Assistant,
                 role,
                 content: text.into(),
@@ -69,6 +73,9 @@ async fn msg(store: &Store, s: &Scope, turn: &str, role: Role, text: &str) {
         )
         .await
         .unwrap();
+}
+async fn msg(store: &Store, s: &Scope, turn: &str, role: Role, text: &str) {
+    msg_with_lang(store, s, turn, role, text, "zh-Hans").await;
 }
 async fn seed(store: &Store, s: &Scope, entries: Vec<MemoryEntry>) {
     msg(store, s, "seed", Role::User, "用于评测的历史事实").await;
@@ -79,6 +86,7 @@ async fn seed(store: &Store, s: &Scope, entries: Vec<MemoryEntry>) {
             MaintenanceUpdate {
                 private: Some(MemorySnapshot {
                     entries,
+                    changes_since_review: DREAM_CHANGE_THRESHOLD,
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -202,12 +210,15 @@ async fn nas_extract_dream_recall_quality() {
                     Err(e) => errors.push(e.to_string()),
                 }
             } else {
-                msg(
+                msg_with_lang(
                     &store,
                     &s,
                     "case",
                     Role::User,
                     case["user"].as_str().unwrap(),
+                    case.get("lang")
+                        .and_then(Value::as_str)
+                        .unwrap_or("zh-Hans"),
                 )
                 .await;
                 let mut job = store.claim_job_kind("memory").await.unwrap().unwrap();

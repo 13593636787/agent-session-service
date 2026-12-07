@@ -22,6 +22,7 @@ fn note_gate_drops_noise_duplicates_and_tools_but_keeps_new_entities() {
                 ordinal: i as u32,
                 role,
                 content: text.into(),
+                lang: "zh-Hans".into(),
                 final_message: false,
             },
         })
@@ -82,6 +83,7 @@ async fn v1_migration_preserves_public_rows_jobs_foreign_keys_and_tool_write() {
                 ordinal: 1,
                 role: Role::Tool,
                 content: "result".into(),
+                lang: "zh-Hans".into(),
                 final_message: false,
             },
         )
@@ -97,7 +99,7 @@ async fn v1_migration_preserves_public_rows_jobs_foreign_keys_and_tool_write() {
     assert_eq!(
         c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        10
+        13
     );
     assert!(c
         .prepare("PRAGMA foreign_key_check")
@@ -124,6 +126,7 @@ fn notes_remove_command_and_greeting_clauses_from_mixed_factual_message() {
                 ordinal: 0,
                 role: Role::User,
                 content: "你好，打开卧室灯，我计划周六去苏州北站，时间是11:17。".into(),
+                lang: "zh-Hans".into(),
                 final_message: false,
             },
         }],

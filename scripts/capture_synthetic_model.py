@@ -7,11 +7,13 @@ import http.server
 import json
 from pathlib import Path
 import socketserver
+import threading
 import time
 from evaluate_live import UDS
 
-class Server(socketserver.UnixStreamServer):
+class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     allow_reuse_address=False
+    daemon_threads=True
 
 
 def main():
@@ -21,6 +23,7 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--ready-file',type=Path,required=True)
     a=p.parse_args();model=json.loads(a.model_ready.read_text())
+    log_lock=threading.Lock()
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
             length=int(self.headers.get('content-length','0'))
@@ -37,7 +40,10 @@ def main():
             elapsed=round((time.monotonic()-started)*1000,2)
             # Preserve the exact wire response; JSON reserialization can hide
             # duplicate keys or other transport-level decoding failures.
-            with a.output.open('a') as log:log.write(json.dumps({'request':body,'raw_response':raw.decode('utf-8',errors='replace'),'status':status,'elapsed_ms':elapsed},ensure_ascii=False)+'\n')
+            record=json.dumps({'request':body,'raw_response':raw.decode('utf-8',errors='replace'),'status':status,'elapsed_ms':elapsed},ensure_ascii=False)+'\n'
+            with log_lock, a.output.open('a') as log:
+                log.write(record)
+                log.flush()
             self.send_response(status);self.send_header('content-type','application/json');self.send_header('content-length',str(len(raw)));self.end_headers();self.wfile.write(raw)
         def log_message(self,*args):pass
     if a.socket.exists():raise RuntimeError('socket_exists')

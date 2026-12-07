@@ -16,6 +16,7 @@ pub struct StagePolicy {
     pub dream_dialogue_bytes: usize,
     pub dream_dialogue_messages: usize,
     pub stage_timeout_ms: u64,
+    pub note_compress_timeout_ms: u64,
     pub note_target_bytes: usize,
     pub note_guarded_qualifiers: Vec<String>,
 }
@@ -26,6 +27,7 @@ static POLICY: LazyLock<Result<StagePolicy>> = LazyLock::new(|| {
         || !(16384..=65536).contains(&p.dream_dialogue_bytes)
         || !(1..=128).contains(&p.dream_dialogue_messages)
         || !(100..=60000).contains(&p.stage_timeout_ms)
+        || !(15000..=120000).contains(&p.note_compress_timeout_ms)
         || !(512..=3072).contains(&p.note_target_bytes)
         || p.note_guarded_qualifiers.is_empty()
         || p.note_guarded_qualifiers.len() > 64
@@ -43,8 +45,12 @@ pub fn policy() -> Result<&'static StagePolicy> {
         .map_err(|_| Error::Invalid("maintenance_policy"))
 }
 pub async fn call(model: &dyn Model, task: &str, input: Value, deadline: Instant) -> Result<Value> {
-    let end =
-        deadline.min(Instant::now() + std::time::Duration::from_millis(policy()?.stage_timeout_ms));
+    let timeout_ms = if task == "note_compress" {
+        policy()?.note_compress_timeout_ms
+    } else {
+        policy()?.stage_timeout_ms
+    };
+    let end = deadline.min(Instant::now() + std::time::Duration::from_millis(timeout_ms));
     let started = Instant::now();
     let result = timeout_at(
         end,

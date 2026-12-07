@@ -1,6 +1,6 @@
 # agent-session-service 单层记忆功能规格
 
-当前合同为单层 memory / schema 10。接口仍使用 `/v1/` 路由；私有状态结构属于破坏性变更，调用方必须同步升级。
+当前合同为单层 memory / schema 11。接口仍使用 `/v1/` 路由；私有状态结构属于破坏性变更，调用方必须同步升级。
 
 ## 1. 身份与存储
 
@@ -19,33 +19,36 @@
 
 ## 3. 公共记忆
 
-仅 master-agent 维护六类：设备别名、澄清默认、媒体偏好、音量、语言、回复偏好。依照已有同类记录进行新增、修改、删除，严格验证类别和当前明确用户证据。公共召回不调用 LLM。
+仅配置为 `public_writer=true` 的 Agent 维护六类：设备别名、澄清默认、媒体偏好、音量、语言、回复偏好。依照已有同类记录进行新增、修改、删除，严格验证类别和当前明确用户证据。公共召回不调用 LLM。
 
 ## 4. 私有 extract
 
 - 唯一类型 `kind=memory`，每分区最多200条；新正文每条<=512 UTF-8字节，旧迁移文本原样保留。
 - 输入包含全部已有记忆，不采用40条截断候选。
 - extract 同时提炼、新增、更新、删除；重复不写，变更保留独立条件。
+- 每条有效 memory 可带最多8个、总计最多512字节的 `recall_triggers`；它们是最终 `text` 中不存在的语义扩展词，程序会过滤正文已有词、重复项、控制字符及超出容量限制的词。相关性由 extract/Dream 模型负责，程序不维护泛词黑名单。
 - 成功路径一次 extract 模型调用；没有独立 conflict/verify/profile 角色。
 - 程序验证 ID、证据、容量、凭据、原子性；结构失败保留有界纠错和持久任务重试。
 
 ## 5. autoDream
 
-- final memory 事件成功后排独立任务，与 extract 同分区互斥；提取优先，待执行 Dream 合并。
+- final memory 事件成功后检查持久 Dream 门；自上次完整 Dream 以来实际新增、修改或删除至少5条 memory 才入队独立任务。无实际变化的 extract 不计。与 extract 同分区互斥；提取优先，待执行 Dream 合并。
 - 背景为游标后公共与本 agent 私有原话，分页64条/32KiB，不用笔记摘要替代。
-- 加载全部 memory，一次模型调用输出 merges/deletes。冲突失效删除，重复、冗余及适宜合并的相关事实精炼。
+- 加载全部 memory，一次模型调用输出 triggers、merges、deletes。triggers只更新已有条目的 recall_triggers；merges处理冲突、重复、冗余及适宜合并的相关事实，并重新生成合并后的触发词；deletes处理有对话证据的失效条目。
+- 程序禁止同一条目同时出现在 triggers 与 merges/deletes 中；空 triggers 列表明确清空该条目的触发词，触发词更新不改变正文、证据或访问统计。
+- root schema 恢复后，程序逐项忽略只有一个源 ID 的 merge。有效 delete 优先于重叠 merge：任何包含已删除源 ID 的多源 merge 整项忽略；无效 delete 为 no-op，不占用 ID 或阻止合法 merge。triggers 重叠、非法 ID 和合法多源 merge 间的冲突仍严格失败。
 - 合并复制最高 score 源条目的整组访问次数和时间；无访问递增或年龄归零。
-- memory 与游标同事务提交；Dream 失败不回滚之前 extract。
+- memory 与游标同事务提交；分页 Dream 在最后一页完成后重置 Dream 门。Dream 失败不推进游标、不重置门，也不回滚之前 extract。
 
 ## 6. 统计与容量
 
-`score=access_count×exp(-0.1×days_since_last_access)`；新条目 access_count=1，年龄按整天计算。真正命中召回才更新次数和时间；修改或合并不虚增热度。超200条按 score 及确定性时间/ID次序淘汰最低项。
+`score=frequency_factor(access_count)×time_factor(days_since_last_access)`；频率因子向4饱和，时间因子按30天半衰期衰减且不低于0.25。新条目 access_count=1。真正命中召回才更新次数和时间；修改或合并不虚增热度。超200条按 score 及确定性时间/ID次序淘汰最低项。
 
 ## 7. 召回
 
-BM25最多20条正分候选 + score补充最多10条未入选候选，最多30条全文交 LLM；模型选0～5条。不是全量200条都交召回模型，也不要求凑满5条。
+BM25F 将 `text` 与 `recall_triggers` 作为两个字段，字段权重分别为 `0.75` 和 `0.25`，共享每个 term 的文档频率与 IDF，并在字段长度归一化后合并 term frequency；最多取20条正分候选，再以 score 补充最多10条未入选候选，最多30条全文与触发词交 LLM；模型选0～5条。不是全量200条都交召回模型，也不要求凑满5条。
 
-模型等待最多2s。失败回退用全量 memory 的 `0.7 norm(BM25)+0.3 norm(score)`，无可靠词面命中返回空集合。默认内部总预算2100ms；禁止宣称所有请求硬保证2s。响应必须暴露降级原因和统计写回是否成功。
+模型等待默认 3s，调用 `/v1/memory/private/recall` 时可通过可选 `timeout_ms`（1–180000ms）指定单次模型召回超时；未传或参数无效时回退至默认 3s（或配置的 `recall.timeout_ms`）。超时或模型失败回退用全量 memory 的 `0.7 norm(BM25F)+0.3 norm(score)` 召回最多 5 条，无可靠词面命中返回空集合。禁止宣称所有请求硬保证在超时值内返回。响应必须暴露降级原因和统计写回是否成功。
 
 ## 8. 验收
 

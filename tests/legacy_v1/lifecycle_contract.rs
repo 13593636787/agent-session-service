@@ -512,7 +512,7 @@ fn partial_media_proposal_canonicalizes_empty_lists_without_inventing_preference
 
 fn public_snapshot(text: &str) -> JobSnapshot {
     let mut s = snapshot(text);
-    s.job.scope.agent_id = MASTER_AGENT.into();
+    s.job.scope.agent_id = DEFAULT_PUBLIC_AGENT.into();
     s
 }
 

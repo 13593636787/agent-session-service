@@ -1,0 +1,55 @@
+{
+  "schema_version": "family-voice-suite.v1",
+  "name": "Family Voice Memory v1",
+  "created_on": "2026-11-30",
+  "status": "candidate_gold_pending_human_review",
+  "purpose": "家庭语音助手的上下文、笔记和长期记忆评测，不是ASR音频或真实设备执行验收",
+  "provenance": {
+    "dialogues": "original_assistant_authored_synthetic",
+    "human_reviewed": false,
+    "contains_real_user_data": false,
+    "copied_locomo_dialogues": false,
+    "reference": "snap-research/locomo@3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376; task_eval/evaluation.py and data/locomo10.json inspected locally",
+    "source_lock": "scripts/public_bench/sources.lock.json",
+    "translation_families": {
+      "english_german_pair": [
+        "family-en",
+        "family-de"
+      ]
+    }
+  },
+  "files": {
+    "histories.jsonl": "b825acb892d49764e7cf1c8fe1dad2e067836bc82306ea02e6ce3a4012b78361",
+    "probes.jsonl": "89a3cbba888004a65fa9e0498b5896241bedc6fb8220e6ff7c69be274bd0bc16",
+    "memory_checks.jsonl": "995b9dbfcb3e7c4d0523fe815104cb6ead119e37319e88e447220996962f2dac"
+  },
+  "split_unit": "whole_household_and_translation_family",
+  "splits": {
+    "dev": [
+      "family-a",
+      "family-en",
+      "family-de"
+    ],
+    "holdout": [
+      "family-b"
+    ]
+  },
+  "counts": {
+    "histories": 4,
+    "sessions": 38,
+    "turns": 272,
+    "probes": 86,
+    "memory_checks": 26
+  },
+  "limits": {
+    "max_history_turns": 1000,
+    "max_probes": 5000,
+    "max_message_bytes": 16384,
+    "max_context_bytes": 16384
+  },
+  "live_claims": {
+    "device_execution": false,
+    "audio_asr": false,
+    "official_locomo_score": false
+  }
+}

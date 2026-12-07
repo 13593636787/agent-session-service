@@ -25,7 +25,7 @@ Master决定委派、澄清、工具执行与最终回复；服务只保存会�
 |---|---|---|
 | R7 独立服务、Provider解耦 | 独立二进制、UDS API、SQLite生命周期 | HA/UClaw Provider调用改造尚未包含 |
 | R8 公共＋agent私有视角 | owner/home硬隔离；公共跨agent读；私有socket绑定 | UClaw第一阶段摘要桥接仍由Master负责 |
-| R9 一轮一次公共记账 | 固定master-agent公共写者；消息幂等；澄清和final | AI NAS单机UClaw作为公共写者与此固定身份有差异，需顶层入口接入约定 |
+| R9 一轮一次公共记账 | 由唯一`public_writer=true` Agent承担公共写者；示例`ha_agent`，消息幂等；澄清和final | AI NAS单机UClaw作为公共写者与此固定身份有差异，需顶层入口接入约定 |
 | R10 通信协议演进与授权独立 | 记忆不授权，不改变SubAgentPort | AG-UI/A2A-Lite协议不由本服务实现 |
 | 早期“主要存储服务” | 扩展为提取、证据审核、笔记、Dream、召回和遗忘全周期 | 不能继续按纯存储时延估算异步维护 |
 | thread列表、UI blocks、重生成 | 未提供完整UI会话管理接口 | 本服务的messages/删除不是全部UI历史合同 |
@@ -34,7 +34,7 @@ Master决定委派、澄清、工具执行与最终回复；服务只保存会�
 | SQLite单写多读池设想 | 单Connection＋mutex＋spawn_blocking，WAL | max_connections控制网络连接，不是数据库读连接池 |
 | 记忆跨thread | 公共owner/home，私有owner/home/agent | thread只用于来源与召回上下文 |
 | 日常笔记4KB | 4096压缩触发、4297返回硬限 | 严格4096调用方需预留空间或另行变更合同 |
-| 2s召回 | 短选择输出、确定性检索、超时回退 | 默认私有总预算2100ms，见性能文档 |
+| 2s召回 | 短选择输出、确定性检索、超时回退 | 默认私有总预算2000ms，见性能文档 |
 
 这些差异是当前代码事实，不以文档文字声称已经完成上游全部设计。
 
@@ -72,3 +72,29 @@ Master决定委派、澄清、工具执行与最终回复；服务只保存会�
 ## 5. 可评审的后续集成验收
 
 同一完整turn跨Master/HA/UClaw不重复公共消息；一个agent不能读另一agent私有轨迹；owner和home均不能串读；别名更正、失效、同名设备、跨楼层歧义仍走现有grounding规则；无模型/超时/服务重启可解释降级；线程删除和用户注销不会被旧作业复活。此处是接入验收清单，不是本次已经完成的HA现场验证。
+
+## Agent 角色与扩展
+
+`[[agents]]` 描述可信 UDS 入口，不是模型或 API 路由。当前部署合同要求恰好一个非 admin 条目设置 `public_writer = true`；公共写者拥有公共对话投影、日常笔记、公共六类记忆和 summary 任务。其余 Agent 自动使用各自的 `owner/home/agent` 私有消息与 memory 分区。
+
+```toml
+[[agents]]
+agent_id = "ha_agent"
+socket_path = "/run/agent-session/ha_agent.sock"
+allowed_uids = [1000]
+public_writer = true
+
+[[agents]]
+agent_id = "master-agent"
+socket_path = "/run/agent-session/master.sock"
+allowed_uids = [1001]
+public_writer = false
+
+[[agents]]
+agent_id = "uclaw"
+socket_path = "/run/agent-session/uclaw.sock"
+allowed_uids = [1002]
+public_writer = false
+```
+
+`ha_agent`、`master-agent` 和 `uclaw` 是三个独立 Agent，不能把 `ha_agent` 当作 `master-agent` 的别名。新增 Agent 只需增加独立 socket 和 UID 白名单，默认作为私有 Agent；业务代码不包含该 Agent 名称。公共写者必须唯一，公共读取从 `public_messages`、公共记忆表和 summary 表进行，不依赖当前写者名称。如需在生产中更换公共写者，应先在维护窗口清空其 pending/running 队列；已有公共投影和派生记忆无需按 Agent 搬迁。

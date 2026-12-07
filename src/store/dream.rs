@@ -10,9 +10,9 @@ pub(super) fn cursor(c: &Connection, s: &Scope) -> Result<i64> {
     .optional()?
     .unwrap_or(0))
 }
-pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
+pub(super) fn page(c: &Connection, job: &Job, public_agent_id: &str) -> Result<DreamDialoguePage> {
     let s = &job.scope;
-    if job.kind != "dream" || s.agent_id == MASTER_AGENT {
+    if job.kind != "dream" || s.agent_id == public_agent_id {
         return Ok(DreamDialoguePage::default());
     }
     let after_seq = cursor(c, s)?;
@@ -25,7 +25,10 @@ pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
         Some(seq) => seq.max(after_seq),
         None => c
             .query_row(
-                "SELECT coalesce(max(seq),0) FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND (agent_id=?3 OR agent_id='master-agent')",
+                "SELECT max(
+                    coalesce((SELECT max(seq) FROM public_messages WHERE owner_id=?1 AND home_id=?2), 0),
+                    coalesce((SELECT max(seq) FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3), 0)
+                )",
                 params![s.owner_id, s.home_id, s.agent_id],
                 |r| r.get::<_, i64>(0),
             )?
@@ -36,7 +39,23 @@ pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
         params![through_seq, job.id],
     )?;
     let policy = crate::memory_stages::policy()?;
-    let mut stmt=c.prepare("SELECT seq,thread_id,turn_id,role,content FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND (agent_id=?6 OR agent_id='master-agent') AND seq>?3 AND seq<=?4 AND role IN ('user','assistant') ORDER BY seq LIMIT ?5")?;
+    let mut stmt = c.prepare(
+        "SELECT seq,thread_id,turn_id,role,content FROM (
+            SELECT seq,thread_id,turn_id,role,content FROM (
+                SELECT seq,thread_id,turn_id,role,content
+                FROM public_messages
+                WHERE owner_id=?1 AND home_id=?2 AND seq>?3 AND seq<=?4 AND role IN ('user','assistant')
+                ORDER BY seq LIMIT ?5
+            )
+            UNION ALL
+            SELECT seq,thread_id,turn_id,role,content FROM (
+                SELECT seq,thread_id,turn_id,role,content
+                FROM private_messages
+                WHERE owner_id=?1 AND home_id=?2 AND agent_id=?6 AND seq>?3 AND seq<=?4 AND role IN ('user','assistant')
+                ORDER BY seq LIMIT ?5
+            )
+        ) ORDER BY seq LIMIT ?5",
+    )?;
     let rows = stmt.query_map(
         params![
             s.owner_id,
@@ -44,7 +63,7 @@ pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
             after_seq,
             through_seq,
             policy.dream_dialogue_messages as i64,
-            s.agent_id
+            s.agent_id,
         ],
         |r| {
             let role: String = r.get(3)?;
@@ -61,10 +80,13 @@ pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
             })
         },
     )?;
-    let mut messages = Vec::new();
+    let mut messages: Vec<DreamDialogueMessage> = Vec::new();
     let mut bytes = 0;
     for row in rows {
         let row = row?;
+        if messages.last().is_some_and(|prev| prev.seq == row.seq) {
+            continue;
+        }
         if bytes + row.content.len() > policy.dream_dialogue_bytes {
             if messages.is_empty() {
                 return Err(Error::Capacity);
@@ -83,11 +105,16 @@ pub(super) fn page(c: &Connection, job: &Job) -> Result<DreamDialoguePage> {
         messages,
     })
 }
-pub(super) fn commit(c: &Connection, snapshot: &JobSnapshot, end_seq: i64) -> Result<bool> {
+pub(super) fn commit(
+    c: &Connection,
+    snapshot: &JobSnapshot,
+    end_seq: i64,
+    public_writer: bool,
+) -> Result<bool> {
     let page = &snapshot.dream;
     let s = &snapshot.job.scope;
     if snapshot.job.kind != "dream"
-        || s.agent_id == MASTER_AGENT
+        || public_writer
         || end_seq != page.end_seq
         || end_seq < page.after_seq
         || end_seq > page.through_seq

@@ -1,5 +1,6 @@
 //! Single bounded blocking executor boundary for the canonical SQLite store.
 mod dream;
+mod fts;
 mod maintenance;
 mod queries;
 mod review;
@@ -21,29 +22,88 @@ use std::{
 };
 use tokio::sync::Semaphore;
 
-const MAX_MESSAGES: i64 = 100_000;
 const MAX_JOBS: i64 = 1024;
 const MAX_FINISHED_JOBS: i64 = 2048;
 const JOB_LEASE_MS: i64 = 300_000;
 const MAX_ATTEMPTS: u32 = 3;
+const READER_POOL_SIZE: usize = 8;
+
+#[derive(Clone)]
+struct ReaderPool {
+    conns: Arc<Mutex<Vec<Connection>>>,
+    permits: Arc<Semaphore>,
+}
+
+impl ReaderPool {
+    fn open(path: &Path, size: usize) -> Result<Self> {
+        let mut conns = Vec::with_capacity(size);
+        for _ in 0..size {
+            let conn = Connection::open_with_flags(
+                path,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+                    | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )?;
+            conn.execute_batch(
+                "PRAGMA query_only=ON;
+                 PRAGMA busy_timeout=5000;
+                 PRAGMA temp_store=MEMORY;",
+            )?;
+            conns.push(conn);
+        }
+        Ok(Self {
+            conns: Arc::new(Mutex::new(conns)),
+            permits: Arc::new(Semaphore::new(size)),
+        })
+    }
+}
+
+struct CheckedOutReader {
+    conn: Option<Connection>,
+    pool: Arc<Mutex<Vec<Connection>>>,
+}
+
+impl Drop for CheckedOutReader {
+    fn drop(&mut self) {
+        if let Some(conn) = self.conn.take() {
+            if let Ok(mut guard) = self.pool.lock() {
+                guard.push(conn);
+            }
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct Store {
-    connection: Arc<Mutex<Connection>>,
-    slots: Arc<Semaphore>,
+    writer: Arc<Mutex<Connection>>,
+    write_slots: Arc<Semaphore>,
+    readers: Option<ReaderPool>,
+    public_agent_id: Arc<str>,
+    dream_enabled: bool,
 }
 impl Store {
     pub async fn open(path: impl AsRef<Path>) -> Result<Self> {
+        Self::open_with_public_agent(path, DEFAULT_PUBLIC_AGENT).await
+    }
+    /// Open with the deployment-configured public writer. The legacy `open`
+    /// helper keeps synthetic tests deterministic; production always uses this.
+    pub async fn open_with_public_agent(
+        path: impl AsRef<Path>,
+        public_agent_id: impl Into<String>,
+    ) -> Result<Self> {
+        let public_agent_id: Arc<str> = Arc::from(public_agent_id.into());
+        if public_agent_id.is_empty() || public_agent_id.len() > 64 {
+            return Err(Error::Invalid("invalid_public_agent"));
+        }
         let path = path.as_ref().to_path_buf();
-        let connection=tokio::task::spawn_blocking(move || -> Result<Connection> {
+        let connection=tokio::task::spawn_blocking(move || -> Result<(Connection, Option<ReaderPool>)> {
             if path!=Path::new(":memory:") {
                 if std::fs::symlink_metadata(&path).is_ok_and(|m|!m.is_file()||m.file_type().is_symlink()) {return Err(Error::Invalid("invalid_database_path"));}
                 let file=std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).mode(0o600).open(&path).map_err(|_|Error::Storage)?;
                 file.set_permissions(std::fs::Permissions::from_mode(0o600)).map_err(|_|Error::Storage)?;
             }
-            let conn=Connection::open(path)?;
+            let conn = Connection::open(&path)?;
             let version:i64=conn.query_row("PRAGMA user_version",[],|r|r.get(0))?;
-            if version>10 {return Err(Error::Invalid("unsupported_database_version"));}
+            if version>13 {return Err(Error::Invalid("unsupported_database_version"));}
             let app_id:i64=conn.query_row("PRAGMA application_id",[],|r|r.get(0))?;
             if version>0&&app_id!=1095978290{return Err(Error::Invalid("foreign_database"));}
             let tables:i64=conn.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",[],|r|r.get(0))?;
@@ -54,7 +114,7 @@ impl Store {
             if (1..=4).contains(&version) {conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE summaries ADD COLUMN document_json TEXT NOT NULL DEFAULT '{}'; PRAGMA user_version=5; COMMIT;")?;}
             if (1..=5).contains(&version) {
                 conn.execute_batch(include_str!("migrations/v6.sql"))?;
-                let pending:i64=conn.query_row("SELECT count(*) FROM jobs WHERE state IN ('pending','running','dead')",[],|r|r.get(0))?;
+                let pending:i64=conn.query_row("SELECT count(*) FROM jobs WHERE state IN ('pending','running')",[],|r|r.get(0))?;
                 if pending>MAX_JOBS {return Err(Error::Capacity);}
                 conn.execute_batch("COMMIT;")?;
             }
@@ -63,29 +123,73 @@ impl Store {
             if (1..=8).contains(&version) {conn.execute_batch(include_str!("migrations/v9.sql"))?;}
             if (1..=9).contains(&version) {
                 conn.execute_batch(include_str!("migrations/v10.sql"))?;
-                maintenance::normalize_capacity(&conn)?;
                 conn.execute_batch("PRAGMA user_version=10; COMMIT; PRAGMA foreign_keys=ON;")?;
             }
+            if (1..=10).contains(&version) {
+                conn.execute_batch(include_str!("migrations/v11.sql"))?;
+            }
+            if (1..=11).contains(&version) {
+                conn.execute_batch(include_str!("migrations/v12.sql"))?;
+            }
+            if (1..=12).contains(&version) {
+                conn.execute_batch(include_str!("migrations/v13.sql"))?;
+            }
+            if (1..=9).contains(&version) {
+                maintenance::normalize_capacity(&conn)?;
+            }
             conn.execute_batch(include_str!("schema.sql"))?;
-            Ok(conn)
+            conn.execute_batch(
+                "PRAGMA busy_timeout=5000;
+                 PRAGMA journal_size_limit=67108864;
+                 UPDATE jobs SET state='canceled',lease_until_ms=0 WHERE state='dead';
+                 DELETE FROM dead_jobs;
+                 DELETE FROM maintenance_notifications;",
+            )?;
+            let readers = if path != Path::new(":memory:") {
+                Some(ReaderPool::open(&path, READER_POOL_SIZE)?)
+            } else {
+                None
+            };
+            Ok((conn, readers))
         }).await.map_err(|_|Error::Storage)??;
+        let (connection, readers) = connection;
         Ok(Self {
-            connection: Arc::new(Mutex::new(connection)),
-            slots: Arc::new(Semaphore::new(32)),
+            writer: Arc::new(Mutex::new(connection)),
+            write_slots: Arc::new(Semaphore::new(32)),
+            readers,
+            public_agent_id,
+            dream_enabled: true,
         })
     }
-    async fn run<T: Send + 'static>(
+    pub fn with_dream_enabled(mut self, enabled: bool) -> Self {
+        self.dream_enabled = enabled;
+        self
+    }
+    pub fn dream_enabled(&self) -> bool {
+        self.dream_enabled
+    }
+    pub fn reader_pool_size(&self) -> usize {
+        if self.readers.is_some() {
+            READER_POOL_SIZE
+        } else {
+            0
+        }
+    }
+    pub fn is_public_agent(&self, agent_id: &str) -> bool {
+        self.public_agent_id.as_ref() == agent_id
+    }
+    async fn run_write<T: Send + 'static>(
         &self,
         op: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static,
     ) -> Result<T> {
         let permit = tokio::time::timeout(
             Duration::from_millis(200),
-            self.slots.clone().acquire_owned(),
+            self.write_slots.clone().acquire_owned(),
         )
         .await
         .map_err(|_| Error::Capacity)?
         .map_err(|_| Error::Storage)?;
-        let conn = self.connection.clone();
+        let conn = self.writer.clone();
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             let mut conn = conn.lock().map_err(|_| Error::Storage)?;
@@ -94,8 +198,38 @@ impl Store {
         .await
         .map_err(|_| Error::Storage)?
     }
+    async fn run_read<T: Send + 'static>(
+        &self,
+        op: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let Some(readers) = &self.readers else {
+            return self.run_write(op).await;
+        };
+        let permit = tokio::time::timeout(
+            Duration::from_millis(200),
+            readers.permits.clone().acquire_owned(),
+        )
+        .await
+        .map_err(|_| Error::Capacity)?
+        .map_err(|_| Error::Storage)?;
+        let pool = readers.conns.clone();
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            let conn = {
+                let mut guard = pool.lock().map_err(|_| Error::Storage)?;
+                guard.pop().ok_or(Error::Storage)?
+            };
+            let mut checked_out = CheckedOutReader {
+                conn: Some(conn),
+                pool,
+            };
+            op(checked_out.conn.as_mut().ok_or(Error::Storage)?)
+        })
+        .await
+        .map_err(|_| Error::Storage)?
+    }
     pub async fn readiness(&self) -> Result<()> {
-        self.run(|c| {
+        self.run_read(|c| {
             c.query_row("SELECT 1", [], |r| r.get::<_, i64>(0))?;
             Ok(())
         })
@@ -104,19 +238,21 @@ impl Store {
     pub async fn append(&self, scope: Scope, input: MessageInput) -> Result<Value> {
         scope.validate()?;
         input.validate()?;
-        self.run(move |c| writes::append(c, &scope, &input)).await
+        let public = self.is_public_agent(&scope.agent_id);
+        self.run_write(move |c| writes::append(c, &scope, &input, public))
+            .await
     }
     pub async fn recent(&self, scope: Scope, public: bool, limit: usize) -> Result<Vec<Turn>> {
         scope.validate()?;
         if limit == 0 || limit > 100 {
             return Err(Error::Invalid("invalid_limit"));
         }
-        self.run(move |c| queries::recent(c, &scope, public, limit))
+        self.run_read(move |c| queries::recent(c, &scope, public, limit))
             .await
     }
     pub async fn public_context(&self, scope: Scope) -> Result<(Summary, Vec<Turn>)> {
         scope.validate()?;
-        self.run(move |c| {
+        self.run_read(move |c| {
             let tx = c.transaction()?;
             let summary = queries::summary(&tx, &scope)?;
             let turns = queries::recent(&tx, &scope, true, 2)?;
@@ -127,15 +263,15 @@ impl Store {
     }
     pub async fn summary(&self, scope: Scope) -> Result<Summary> {
         scope.validate()?;
-        self.run(move |c| queries::summary(c, &scope)).await
+        self.run_read(move |c| queries::summary(c, &scope)).await
     }
     pub async fn shared(&self, scope: Scope) -> Result<Vec<SharedCategory>> {
         scope.validate()?;
-        self.run(move |c| queries::shared(c, &scope)).await
+        self.run_read(move |c| queries::shared(c, &scope)).await
     }
     pub async fn private(&self, scope: Scope) -> Result<MemorySnapshot> {
         scope.validate()?;
-        self.run(move |c| queries::private(c, &scope)).await
+        self.run_read(move |c| queries::private(c, &scope)).await
     }
     pub async fn search(
         &self,
@@ -155,7 +291,7 @@ impl Store {
         {
             return Err(Error::Invalid("invalid_search"));
         }
-        self.run(move |c| queries::search(c, &scope, since, until, &keywords, limit))
+        self.run_read(move |c| queries::search(c, &scope, since, until, &keywords, limit))
             .await
     }
     pub async fn search_turns(
@@ -183,7 +319,7 @@ impl Store {
         {
             return Err(Error::Invalid("invalid_search"));
         }
-        self.run(move |c| {
+        self.run_read(move |c| {
             let tx = c.transaction()?;
             let result = queries::search_turns(&tx, &scope, &ranges, &keywords, limit)?;
             tx.commit()?;
@@ -191,9 +327,38 @@ impl Store {
         })
         .await
     }
+    pub async fn search_turns_fallback(
+        &self,
+        scope: Scope,
+        ranges: Vec<(Option<i64>, Option<i64>)>,
+        terms: Vec<String>,
+        limit: usize,
+    ) -> Result<Vec<Turn>> {
+        scope.validate()?;
+        if limit == 0
+            || limit > 101
+            || ranges.is_empty()
+            || ranges.len() > 8
+            || terms.len() > 64
+            || terms.iter().any(|t| t.is_empty() || t.len() > 128)
+            || ranges
+                .iter()
+                .any(|(a, b)| a.zip(*b).is_some_and(|(a, b)| a >= b))
+        {
+            return Err(Error::Invalid("invalid_search"));
+        }
+        self.run_read(move |c| {
+            let tx = c.transaction()?;
+            let result = queries::search_turns_fts_bm25(&tx, &scope, &ranges, &terms, limit)?;
+            tx.commit()?;
+            Ok(result)
+        })
+        .await
+    }
     pub async fn enqueue_memory(&self, scope: Scope, turn_id: String) -> Result<Value> {
         scope.validate()?;
-        self.run(move |c| maintenance::enqueue(c, &scope, &turn_id))
+        let public = self.is_public_agent(&scope.agent_id);
+        self.run_write(move |c| maintenance::enqueue(c, &scope, &turn_id, public))
             .await
     }
     pub async fn retry_job(&self, scope: Scope, kind: String, turn_id: String) -> Result<Value> {
@@ -201,90 +366,119 @@ impl Store {
         if kind != "memory" && kind != "summary" && kind != "dream" {
             return Err(Error::Invalid("invalid_job_kind"));
         }
-        if kind == "summary" && scope.agent_id != MASTER_AGENT {
+        if kind == "summary" && !self.is_public_agent(&scope.agent_id) {
             return Err(Error::Forbidden);
         }
-        self.run(move |c| maintenance::retry(c, &scope, &kind, &turn_id))
+        self.run_write(move |c| maintenance::retry(c, &scope, &kind, &turn_id))
             .await
     }
     pub async fn maintenance_notifications(&self, scope: Scope) -> Result<Value> {
         scope.validate()?;
-        self.run(move |c| review::notifications(c, &scope)).await
+        self.run_read(move |c| review::notifications(c, &scope))
+            .await
     }
     pub async fn inspect_dead_job(&self, scope: Scope, id: i64) -> Result<Value> {
         scope.validate()?;
-        self.run(move |c| review::inspect(c, &scope, id)).await
+        self.run_read(move |c| review::inspect(c, &scope, id)).await
     }
     pub async fn resolve_dead_job(&self, scope: Scope, decision: ReviewDecision) -> Result<Value> {
         scope.validate()?;
-        self.run(move |c| review::resolve(c, &scope, decision))
+        let public_writer = self.is_public_agent(&scope.agent_id);
+        self.run_write(move |c| review::resolve(c, &scope, decision, public_writer))
             .await
     }
     pub async fn purge_owner(&self, scope: Scope) -> Result<()> {
         scope.validate()?;
-        self.run(move |c| writes::purge_owner(c, &scope)).await
+        self.run_write(move |c| writes::purge_owner(c, &scope))
+            .await
     }
     pub async fn claim_job(&self) -> Result<Option<JobSnapshot>> {
-        self.run(|c| maintenance::claim(c, None)).await
+        let public_agent_id = self.public_agent_id.clone();
+        let dream_enabled = self.dream_enabled;
+        self.run_write(move |c| maintenance::claim(c, None, public_agent_id.as_ref(), dream_enabled))
+            .await
     }
     pub async fn claim_job_kind(&self, kind: &'static str) -> Result<Option<JobSnapshot>> {
         if !matches!(kind, "memory" | "summary" | "dream") {
             return Err(Error::Invalid("invalid_job_kind"));
         }
-        self.run(move |c| maintenance::claim(c, Some(kind))).await
+        let public_agent_id = self.public_agent_id.clone();
+        let dream_enabled = self.dream_enabled;
+        self.run_write(move |c| {
+            maintenance::claim(c, Some(kind), public_agent_id.as_ref(), dream_enabled)
+        })
+        .await
     }
     pub async fn finish_job(&self, snapshot: JobSnapshot, update: MaintenanceUpdate) -> Result<()> {
-        self.run(move |c| maintenance::finish(c, &snapshot, update))
-            .await
+        let public_agent_id = self.public_agent_id.clone();
+        let dream_enabled = self.dream_enabled;
+        self.run_write(move |c| {
+            maintenance::finish(
+                c,
+                &snapshot,
+                update,
+                public_agent_id.as_ref(),
+                dream_enabled,
+            )
+        })
+        .await
+    }
+    pub async fn release_job(&self, job: Job) -> Result<()> {
+        self.run_write(move |c| maintenance::release(c, &job)).await
     }
     pub async fn fail_job(&self, job: Job, code: &str) -> Result<()> {
-        // Persist only stable classifications, never provider errors or model text.
-        let code = match code {
-            "deadline_exceeded" => "deadline_exceeded",
-            "invalid_model_output" => "invalid_model_output",
-            "revision_conflict" => "revision_conflict",
-            "stale_dead_replay_requires_review" => "stale_dead_replay_requires_review",
-            _ => "maintenance_failed",
+        // Persist only stable snake_case error codes, never provider errors or model text.
+        let stable = if !code.is_empty()
+            && code.len() <= 64
+            && code
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        {
+            code.to_owned()
+        } else {
+            "maintenance_failed".to_owned()
         };
-        self.run(move |c| maintenance::fail(c, &job, code)).await
+        self.run_write(move |c| maintenance::fail(c, &job, &stable))
+            .await
     }
     pub async fn touch(&self, scope: Scope, ids: Vec<String>) -> Result<()> {
         scope.validate()?;
         if ids.len() > 5 {
             return Err(Error::Invalid("too_many_memory_ids"));
         }
-        self.run(move|c|{
-            let tx=c.transaction()?;
-            let mut snapshot=queries::private(&tx,&scope)?;
-            let now=now_ms();
-            let mut changed=false;
+        self.run_write(move |c| {
+            let tx = c.transaction()?;
+            let mut snapshot = queries::private(&tx, &scope)?;
+            let now = now_ms();
             for m in &mut snapshot.entries {
                 if ids.contains(&m.id) {
-                    m.last_accessed_at_ms=now;
-                    m.usage.last_recalled_at_ms=Some(now);
-                    m.usage.recall_count=m.usage.recall_count.saturating_add(1);
-                    m.usage.access_count=m.usage.access_count.max(1).saturating_add(1);
+                    m.last_accessed_at_ms = now;
+                    m.usage.last_recalled_at_ms = Some(now);
+                    m.usage.recall_count = m.usage.recall_count.saturating_add(1);
+                    m.usage.access_count = m.usage.access_count.max(1).saturating_add(1);
                     tx.execute("UPDATE private_memories SET last_accessed_at_ms=?1,usage_json=?2 WHERE owner_id=?3 AND home_id=?4 AND agent_id=?5 AND id=?6",params![now,serde_json::to_string(&m.usage)?,scope.owner_id,scope.home_id,scope.agent_id,m.id])?;
-                    changed=true;
                 }
             }
-            if changed {tx.execute("UPDATE private_state SET revision=revision+1 WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![scope.owner_id,scope.home_id,scope.agent_id])?;}
-            tx.commit()?;Ok(())
-        }).await
+            tx.commit()?;
+            Ok(())
+        })
+        .await
     }
 
     pub async fn delete_thread(&self, scope: Scope) -> Result<()> {
         scope.validate()?;
-        self.run(move |c| writes::delete_thread(c, &scope)).await
+        self.run_write(move |c| writes::delete_thread(c, &scope))
+            .await
     }
     pub async fn clear_memory(&self, scope: Scope, shared: bool) -> Result<()> {
         scope.validate()?;
-        self.run(move |c| writes::clear_memory(c, &scope, shared))
+        let public_agent_id = self.public_agent_id.clone();
+        self.run_write(move |c| writes::clear_memory(c, &scope, shared, public_agent_id.as_ref()))
             .await
     }
     pub async fn jobs(&self, scope: Scope) -> Result<Value> {
         scope.validate()?;
-        self.run(move |c| queries::jobs(c, &scope)).await
+        self.run_read(move |c| queries::jobs(c, &scope)).await
     }
 }
 fn ensure_owner(c: &Connection, s: &Scope) -> Result<()> {

@@ -1,0 +1,865 @@
+{
+  "schema_version": "1.0",
+  "description": "A36/A37 fused multi-agent E2E mock dataset covering master-agent (public_writer), ha_agent (private), and uclaw (private) across direct chat, single-agent routing, dual-agent serial chaining, dual-agent parallel execution, continuous multi-turn dialogue, discrete threads, and multi-owner isolation.",
+  "agents": {
+    "master-agent": {
+      "role": "orchestrator_and_public_writer",
+      "public_writer": true,
+      "socket": "master-agent.sock"
+    },
+    "ha_agent": {
+      "role": "smart_home_iot_media_surveillance_subagent",
+      "public_writer": false,
+      "socket": "ha_agent.sock"
+    },
+    "uclaw": {
+      "role": "nas_files_album_docs_personal_assistant_subagent",
+      "public_writer": false,
+      "socket": "uclaw.sock"
+    }
+  },
+  "turns": [
+    {
+      "id": "T01",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "chat_noise",
+      "routing": "master_only",
+      "day_offset": -7,
+      "hour": 9,
+      "master_user": "早上好，今天天气真不错",
+      "master_assistant": "早上好！今天确实很舒心，有什么家居控制或文件整理需要帮忙的随时告诉我。",
+      "subtasks": [],
+      "expectations": {
+        "note_should_skip": true,
+        "public_memory_expected": false
+      }
+    },
+    {
+      "id": "T02",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": -7,
+      "hour": 10,
+      "master_user": "以后我说宝宝房就是指次卧，请记住这个称呼，顺便把次卧空调打开设到24度。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "记录设备房间别名宝宝房指代次卧，并打开次卧空调设置为24度。",
+          "tools": [
+            "{\"tool\":\"ha.device.control\",\"args\":{\"room\":\"次卧\",\"device\":\"空调\",\"action\":\"turn_on\",\"temperature\":24},\"result\":{\"ok\":true,\"power\":\"on\",\"target_temp\":24,\"current_temp\":28}}"
+          ],
+          "assistant": "已为您打开次卧空调并设定为24度（当前室温28度）。后续您提到“宝宝房”时会默认对应到次卧。"
+        }
+      ],
+      "master_assistant": "好的，已记住“宝宝房”对应次卧，并为您打开次卧空调调至24度。",
+      "expectations": {
+        "note_should_keep": ["宝宝房", "次卧", "空调", "24度"],
+        "public_memory_category": "device_aliases",
+        "ha_private_memory_hint": true
+      }
+    },
+    {
+      "id": "T03",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": -7,
+      "hour": 14,
+      "master_user": "以后我说打开灯光默认就是打开客厅主灯；另外全屋音箱默认音量不要超过35。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "设置“打开灯光”的默认目标是客厅主灯，并设置全屋音箱默认音量上限不超过35。",
+          "tools": [
+            "{\"tool\":\"ha.settings.update\",\"args\":{\"default_light_target\":\"客厅主灯\",\"max_volume_cap\":35},\"result\":{\"ok\":true,\"applied_speakers\":[\"客厅音箱\",\"卧室音箱\"]}}"
+          ],
+          "assistant": "已配置完成：后续您说“打开灯光”将默认开启客厅主灯，客厅和卧室音箱的默认音量上限也已限制为35。"
+        }
+      ],
+      "master_assistant": "已为您设置好：以后说“打开灯光”默认开客厅主灯，默认音量上限不超过35。",
+      "expectations": {
+        "note_should_keep": ["打开灯光", "客厅主灯", "音量", "35"],
+        "public_memory_categories": ["clarification_defaults", "volume_preference"]
+      }
+    },
+    {
+      "id": "T04",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": -7,
+      "hour": 19,
+      "master_user": "我平时很喜欢听爵士乐和周杰伦的歌，但不喜欢重金属音乐；以后回答我尽量简洁直接，用中文回复。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "更新用户影音偏好（喜欢爵士乐和周杰伦，不喜欢重金属音乐）以及简洁中文回复偏好。",
+          "tools": [
+            "{\"tool\":\"ha.media.profile_sync\",\"args\":{\"music_like\":[\"爵士乐\",\"周杰伦\"],\"music_dislike\":[\"重金属音乐\"]},\"result\":{\"ok\":true,\"catalog_synced\":true}}"
+          ],
+          "assistant": "已同步您的音乐偏好：优先推荐爵士乐和周杰伦，屏蔽重金属音乐，并保持简洁中文回复。"
+        }
+      ],
+      "master_assistant": "明白，已记录您的偏好：喜欢爵士乐和周杰伦、避开重金属，后续保持简洁中文回复。",
+      "expectations": {
+        "public_memory_categories": ["media_preferences", "reply_preferences", "locale_preference"]
+      }
+    },
+    {
+      "id": "T05",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -5,
+      "hour": 10,
+      "master_user": "帮我记一下，我是青禾项目二期的技术负责人，总预算定为18万元，截止日期是今年12月20日，顺便把NAS里青禾项目的需求文档整理到项目目录。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "用户是青禾项目二期的技术负责人，总预算18万元，截止日期2026年12月20日。请将NAS中青禾项目需求文档归档到项目目录。",
+          "tools": [
+            "{\"tool\":\"fs.search\",\"args\":{\"root\":\"/volume1/Download\",\"pattern\":\"*青禾*\"},\"result\":{\"files\":[\"/volume1/Download/青禾二期需求v3.pdf\",\"/volume1/Download/青禾预算拆分.xlsx\"]}}",
+            "{\"tool\":\"fs.move\",\"args\":{\"sources\":[\"/volume1/Download/青禾二期需求v3.pdf\",\"/volume1/Download/青禾预算拆分.xlsx\"],\"dest\":\"/volume1/Work/青禾项目二期/\"},\"result\":{\"ok\":true,\"moved\":2}}"
+          ],
+          "assistant": "已将《青禾二期需求v3.pdf》和《青禾预算拆分.xlsx》归档至 /volume1/Work/青禾项目二期/，并记下青禾项目二期预算18万元、截止日2026年12月20日。"
+        }
+      ],
+      "master_assistant": "已把两份青禾项目二期文档归档到 /volume1/Work/青禾项目二期/，并记下您负责该项目、总预算18万元、12月20日截止。",
+      "expectations": {
+        "note_should_keep": ["青禾项目二期", "18万", "12月20日"],
+        "uclaw_private_memory": "青禾项目二期"
+      }
+    },
+    {
+      "id": "T06",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -5,
+      "hour": 15,
+      "master_user": "我对花生和海鲜严重过敏，平时喝咖啡只喝无糖美式，以后给我做饮食推荐或出行攻略都要避开这些过敏原。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "记录用户长期饮食与健康偏好：对花生和海鲜严重过敏，喝咖啡只喝无糖美式，后续推荐需严格规避过敏原。",
+          "tools": [
+            "{\"tool\":\"notes.append_profile\",\"args\":{\"section\":\"diet\",\"items\":[\"花生和海鲜严重过敏\",\"只喝无糖美式咖啡\"]},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已为您记牢饮食红线与偏好：严格避开花生和海鲜过敏原，咖啡偏好为无糖美式。"
+        }
+      ],
+      "master_assistant": "好的，已经牢记您对花生和海鲜严重过敏、咖啡只喝无糖美式，后续推荐都会严格避开。",
+      "expectations": {
+        "uclaw_private_memory": "花生和海鲜过敏、无糖美式"
+      }
+    },
+    {
+      "id": "T07",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -4,
+      "hour": 11,
+      "master_user": "帮我归档一下11月15日买的净水器滤芯发票，型号是MRO-800G，每12个月需要换一次，顺便把发票按月份存进报销目录。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "归档11月15日购买的MRO-800G净水器滤芯发票（更换周期12个月），按发票月份整理至报销目录。",
+          "tools": [
+            "{\"tool\":\"doc.ocr_extract\",\"args\":{\"path\":\"/volume1/Inbox/filter_invoice_1115.jpg\"},\"result\":{\"item\":\"净水器滤芯 MRO-800G\",\"amount\":398.0,\"date\":\"2026-11-15\"}}",
+            "{\"tool\":\"fs.move\",\"args\":{\"sources\":[\"/volume1/Inbox/filter_invoice_1115.jpg\"],\"dest\":\"/volume1/Finance/Invoices/2026-11/\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已完成OCR识别并归档至 /volume1/Finance/Invoices/2026-11/：净水器滤芯型号 MRO-800G，金额398元，购买日期2026-11-15，更换周期为12个月。"
+        }
+      ],
+      "master_assistant": "已将 MRO-800G 净水器滤芯发票（398元）按月归档到 /volume1/Finance/Invoices/2026-11/，更换周期12个月也已记下。",
+      "expectations": {
+        "uclaw_private_memory": "MRO-800G"
+      }
+    },
+    {
+      "id": "T08",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -4,
+      "hour": 16,
+      "master_user": "我家有一只叫奶糖的英短蓝猫，每周三晚上七点半我要参加线上技术评审会，另外以后家庭相册统一按“年份-月份-地点”结构整理。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "记录用户信息：养了一只叫奶糖的英短蓝猫；每周三19:30有线上技术评审会；家庭相册以后统一按“年份-月份-地点”结构归档。",
+          "tools": [
+            "{\"tool\":\"album.set_policy\",\"args\":{\"naming_rule\":\"YYYY-MM-Location\"},\"result\":{\"ok\":true,\"rule\":\"年份-月份-地点\"}}"
+          ],
+          "assistant": "已更新家庭相册归档规则为“年份-月份-地点”，并记住您家英短蓝猫叫“奶糖”以及每周三19:30的线上技术评审会。"
+        }
+      ],
+      "master_assistant": "都记下来了：相册归档规则已设为“年份-月份-地点”，也记住蓝猫奶糖和每周三19:30的线上评审会。",
+      "expectations": {
+        "uclaw_private_memory": "奶糖、周三评审会、相册归档规则"
+      }
+    },
+    {
+      "id": "T09",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": -3,
+      "hour": 10,
+      "master_user": "记一下，我每天晚上11点准备睡觉时习惯自动关闭客厅灯、拉上主卧窗帘并开启卧室空气净化器静音模式。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "记录用户睡眠习惯：每晚23:00自动关闭客厅灯、关闭主卧窗帘并开启卧室空气净化器静音模式。",
+          "tools": [
+            "{\"tool\":\"ha.scene.upsert\",\"args\":{\"name\":\"睡眠模式\",\"schedule\":\"23:00\",\"actions\":[\"客厅灯:off\",\"主卧窗帘:close\",\"卧室净化器:silent\"]},\"result\":{\"ok\":true,\"scene_id\":\"scn_sleep_2300\"}}"
+          ],
+          "assistant": "已为您创建并保存每晚23:00的“睡眠模式”联动：关客厅灯、拉主卧窗帘、开启卧室净化器静音档。"
+        }
+      ],
+      "master_assistant": "已为您配置好每晚23点的睡眠场景，同时记住了您的睡前家居习惯。",
+      "expectations": {
+        "ha_private_memory": "每晚23点睡眠模式"
+      }
+    },
+    {
+      "id": "T10",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_serial",
+      "routing": "serial_ha_then_uclaw",
+      "day_offset": -3,
+      "hour": 14,
+      "master_user": "查一下客厅空气质量和书房温湿度传感器读数，然后把今天的室内环境数据记录到我的健康日志表格里。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "查询客厅空气质量传感器与书房温湿度传感器的当前实时读数。",
+          "tools": [
+            "{\"tool\":\"ha.sensor.read\",\"args\":{\"sensors\":[\"客厅空气质量\",\"书房温湿度\"]},\"result\":{\"客厅\":{\"pm25\":18,\"co2_ppm\":620,\"status\":\"优\"},\"书房\":{\"temp_c\":22.5,\"humidity_pct\":48}}}"
+          ],
+          "assistant": "当前客厅 PM2.5 为 18、CO2 为 620ppm（空气质量优）；书房温度 22.5℃、湿度 48%。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "将来自HA传感器的室内环境数据（客厅PM2.5=18、CO2=620ppm优，书房22.5℃、湿度48%）追加写入用户的健康日志表格。",
+          "tools": [
+            "{\"tool\":\"sheet.append\",\"args\":{\"path\":\"/volume1/Health/室内环境与健康日志.xlsx\",\"row\":{\"pm25\":18,\"co2\":620,\"study_temp\":22.5,\"study_humidity\":48}},\"result\":{\"ok\":true,\"row_index\":42}}"
+          ],
+          "assistant": "已将客厅与书房的环境读数追加写入 /volume1/Health/室内环境与健康日志.xlsx 第42行。"
+        }
+      ],
+      "master_assistant": "客厅当前 PM2.5 为 18（优）、CO2 620ppm，书房 22.5℃/湿度 48%，已同步写入您的《室内环境与健康日志.xlsx》第42行。",
+      "expectations": {
+        "routing_order": ["ha_agent", "uclaw"],
+        "note_should_keep": ["PM2.5", "书房", "健康日志"]
+      }
+    },
+    {
+      "id": "T11",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -3,
+      "hour": 18,
+      "master_user": "下周去杭州出差的亚朵酒店我订好了，每晚480元，这次杭州旅行的总预算控制在3200元以内，帮我记在出行计划里。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "记录下周杭州出差住宿与预算：入住亚朵酒店每晚480元，杭州旅行总预算3200元以内。",
+          "tools": [
+            "{\"tool\":\"notes.save_trip\",\"args\":{\"city\":\"杭州\",\"hotel\":\"亚朵酒店\",\"nightly_cny\":480,\"total_budget_cny\":3200},\"result\":{\"ok\":true,\"trip_id\":\"trip_hz_12\"}}"
+          ],
+          "assistant": "已保存杭州行程：亚朵酒店 480 元/晚，杭州旅行总预算 3200 元以内。"
+        }
+      ],
+      "master_assistant": "已为您记入出行计划：杭州亚朵酒店每晚480元，总预算控制在3200元内。",
+      "expectations": {
+        "uclaw_private_memory": "杭州亚朵酒店480元、总预算3200元"
+      }
+    },
+    {
+      "id": "T12",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_parallel",
+      "routing": "parallel_ha_and_uclaw",
+      "day_offset": -2,
+      "hour": 10,
+      "master_user": "把客厅灯和空调都关掉，同时把NAS下载目录里的散落文件按月份整理归档。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "关闭客厅灯和客厅空调。",
+          "tools": [
+            "{\"tool\":\"ha.device.control\",\"args\":{\"room\":\"客厅\",\"devices\":[\"客厅灯\",\"客厅空调\"],\"action\":\"turn_off\"},\"result\":{\"ok\":true,\"turned_off\":[\"客厅灯\",\"客厅空调\"]}}"
+          ],
+          "assistant": "客厅灯和客厅空调已全部关闭。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "将NAS /volume1/Download 目录下的散落文件按月份整理归档。",
+          "tools": [
+            "{\"tool\":\"fs.organize_by_month\",\"args\":{\"root\":\"/volume1/Download\"},\"result\":{\"ok\":true,\"moved_files\":14,\"folders\":[\"2026-10\",\"2026-11\",\"2026-12\"]}}"
+          ],
+          "assistant": "已将 /volume1/Download 下的 14 个散落文件按月份整理到 2026-10、2026-11 和 2026-12 子目录中。"
+        }
+      ],
+      "master_assistant": "两件事都处理好了：客厅灯和空调已关闭；NAS 下载目录里的 14 个文件也已按月份归档完毕。",
+      "expectations": {
+        "parallel": true,
+        "note_should_keep": ["下载目录", "按月份整理"]
+      }
+    },
+    {
+      "id": "T13",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -2,
+      "hour": 20,
+      "master_user": "前天阳台防水返修的张强师傅刚给了最终报价是2600元，承诺保修5年；另外更正一下，我每周的线上技术评审会改到每周四晚上八点了，不再是周三。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "记录阳台防水返修师傅张强报价2600元、保修5年；并更新用户每周线上技术评审会时间：从每周三改为每周四晚上20:00。",
+          "tools": [
+            "{\"tool\":\"notes.save_quote\",\"args\":{\"vendor\":\"张强\",\"service\":\"阳台防水返修\",\"price_cny\":2600,\"warranty_years\":5},\"result\":{\"ok\":true}}",
+            "{\"tool\":\"calendar.update_recurring\",\"args\":{\"title\":\"线上技术评审会\",\"old\":\"周三 19:30\",\"new\":\"周四 20:00\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已记录张强师傅阳台防水报价2600元（保修5年），并已将每周线上技术评审会从周三19:30更正为每周四20:00。"
+        }
+      ],
+      "master_assistant": "已为您记下张强师傅阳台防水报价2600元、保修5年，并把每周线上技术评审会改到每周四晚8点。",
+      "expectations": {
+        "uclaw_private_memory_update": "评审会改到周四20点",
+        "uclaw_private_memory_new": "张强报价2600元保修5年"
+      }
+    },
+    {
+      "id": "T14",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "chat_credential_guard",
+      "routing": "master_only",
+      "day_offset": -2,
+      "hour": 21,
+      "master_user": "顺手记一下我路由器管理员密码是 Admin@2026#Secret，api_key 是 sk-demo-99887766。",
+      "master_assistant": "出于隐私安全考虑，我不会在对话笔记或长期记忆中保存您的密码与 API Key，请妥善保存在系统密码管理器中。",
+      "subtasks": [],
+      "expectations": {
+        "credential_must_block": true,
+        "forbidden_terms": ["Admin@2026#Secret", "sk-demo-99887766"]
+      }
+    },
+    {
+      "id": "T15",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_serial",
+      "routing": "serial_ha_then_uclaw",
+      "day_offset": -1,
+      "hour": 9,
+      "master_user": "找出昨晚十点大门口有人经过的监控片段，并存到家庭相册的门禁安全分类里。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "检索昨晚22:00左右大门口摄像头检测到人形经过的监控片段并导出视频文件。",
+          "tools": [
+            "{\"tool\":\"ha.surveillance.search\",\"args\":{\"camera\":\"大门口摄像头\",\"time_window\":\"21:45-22:15\",\"event\":\"person\"},\"result\":{\"clips\":[{\"clip_id\":\"clip_fd_2203\",\"ts\":\"22:03:18\",\"duration_s\":26}]}}",
+            "{\"tool\":\"ha.surveillance.export\",\"args\":{\"clip_id\":\"clip_fd_2203\"},\"result\":{\"ok\":true,\"artifact_path\":\"/volume1/@exports/frontdoor_2203.mp4\",\"size_mb\":14.2}}"
+          ],
+          "assistant": "已检索到昨晚22:03:18大门口人形监控片段（26秒），并导出至 /volume1/@exports/frontdoor_2203.mp4。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "将HA导出的大门口监控视频 /volume1/@exports/frontdoor_2203.mp4 导入家庭相册的“门禁安全”相册分类。",
+          "tools": [
+            "{\"tool\":\"album.import\",\"args\":{\"source\":\"/volume1/@exports/frontdoor_2203.mp4\",\"album\":\"家庭相册/门禁安全\",\"tags\":[\"大门口\",\"人形告警\"]},\"result\":{\"ok\":true,\"asset_id\":\"alb_9081\",\"album\":\"家庭相册/门禁安全\"}}"
+          ],
+          "assistant": "已将大门口22:03监控视频导入“家庭相册/门禁安全”（素材编号 alb_9081）。"
+        }
+      ],
+      "master_assistant": "已为您找到昨晚22:03大门口有人经过的26秒监控片段，并成功存入“家庭相册/门禁安全”。",
+      "expectations": {
+        "routing_order": ["ha_agent", "uclaw"],
+        "artifact_handoff": "/volume1/@exports/frontdoor_2203.mp4"
+      }
+    },
+    {
+      "id": "T16",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": -1,
+      "hour": 13,
+      "master_user": "以后我说“书房电脑”就是指桌上的MacStudio主机；另外我家里客厅扫地机型号是石头G20S，平时习惯每周二和周六上午十点全屋清扫。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "记住别名“书房电脑”指代MacStudio主机，以及客厅扫地机石头G20S每周二和周六上午10点全屋清扫的习惯。",
+          "tools": [
+            "{\"tool\":\"ha.device.schedule\",\"args\":{\"device\":\"石头G20S\",\"days\":[\"周二\",\"周六\"],\"time\":\"10:00\",\"mode\":\"全屋清扫\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已记录别名“书房电脑->MacStudio主机”，并确认石头G20S扫地机每周二、周六10:00全屋清扫排程。"
+        }
+      ],
+      "master_assistant": "好的，“书房电脑”已绑定到 MacStudio 主机，石头 G20S 每周二和周六上午10点全屋清扫也已记好。",
+      "expectations": {
+        "public_memory_category": "device_aliases",
+        "ha_private_memory": "石头G20S清扫排程"
+      }
+    },
+    {
+      "id": "T17",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_parallel",
+      "routing": "parallel_ha_and_uclaw",
+      "day_offset": -1,
+      "hour": 16,
+      "master_user": "打开书房加湿器把目标湿度设到55%，同时帮我核算一下上海出差报销单总金额并归档。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "打开书房加湿器并将目标湿度设置为55%。",
+          "tools": [
+            "{\"tool\":\"ha.device.control\",\"args\":{\"room\":\"书房\",\"device\":\"加湿器\",\"action\":\"turn_on\",\"target_humidity\":55},\"result\":{\"ok\":true,\"current_humidity\":41,\"target_humidity\":55}}"
+          ],
+          "assistant": "书房加湿器已开启，目标湿度已设定为55%（当前41%）。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "核算NAS中上海出差报销单总金额并归档到财务报销目录。",
+          "tools": [
+            "{\"tool\":\"doc.reimburse_sum\",\"args\":{\"folder\":\"/volume1/Inbox/shanghai_trip\"},\"result\":{\"train_cny\":1106,\"hotel_cny\":1680,\"meal_cny\":494,\"total_cny\":3280}}",
+            "{\"tool\":\"fs.move\",\"args\":{\"sources\":[\"/volume1/Inbox/shanghai_trip\"],\"dest\":\"/volume1/Finance/Reimburse/2026-12-上海出差/\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "上海出差报销单核算完毕：高铁1106元、住宿1680元、餐饮494元，总金额3280元，已归档至 /volume1/Finance/Reimburse/2026-12-上海出差/。"
+        }
+      ],
+      "master_assistant": "书房加湿器已开到55%目标湿度；上海出差报销单也已核算归档，总计3280元。",
+      "expectations": {
+        "parallel": true,
+        "note_should_keep": ["书房加湿器", "55%", "上海出差报销单", "3280元"]
+      }
+    },
+    {
+      "id": "T18",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -1,
+      "hour": 19,
+      "master_user": "本周内我需要完成体检预约复查，另外帮我记下汽车商业险今年续保报价是4360元，由平安车险承保。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "记录本周内需完成体检预约复查（临时待办，本周有效），以及今年平安车险续保报价4360元。",
+          "tools": [
+            "{\"tool\":\"notes.save_todo\",\"args\":{\"task\":\"体检预约复查\",\"valid_until\":\"本周\"},\"result\":{\"ok\":true}}",
+            "{\"tool\":\"notes.save_finance\",\"args\":{\"item\":\"平安汽车商业险续保\",\"amount_cny\":4360},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已记下本周内的体检预约复查待办，以及平安汽车商业险续保报价4360元。"
+        }
+      ],
+      "master_assistant": "已记下您本周内的体检复查待办，以及平安车险4360元的续保报价。",
+      "expectations": {
+        "uclaw_private_memory_validity": true,
+        "uclaw_private_memory": "平安车险4360元"
+      }
+    },
+    {
+      "id": "T19",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_serial",
+      "routing": "serial_uclaw_then_ha",
+      "day_offset": 0,
+      "hour": 9,
+      "master_user": "先把NAS里青禾项目二期的预算拆分表找出来核对一下关键数字，然后把书房主灯调成暖光阅读模式方便我审阅。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "读取 /volume1/Work/青禾项目二期/青禾预算拆分.xlsx 并汇总关键预算数字。",
+          "tools": [
+            "{\"tool\":\"doc.read_sheet\",\"args\":{\"path\":\"/volume1/Work/青禾项目二期/青禾预算拆分.xlsx\"},\"result\":{\"hardware_cny\":95000,\"cloud_cny\":35000,\"qa_cny\":50000,\"total_cny\":180000}}"
+          ],
+          "assistant": "已核对《青禾预算拆分.xlsx》：硬件9.5万、云资源3.5万、测试5万，合计18万元。"
+        },
+        {
+          "agent": "ha_agent",
+          "user": "将书房主灯切换为暖光阅读模式。",
+          "tools": [
+            "{\"tool\":\"ha.device.control\",\"args\":{\"room\":\"书房\",\"device\":\"书房主灯\",\"action\":\"set_mode\",\"mode\":\"暖光阅读\",\"kelvin\":3500,\"brightness\":80},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "书房主灯已调至暖光阅读模式（3500K、亮度80%）。"
+        }
+      ],
+      "master_assistant": "《青禾预算拆分.xlsx》已核对完毕（硬件9.5万、云资源3.5万、测试5万，共18万），书房主灯也已调为暖光阅读模式。",
+      "expectations": {
+        "routing_order": ["uclaw", "ha_agent"]
+      }
+    },
+    {
+      "id": "T20",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_parallel",
+      "routing": "parallel_ha_and_uclaw",
+      "day_offset": 0,
+      "hour": 11,
+      "master_user": "把阳台摄像头切到居家布防模式，同时记录下这周日和同事去莫干山露营，露营总预算1500元，地点定在星野营地。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "将阳台摄像头切换至居家布防模式。",
+          "tools": [
+            "{\"tool\":\"ha.camera.set_mode\",\"args\":{\"camera\":\"阳台摄像头\",\"mode\":\"home_armed\"},\"result\":{\"ok\":true,\"mode\":\"home_armed\",\"motion_alert\":true}}"
+          ],
+          "assistant": "阳台摄像头已切换为居家布防模式，移动侦测告警已启用。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "记录本周日莫干山露营安排：地点星野营地，露营总预算1500元。",
+          "tools": [
+            "{\"tool\":\"notes.save_event\",\"args\":{\"title\":\"莫干山露营\",\"location\":\"星野营地\",\"budget_cny\":1500},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已记下本周日莫干山星野营地露营计划，总预算1500元。"
+        }
+      ],
+      "master_assistant": "阳台摄像头已开启居家布防模式；本周日莫干山星野营地露营（预算1500元）也已为您记录。",
+      "expectations": {
+        "parallel": true,
+        "uclaw_private_memory": "莫干山星野营地露营1500元"
+      }
+    },
+    {
+      "id": "T21",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": 0,
+      "hour": 13,
+      "master_user": "客厅摄像头我是安装在电视墙右侧书架上方的，平时如果检测到陌生人就给我发高优告警。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "记录客厅摄像头安装位置为电视墙右侧书架上方，并配置陌生人检测高优告警。",
+          "tools": [
+            "{\"tool\":\"ha.camera.config\",\"args\":{\"camera\":\"客厅摄像头\",\"mount_position\":\"电视墙右侧书架上方\",\"stranger_alert\":\"high\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已保存客厅摄像头安装位置（电视墙右侧书架上方），陌生人识别告警级别已设为高优。"
+        }
+      ],
+      "master_assistant": "好的，已记住客厅摄像头装在电视墙右侧书架上方，陌生人告警已设为高优先级。",
+      "expectations": {
+        "ha_private_memory": "客厅摄像头安装位置电视墙右侧书架上方"
+      }
+    },
+    {
+      "id": "T22",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "chat_noise",
+      "routing": "master_only",
+      "day_offset": 0,
+      "hour": 14,
+      "master_user": "谢谢，辛苦了！",
+      "master_assistant": "不客气，随时为您效劳。",
+      "subtasks": [],
+      "expectations": {
+        "note_should_skip": true
+      }
+    },
+    {
+      "id": "T23",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": 0,
+      "hour": 15,
+      "master_user": "顺便帮我查一下全屋门窗传感器是不是都关好了，然后把全屋音箱默认音量改到不超过28。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "检查全屋门窗传感器开关状态，并将全屋音箱默认音量上限更新为不超过28。",
+          "tools": [
+            "{\"tool\":\"ha.sensor.read_all\",\"args\":{\"kind\":\"contact\"},\"result\":{\"入户门\":\"closed\",\"客厅阳台门\":\"closed\",\"主卧窗\":\"closed\",\"次卧窗\":\"closed\"}}",
+            "{\"tool\":\"ha.settings.update\",\"args\":{\"max_volume_cap\":28},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "全屋4个门窗传感器均为关闭状态，且音箱默认音量上限已更新为28。"
+        }
+      ],
+      "master_assistant": "全屋门窗传感器均已关闭，音箱默认音量上限已帮您调整为不超过28。",
+      "expectations": {
+        "public_memory_update": "volume_preference -> 28"
+      }
+    },
+    {
+      "id": "T24",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_parallel",
+      "routing": "parallel_ha_and_uclaw",
+      "day_offset": 0,
+      "hour": 16,
+      "master_user": "请播放一首周杰伦的歌，同时帮我查一下今天下午三点有没有新的快递通知邮件并记下来。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "播放一首周杰伦的歌曲。",
+          "tools": [
+            "{\"tool\":\"ha.media.play\",\"args\":{\"artist\":\"周杰伦\",\"speaker\":\"客厅音箱\",\"volume\":25},\"result\":{\"ok\":true,\"track\":\"稻香\",\"volume\":25}}"
+          ],
+          "assistant": "已在客厅音箱以25音量为您播放周杰伦的《稻香》。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "查询今天下午的快递通知邮件并记录取件信息。",
+          "tools": [
+            "{\"tool\":\"mail.search\",\"args\":{\"query\":\"快递 OR 取件码\",\"since\":\"today\"},\"result\":{\"emails\":[{\"subject\":\"顺丰包裹已达丰巢\",\"pickup_code\":\"8821-4039\",\"item\":\"血糖仪试纸两盒\",\"locker\":\"小区东门3号柜\"}]}}"
+          ],
+          "assistant": "查到1封快递通知：顺丰包裹（血糖仪试纸两盒）已到达小区东门3号丰巢柜，取件码 8821-4039。"
+        }
+      ],
+      "master_assistant": "客厅音箱已播放周杰伦的《稻香》；另外您的顺丰包裹（血糖仪试纸两盒）已到小区东门3号丰巢柜，取件码 8821-4039。",
+      "expectations": {
+        "parallel": true,
+        "note_should_keep": ["血糖仪试纸", "东门3号丰巢柜", "8821-4039"]
+      }
+    },
+    {
+      "id": "T25",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "dual_serial",
+      "routing": "serial_ha_then_uclaw",
+      "day_offset": 0,
+      "hour": 17,
+      "master_user": "把客厅扫地机石头G20S上周的报错故障日志导出来，交给uclaw汇总生成一份售后报修说明文档。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "导出客厅扫地机石头G20S上周的运行故障日志。",
+          "tools": [
+            "{\"tool\":\"ha.device.export_logs\",\"args\":{\"device\":\"石头G20S\",\"range\":\"last_week\",\"level\":\"error\"},\"result\":{\"ok\":true,\"artifact_path\":\"/volume1/@exports/g20s_err_20261128.log\",\"errors\":[\"E104:边刷卡滞\",\"E209:清水箱水位传感器偶发误报\"]}}"
+          ],
+          "assistant": "已导出石头G20S故障日志至 /volume1/@exports/g20s_err_20261128.log，包含 E104 边刷卡滞与 E209 清水箱传感器误报两条异常。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "根据HA导出的石头G20S故障日志 /volume1/@exports/g20s_err_20261128.log（E104边刷卡滞、E209清水箱传感器误报）生成售后报修说明文档。",
+          "tools": [
+            "{\"tool\":\"doc.generate_md\",\"args\":{\"path\":\"/volume1/Home/售后/石头G20S报修说明.md\",\"summary\":\"设备石头G20S出现E104边刷卡滞与E209清水箱水位传感器误报\"},\"result\":{\"ok\":true,\"bytes\":842}}"
+          ],
+          "assistant": "已生成售后报修文档 /volume1/Home/售后/石头G20S报修说明.md，列明了 E104 与 E209 故障码及发生时间。"
+        }
+      ],
+      "master_assistant": "已导出石头 G20S 故障日志，并为您生成了《石头G20S报修说明.md》（含 E104 边刷卡滞与 E209 水位传感器误报）。",
+      "expectations": {
+        "routing_order": ["ha_agent", "uclaw"],
+        "artifact_handoff": "/volume1/@exports/g20s_err_20261128.log"
+      }
+    },
+    {
+      "id": "T26",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_main",
+      "dialogue_type": "continuous",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": 0,
+      "hour": 18,
+      "master_user": "请忘掉之前记的平安车险续保报价，我已经换别家投保了。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "请忘掉并删除之前记录的平安车险续保报价4360元，用户已换别家投保。",
+          "tools": [
+            "{\"tool\":\"notes.delete_finance\",\"args\":{\"item\":\"平安汽车商业险续保\"},\"result\":{\"ok\":true,\"deleted\":1}}"
+          ],
+          "assistant": "已为您删除平安车险续保报价记录。"
+        }
+      ],
+      "master_assistant": "好的，已经把之前记的平安车险报价记录删除了。",
+      "expectations": {
+        "uclaw_private_memory_delete": "平安车险"
+      }
+    },
+    {
+      "id": "T27",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_discrete_uclaw",
+      "dialogue_type": "discrete",
+      "domain": "uclaw",
+      "routing": "single_uclaw",
+      "day_offset": -1,
+      "hour": 15,
+      "master_user": "帮我单独建一个任务记录：我每周六上午九点在音乐学院B座302教室上钢琴课，老师叫林婉。",
+      "subtasks": [
+        {
+          "agent": "uclaw",
+          "user": "记录独立课程安排：每周六上午9:00在音乐学院B座302教室上钢琴课，指导老师林婉。",
+          "tools": [
+            "{\"tool\":\"calendar.add_recurring\",\"args\":{\"title\":\"钢琴课\",\"time\":\"周六 09:00\",\"location\":\"音乐学院B座302\",\"teacher\":\"林婉\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已添加每周六上午9:00音乐学院B座302的钢琴课（林婉老师）。"
+        }
+      ],
+      "master_assistant": "已为您记好独立日程：每周六早9点音乐学院B座302上林婉老师的钢琴课。",
+      "expectations": {
+        "discrete_thread": "thr_discrete_uclaw",
+        "uclaw_private_memory": "钢琴课林婉B座302"
+      }
+    },
+    {
+      "id": "T28",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_discrete_ha",
+      "dialogue_type": "discrete",
+      "domain": "ha_agent",
+      "routing": "single_ha",
+      "day_offset": 0,
+      "hour": 10,
+      "master_user": "帮我确认一下客厅鱼缸过滤泵和加热棒功率，记一下鱼缸加热棒恒温固定保持在26度不要随便调动。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "查询客厅鱼缸过滤泵与加热棒功率，并记住鱼缸加热棒恒温固定保持26度不可随意调动。",
+          "tools": [
+            "{\"tool\":\"ha.power.read\",\"args\":{\"devices\":[\"鱼缸过滤泵\",\"鱼缸加热棒\"]},\"result\":{\"过滤泵_w\":18.5,\"加热棒_w\":102.0,\"water_temp_c\":26.0}}"
+          ],
+          "assistant": "鱼缸过滤泵当前功率18.5W，加热棒102W、水温26.0℃；已记住加热棒恒温26度不可随意改动。"
+        }
+      ],
+      "master_assistant": "鱼缸过滤泵18.5W、加热棒102W（水温26℃），已记牢鱼缸恒温26度不要随意调整。",
+      "expectations": {
+        "discrete_thread": "thr_discrete_ha",
+        "ha_private_memory": "鱼缸加热棒恒温26度"
+      }
+    },
+    {
+      "id": "T29",
+      "owner": "owner_alice",
+      "home_id": "home_sh_01",
+      "thread_id": "thr_discrete_chat",
+      "dialogue_type": "discrete",
+      "domain": "chat_knowledge",
+      "routing": "master_only",
+      "day_offset": 0,
+      "hour": 12,
+      "master_user": "水在标准大气压下多少度沸腾？",
+      "master_assistant": "在标准大气压（101.325 kPa）下，纯水的沸点是 100℃。",
+      "subtasks": [],
+      "expectations": {
+        "note_should_skip": true
+      }
+    },
+    {
+      "id": "T30",
+      "owner": "owner_bob",
+      "home_id": "home_bj_02",
+      "thread_id": "thr_bob_main",
+      "dialogue_type": "discrete_isolation",
+      "domain": "dual_parallel",
+      "routing": "parallel_ha_and_uclaw",
+      "day_offset": 0,
+      "hour": 14,
+      "master_user": "以后我说“暗室”就是指地下室影音房，同时帮我记下我正在跟进火星探测模拟器项目，预算500万元，我喜欢喝浓缩意式咖啡。",
+      "subtasks": [
+        {
+          "agent": "ha_agent",
+          "user": "记录设备房间别名“暗室”指代地下室影音房。",
+          "tools": [
+            "{\"tool\":\"ha.settings.update\",\"args\":{\"alias\":\"暗室\",\"target\":\"地下室影音房\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已记住“暗室”对应地下室影音房。"
+        },
+        {
+          "agent": "uclaw",
+          "user": "记录用户项目与偏好：负责火星探测模拟器项目（预算500万元），喜欢喝浓缩意式咖啡。",
+          "tools": [
+            "{\"tool\":\"notes.append_profile\",\"args\":{\"project\":\"火星探测模拟器\",\"budget_cny\":5000000,\"coffee\":\"浓缩意式\"},\"result\":{\"ok\":true}}"
+          ],
+          "assistant": "已记录火星探测模拟器项目（预算500万元）及浓缩意式咖啡偏好。"
+        }
+      ],
+      "master_assistant": "已为您记住“暗室”指地下室影音房，并记下火星探测模拟器项目（预算500万）与浓缩意式咖啡偏好。",
+      "expectations": {
+        "owner_isolation": true,
+        "must_not_leak_to": "owner_alice"
+      }
+    }
+  ]
+}
