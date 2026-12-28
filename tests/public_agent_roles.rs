@@ -14,7 +14,6 @@ fn scope(agent: &str, thread: &str) -> Scope {
 }
 
 fn message(turn: &str, ordinal: u32, role: Role, content: &str) -> MessageInput {
-    let final_message = role == Role::Assistant;
     MessageInput {
         message_id: format!("{turn}-{ordinal}"),
         turn_id: turn.into(),
@@ -22,7 +21,6 @@ fn message(turn: &str, ordinal: u32, role: Role, content: &str) -> MessageInput 
         role,
         content: content.into(),
         lang: "zh-Hans".into(),
-        final_message,
     }
 }
 
@@ -155,6 +153,9 @@ async fn master_agent_is_an_independent_private_memory_partition() {
         evidence: "我是 Master Agent".into(),
         recall_triggers: vec!["助手身份".into()],
         usage: Default::default(),
+        namespace: String::new(),
+        memory_key: String::new(),
+        row_revision: 1,
     };
     store
         .finish_job(
@@ -164,6 +165,7 @@ async fn master_agent_is_an_independent_private_memory_partition() {
                     revision: 0,
                     changes_since_review: 0,
                     entries: vec![entry],
+                    ..Default::default()
                 }),
                 memory_extracted: true,
                 ..Default::default()

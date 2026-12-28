@@ -19,6 +19,9 @@ fn item(id: &str, text: &str, count: u64, last: i64) -> MemoryEntry {
             access_count: count,
             ..Default::default()
         },
+        namespace: String::new(),
+        memory_key: String::new(),
+        row_revision: 1,
     }
 }
 
@@ -97,21 +100,31 @@ fn trigger_absence_check_is_case_insensitive() {
 }
 
 #[test]
-fn usage_score_has_a_time_floor_and_frequency_saturation() {
+fn usage_score_has_smooth_decay_baseline_and_frequency_saturation() {
     let mut recent = item("recent", "事实", 1, 1);
     let mut old = recent.clone();
     old.id = "old".into();
     old.last_accessed_at_ms = 180 * 86_400_000;
     let now = 180 * 86_400_000;
-    let floor = memory::score(&old, now + 365 * 86_400_000);
-    assert!(floor >= 0.25);
+    let at_60d = memory::score(&old, now + 60 * 86_400_000);
+    let at_180d = memory::score(&old, now + 180 * 86_400_000);
+    let at_365d = memory::score(&old, now + 365 * 86_400_000);
+    assert!(at_60d > at_180d);
+    assert!(at_180d > at_365d);
+    assert!(at_365d > memory::SCORE_BASELINE);
+    recent.last_accessed_at_ms = now;
     recent.usage.access_count = 10_000;
     let high = memory::score(&recent, now);
-    assert!(high < 4.1);
+    assert!(high <= memory::SCORE_MAX + 1e-9);
+    assert!(high > 1.99);
+
+    let mut confirmed = old.clone();
+    confirmed.usage.last_confirmed_at_ms = Some(now + 180 * 86_400_000);
+    assert!(memory::score(&confirmed, now + 180 * 86_400_000) >= 0.99);
 }
 
 #[test]
-fn recall_combines_twenty_lexical_and_ten_distinct_usage_candidates() {
+fn recall_combines_twelve_lexical_and_capped_three_usage_candidates() {
     let entries = (0..50)
         .map(|n| {
             item(
@@ -127,32 +140,35 @@ fn recall_combines_twenty_lexical_and_ten_distinct_usage_candidates() {
         })
         .collect::<Vec<_>>();
     let candidates = retrieval::candidates("bicycle receipt", &entries, 1);
-    assert_eq!(candidates.len(), 30);
+    assert_eq!(candidates.len(), 15);
     assert_eq!(
         candidates
             .iter()
             .filter(|m| m.text.contains("bicycle"))
             .count(),
-        20
+        12
     );
     let unique = candidates
         .iter()
         .map(|m| &m.id)
         .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(unique.len(), 30);
+    assert_eq!(unique.len(), 15);
+
+    let zero_lexical = retrieval::candidates("quantum astronaut", &entries, 1);
+    assert_eq!(zero_lexical.len(), 3);
 }
 
 #[test]
-fn capacity_is_two_hundred_memories_not_a_two_kib_window() {
+fn capacity_has_no_two_hundred_item_truncation_cap() {
     let mut snapshot = MemorySnapshot {
-        entries: (0..201)
+        entries: (0..250)
             .map(|n| item(&format!("m{n:03}"), &"内容".repeat(40), n + 1, 1))
             .collect(),
         ..Default::default()
     };
     memory::enforce_at(&mut snapshot, 1);
-    assert_eq!(snapshot.entries.len(), MEMORY_ITEMS);
-    assert!(!snapshot.entries.iter().any(|m| m.id == "m000"));
+    assert_eq!(snapshot.entries.len(), 250);
+    assert!(snapshot.entries.iter().any(|m| m.id == "m000"));
     assert!(snapshot.entries.iter().map(|m| m.text.len()).sum::<usize>() > 2048);
 }
 
@@ -169,7 +185,6 @@ fn corpus_wide_metadata_words_cannot_create_a_fallback_answer() {
         })
         .collect::<Vec<_>>();
     assert!(retrieval::rank("我的保险合同编号是什么", &entries, true, 1, 5).is_empty());
-    // A distinguishing entity remains retrievable in the same large corpus.
     let mut entries = entries;
     entries[10].text = "用户保险合同编号 AX876".into();
     let result = retrieval::rank("保险合同编号", &entries, true, 1, 5);
@@ -178,7 +193,7 @@ fn corpus_wide_metadata_words_cannot_create_a_fallback_answer() {
 }
 
 #[test]
-fn score_capacity_matches_full_order_after_hundreds_of_writes() {
+fn hundreds_of_writes_are_all_retained_in_deterministic_id_order() {
     let now = 200 * 86_400_000;
     let all = (0..350)
         .map(|i| {
@@ -191,15 +206,13 @@ fn score_capacity_matches_full_order_after_hundreds_of_writes() {
         })
         .collect::<Vec<_>>();
     let mut expected = all.clone();
-    expected.sort_by(|a, b| memory::compare(b, a, now));
-    expected.truncate(200);
     expected.sort_by(|a, b| a.id.cmp(&b.id));
     let mut snapshot = MemorySnapshot::default();
     for entry in all {
         snapshot.entries.push(entry);
         memory::enforce_at(&mut snapshot, now);
-        assert!(snapshot.entries.len() <= 200);
     }
+    assert_eq!(snapshot.entries.len(), 350);
     assert_eq!(snapshot.entries, expected);
 }
 
@@ -215,4 +228,313 @@ fn shared_subject_prefix_is_not_an_anchor_for_destructive_cleanup() {
         0
     ));
     assert!(retrieval::has_partition_anchor("用户相机资料", &entries, 1));
+}
+
+#[test]
+fn retention_tier_ranks_allergy_and_fresh_memories_without_truncating() {
+    let now = 200 * 86_400_000;
+    let mut snapshot = MemorySnapshot::default();
+    for i in 0..200 {
+        snapshot.entries.push(item(
+            &format!("hot_{i:03}"),
+            &format!("普通日常偏好编号{i}"),
+            50,
+            now - 10 * 86_400_000,
+        ));
+    }
+    let mut allergy = item("allergy_old", "女儿对花生严重过敏", 1, now - 180 * 86_400_000);
+    allergy.created_at_ms = now - 180 * 86_400_000;
+    let mut brand_new = item("brand_new", "刚买的新咖啡机型号是飞利浦5400", 1, now);
+    brand_new.created_at_ms = now;
+    assert!(memory::retention_tier(&allergy, now) > memory::retention_tier(&brand_new, now));
+    assert!(memory::retention_tier(&brand_new, now) > memory::retention_tier(&snapshot.entries[0], now));
+    snapshot.entries.push(allergy);
+    snapshot.entries.push(brand_new);
+
+    memory::enforce_at(&mut snapshot, now);
+    assert_eq!(snapshot.entries.len(), 202);
+    assert!(snapshot.entries.iter().any(|m| m.id == "allergy_old"));
+    assert!(snapshot.entries.iter().any(|m| m.id == "brand_new"));
+}
+
+#[test]
+fn bounded_multiplicative_fallback_prevents_hot_trigger_override_and_max_decay_jitter() {
+    let now = 200 * 86_400_000;
+    let mut entries = (0..18)
+        .map(|i| item(&format!("pad_{i}"), &format!("常规家庭记录第{i}条"), 1, now - 90 * 86_400_000))
+        .collect::<Vec<_>>();
+    let cold_body = item("cold_body", "用户住在杭州西湖区文三路", 1, now - 180 * 86_400_000);
+    let mut hot_trigger = item("hot_trigger", "用户周末喜欢去西湖骑行", 100, now);
+    hot_trigger.recall_triggers = vec!["杭州".into()];
+    entries.push(cold_body);
+    entries.push(hot_trigger);
+
+    let ranked = retrieval::rank("杭州", &entries, true, now, 5);
+    assert_eq!(ranked[0].id, "cold_body");
+
+    let mut jitter_entries = entries.clone();
+    let mut noisy_hot = item("noisy_hot", "无关记录提到一点点东西", 10_000, now);
+    noisy_hot.recall_triggers = vec!["杭州".into()];
+    jitter_entries.push(noisy_hot);
+    let ranked_with_noisy = retrieval::rank("杭州", &jitter_entries, true, now, 5);
+    assert_eq!(ranked_with_noisy[0].id, "cold_body");
+}
+
+#[test]
+fn sanitize_triggers_splits_delimiter_packed_items_and_deduplicates() {
+    let text = "Ich hole jedes Wochenende morgens Vollkorn-Sauerteigbrot beim Eckbäcker.";
+    let sanitized = retrieval::sanitize_triggers(
+        text,
+        &[
+            "Brot,Einkauf,Wochenende,Morgen,Bäckerei".into(),
+            "Frühstück；Gebäck、Einkauf".into(),
+        ],
+    );
+    assert_eq!(
+        sanitized,
+        vec!["Einkauf", "Bäckerei", "Frühstück", "Gebäck"]
+    );
+}
+
+#[test]
+fn partial_retraction_guard_rejects_whole_delete_and_allows_single_fact_delete() {
+    use agent_session_service::{lifecycle::admit_extraction, shared::Policy};
+    use serde_json::json;
+
+    let policy = Policy::defaults().unwrap();
+    let make_snap = |user_msg: &str, lang: &str, existing_text: &str| {
+        let mut entry = item("m_old", existing_text, 1, 1000);
+        entry.recall_triggers = vec!["hobby".into()];
+        let private = MemorySnapshot {
+            revision: 1,
+            entries: vec![entry],
+            ..Default::default()
+        };
+        JobSnapshot {
+            dream: Default::default(),
+            job: Job {
+                id: 1,
+                message_seq: 1,
+                scope: Scope {
+                    owner_id: "usr:test".into(),
+                    home_id: "home:test".into(),
+                    thread_id: "t1".into(),
+                    agent_id: "uclaw".into(),
+                },
+                turn_id: "turn1".into(),
+                kind: "memory".into(),
+                generation: 1,
+                attempts: 1,
+            },
+            turn: Turn {
+                turn_id: "turn1".into(),
+                completed_at_ms: 1000,
+                messages: vec![Message {
+                    seq: 1,
+                    memory_extracted: false,
+                    created_at_ms: 1000,
+                    input: MessageInput {
+                        message_id: "m1".into(),
+                        turn_id: "turn1".into(),
+                        ordinal: 0,
+                        role: Role::User,
+                        content: user_msg.into(),
+                        lang: lang.into(),
+                    },
+                }],
+            },
+            recent_turns: vec![],
+            summary: Summary::default(),
+            shared: vec![],
+            private,
+        }
+    };
+
+    let compound_cases = [
+        ("时间太紧了，油画班我已经退掉了，不学油画了。", "zh-Hans", "用户平时周末练习油画，自学德语"),
+        ("I completely gave up restoring vintage watches.", "en", "User restores vintage watches and practices calligraphy in free time"),
+        ("Ich sammle keine Schallplatten mehr.", "de", "Benutzer schnitzt Holzfiguren und sammelt alte Schallplatten."),
+        ("J'ai arrêté l'apiculture définitivement.", "fr", "L'utilisateur pratique l'apiculture amateur et restaure des vélos anciens."),
+        ("Ho venduto tutti i modellini di treni.", "it", "L'utente costruisce modellini di treni e studia astronomia nel tempo libero."),
+        ("Vendí el acordeón y dejé de tocarlo.", "es", "Usuario toca el acordeón por las noches y traduce poesía portuguesa."),
+    ];
+    for (msg, lang, old_text) in compound_cases {
+        let snap = make_snap(msg, lang, old_text);
+        let del_res = admit_extraction(
+            &snap,
+            json!({"private":[{"operation":"delete","target_ids":["m_old"],"text":"","recall_triggers":[],"validity_date":"","evidence":msg}]}),
+            &policy,
+        );
+        assert!(del_res.is_err(), "partial retraction delete must be rejected for {lang}");
+
+        let empty_upd_res = admit_extraction(
+            &snap,
+            json!({"private":[{"operation":"update","target_ids":["m_old"],"text":"","recall_triggers":[],"validity_date":"","evidence":msg}]}),
+            &policy,
+        );
+        assert!(empty_upd_res.is_err(), "partial retraction empty update must be rejected for {lang}");
+    }
+
+    let forget_partial_snap = make_snap(
+        "请忘掉我报名周末油画班的计划。",
+        "zh-Hans",
+        "用户打算报一个周末油画班，平时夜里也常喝浓茶",
+    );
+    let forget_upd = admit_extraction(
+        &forget_partial_snap,
+        json!({"private":[{"operation":"update","target_ids":["m_old"],"text":"用户平时夜里常喝浓茶","recall_triggers":["茶饮","晚间","饮品"],"validity_date":"","evidence":"请忘掉我报名周末油画班的计划"}]}),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(forget_upd.private.as_ref().unwrap().entries.len(), 1);
+    assert!(forget_upd.private.as_ref().unwrap().entries[0].text.contains("浓茶"));
+
+    let single_snap = make_snap(
+        "The neighborhood bike repair co-op shut down, so I stopped volunteering there on Tuesdays.",
+        "en",
+        "Every Tuesday at 6 PM user volunteers at the neighborhood bike repair co-op",
+    );
+    let single_del = admit_extraction(
+        &single_snap,
+        json!({"private":[{"operation":"delete","target_ids":["m_old"],"text":"","recall_triggers":[],"validity_date":"","evidence":"stopped volunteering there on Tuesdays"}]}),
+        &policy,
+    )
+    .unwrap();
+    assert!(single_del.private.as_ref().unwrap().entries.is_empty());
+}
+
+#[test]
+fn update_inherits_previous_triggers_across_single_multi_partial_existing_and_detachment() {
+    use agent_session_service::{lifecycle::admit_extraction, shared::Policy};
+    use serde_json::json;
+
+    let policy = Policy::defaults().unwrap();
+    let make_snap = |user_msg: &str, lang: &str, entries: Vec<MemoryEntry>| JobSnapshot {
+        dream: Default::default(),
+        job: Job {
+            id: 1,
+            message_seq: 1,
+            scope: Scope {
+                owner_id: "usr:test".into(),
+                home_id: "home:test".into(),
+                thread_id: "t1".into(),
+                agent_id: "uclaw".into(),
+            },
+            turn_id: "turn1".into(),
+            kind: "memory".into(),
+            generation: 1,
+            attempts: 1,
+        },
+        turn: Turn {
+            turn_id: "turn1".into(),
+            completed_at_ms: 2000,
+            messages: vec![Message {
+                seq: 1,
+                memory_extracted: false,
+                created_at_ms: 2000,
+                input: MessageInput {
+                    message_id: "m1".into(),
+                    turn_id: "turn1".into(),
+                    ordinal: 0,
+                    role: Role::User,
+                    content: user_msg.into(),
+                    lang: lang.into(),
+                },
+            }],
+        },
+        recent_turns: vec![],
+        summary: Summary::default(),
+        shared: vec![],
+        private: MemorySnapshot {
+            revision: 1,
+            entries,
+            ..Default::default()
+        },
+    };
+
+    let mut es_entry = item(
+        "m_es",
+        "Me llamo Diego Navarro, soy diseñador industrial y vivo en Valencia.",
+        2,
+        1000,
+    );
+    es_entry.recall_triggers = vec!["nombre".into(), "profesión".into(), "ubicación".into()];
+    let snap_single = make_snap("Me mudé a Sevilla.", "es", vec![es_entry]);
+    let res_single = admit_extraction(
+        &snap_single,
+        json!({"private":[{"operation":"update","target_ids":["m_es"],"text":"Me llamo Diego Navarro, soy diseñador industrial y vivo en Sevilla.","recall_triggers":["Sevilla"],"validity_date":"","evidence":"Me mudé a Sevilla."}]}),
+        &policy,
+    )
+    .unwrap();
+    let updated_es = &res_single.private.as_ref().unwrap().entries[0];
+    assert_eq!(
+        updated_es.recall_triggers,
+        vec!["nombre", "profesión", "ubicación"]
+    );
+
+    let mut e1 = item("m_1", "用户住杭州", 2, 1000);
+    e1.recall_triggers = vec!["城市".into(), "居住".into()];
+    let mut e2 = item("m_2", "用户是软件工程师", 2, 1000);
+    e2.recall_triggers = vec!["职业".into(), "工作".into()];
+    let snap_multi = make_snap("我在杭州做软件工程师，刚搬到西湖区。", "zh-Hans", vec![e1, e2]);
+    let res_multi = admit_extraction(
+        &snap_multi,
+        json!({"private":[{"operation":"update","target_ids":["m_1","m_2"],"text":"用户住杭州西湖区，是软件工程师","recall_triggers":[],"validity_date":"","evidence":"我在杭州做软件工程师，刚搬到西湖区。"}]}),
+        &policy,
+    )
+    .unwrap();
+    let merged_multi = &res_multi.private.as_ref().unwrap().entries[0];
+    assert_eq!(
+        merged_multi.recall_triggers,
+        vec!["城市", "居住", "职业", "工作"]
+    );
+
+    let mut partial = item("m_part", "用户平时周末练习油画，自学德语", 2, 1000);
+    partial.recall_triggers = vec!["油画班".into(), "绘画".into(), "外语".into(), "学习".into()];
+    let snap_partial = make_snap("时间太紧了，油画班我已经退掉了，不学油画了。", "zh-Hans", vec![partial]);
+    let res_partial = admit_extraction(
+        &snap_partial,
+        json!({"private":[{"operation":"update","target_ids":["m_part"],"text":"用户平时周末自学德语","recall_triggers":[],"validity_date":"","evidence":"油画班我已经退掉了"}]}),
+        &policy,
+    )
+    .unwrap();
+    let upd_partial = &res_partial.private.as_ref().unwrap().entries[0];
+    assert!(!upd_partial.recall_triggers.iter().any(|t| t.contains("油画")));
+    assert!(upd_partial.recall_triggers.contains(&"外语".to_owned()));
+    assert!(upd_partial.recall_triggers.contains(&"学习".to_owned()));
+
+    let mut src = item("m_src", "用户喜欢喝浅烘咖啡", 1, 1000);
+    src.recall_triggers = vec!["手冲".into()];
+    let mut dst = item("m_dst", "用户喜欢喝深烘咖啡", 3, 1500);
+    dst.recall_triggers = vec!["饮品".into(), "早晨".into()];
+    let snap_existing = make_snap("我其实喜欢喝深烘咖啡。", "zh-Hans", vec![src, dst]);
+    let res_existing = admit_extraction(
+        &snap_existing,
+        json!({"private":[{"operation":"update","target_ids":["m_src"],"text":"用户喜欢喝深烘咖啡","recall_triggers":[],"validity_date":"","evidence":"我其实喜欢喝深烘咖啡。"}]}),
+        &policy,
+    )
+    .unwrap();
+    let kept_dst = res_existing
+        .private
+        .as_ref()
+        .unwrap()
+        .entries
+        .iter()
+        .find(|e| e.id == "m_dst")
+        .unwrap();
+    assert_eq!(kept_dst.recall_triggers, vec!["手冲", "饮品", "早晨"]);
+
+    let mut perm = item("m_perm", "家里养了一只叫团子的橘猫", 2, 1000);
+    perm.recall_triggers = vec!["宠物".into(), "猫咪".into()];
+    let snap_detach = make_snap("明天要带团子去打疫苗。", "zh-Hans", vec![perm]);
+    let res_detach = admit_extraction(
+        &snap_detach,
+        json!({"private":[{"operation":"update","target_ids":["m_perm"],"text":"明天要带团子去打疫苗","recall_triggers":[],"validity_date":"2099/12/31","evidence":"明天要带团子去打疫苗。"}]}),
+        &policy,
+    )
+    .unwrap();
+    let entries_detach = &res_detach.private.as_ref().unwrap().entries;
+    assert_eq!(entries_detach.len(), 2);
+    let temp = entries_detach.iter().find(|e| !e.validity_date.is_empty()).unwrap();
+    assert!(temp.recall_triggers.is_empty());
 }

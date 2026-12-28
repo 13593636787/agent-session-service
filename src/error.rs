@@ -21,6 +21,8 @@ pub enum Error {
     Storage,
     #[error("model_unavailable")]
     Model,
+    #[error("model_circuit_open")]
+    CircuitOpen,
     #[error("deadline_exceeded")]
     Deadline,
     #[error("invalid_model_output")]
@@ -49,7 +51,9 @@ impl IntoResponse for Error {
             Self::Capacity => StatusCode::TOO_MANY_REQUESTS,
             Self::Deadline => StatusCode::GATEWAY_TIMEOUT,
             Self::Model | Self::ModelOutput => StatusCode::BAD_GATEWAY,
-            Self::Storage | Self::DependencyUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Storage | Self::DependencyUnavailable | Self::CircuitOpen => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
         };
         (status, Json(json!({"error":{"code":self.to_string()}}))).into_response()
     }

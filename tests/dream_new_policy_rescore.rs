@@ -55,6 +55,9 @@ fn memory_entry(value: &Value) -> MemoryEntry {
             .map(str::to_owned)
             .collect(),
         usage: MemoryUsage::default(),
+        namespace: String::new(),
+        memory_key: String::new(),
+        row_revision: 1,
     }
 }
 
@@ -74,6 +77,7 @@ fn snapshot(case: &Value) -> JobSnapshot {
                 Role::Assistant
             },
             content: message["content"].as_str().unwrap().into(),
+            created_at_ms: 0,
         })
         .collect::<Vec<_>>();
     let end_seq = messages.last().map_or(0, |message| message.seq);
@@ -109,12 +113,14 @@ fn snapshot(case: &Value) -> JobSnapshot {
                 .flatten()
                 .map(memory_entry)
                 .collect(),
+            ..Default::default()
         },
         dream: DreamDialoguePage {
             after_seq: 0,
             end_seq,
             through_seq: end_seq,
             messages,
+            last_dream_at_ms: 0,
         },
     }
 }

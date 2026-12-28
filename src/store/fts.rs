@@ -1,22 +1,10 @@
-//! Scoped Unicode bigram FTS5 prefilter for literal substring search over `private_messages`.
-//!
-//! SQLite's built-in `trigram` tokenizer cannot match 2-character CJK words (e.g. "预算", "会议").
-//! Instead, we index deduplicated 2-character alphanumeric/CJK bigrams with `unicode61
-//! remove_diacritics 0` alongside a hashed `scope_key` so FTS5 intersects directly within a
-//! single `(owner_id, home_id, thread_id, agent_id)` partition, while callers retain the exact
-//! `instr(content_folded, ?)` post-filter for 100% literal substring equivalence.
 use super::*;
+use crate::lang::Lang;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
-const MAX_BIGRAMS_PER_TERM: usize = 16;
-const MAX_BIGRAMS_PER_GROUP: usize = 32;
-
-fn is_fts_char(ch: char) -> bool {
-    ch.is_ascii_alphanumeric()
-        || ('\u{00c0}'..='\u{024f}').contains(&ch)
-        || ('\u{3400}'..='\u{9fff}').contains(&ch)
-}
+const MAX_TOKENS_PER_TERM: usize = 16;
+const MAX_TOKENS_PER_GROUP: usize = 32;
 
 pub(super) fn scope_key(owner_id: &str, home_id: &str, thread_id: &str, agent_id: &str) -> String {
     let mut hash = Sha256::new();
@@ -34,40 +22,15 @@ pub(super) fn scope_key(owner_id: &str, home_id: &str, thread_id: &str, agent_id
     key
 }
 
-fn collect_bigrams(text_folded: &str, cap: usize) -> Vec<String> {
-    let mut seen = BTreeSet::new();
-    let mut out = Vec::new();
-    let mut prev: Option<char> = None;
-    for ch in text_folded.chars() {
-        if is_fts_char(ch) {
-            if let Some(p) = prev {
-                let mut pair = String::with_capacity(p.len_utf8() + ch.len_utf8());
-                pair.push(p);
-                pair.push(ch);
-                if seen.insert(pair.clone()) {
-                    out.push(pair);
-                    if cap > 0 && out.len() >= cap {
-                        break;
-                    }
-                }
-            }
-            prev = Some(ch);
-        } else {
-            prev = None;
-        }
-    }
-    out
+pub(super) fn index_tokens(content: &str, lang: Option<Lang>) -> String {
+    crate::text_norm::fts_tokens(content, lang, 0).join(" ")
 }
 
-pub(super) fn index_bigrams(content_folded: &str) -> String {
-    collect_bigrams(content_folded, 0).join(" ")
-}
-
-/// Build an FTS5 `MATCH` expression scoped to `s` for OR-of-AND keyword groups.
-/// Returns `None` if any OR-group has no indexable bigrams (e.g. a 1-char CJK/ASCII
-/// keyword), so callers safely fall back to the indexed `instr()` scan with zero
-/// false negatives.
-pub(super) fn build_match_query(s: &Scope, groups: &[Vec<String>]) -> Option<String> {
+pub(super) fn build_match_query(
+    s: &Scope,
+    groups: &[Vec<String>],
+    lang: Option<Lang>,
+) -> Option<String> {
     if groups.is_empty() {
         return None;
     }
@@ -76,16 +39,15 @@ pub(super) fn build_match_query(s: &Scope, groups: &[Vec<String>]) -> Option<Str
         let mut group_seen = BTreeSet::new();
         let mut group_terms = Vec::new();
         for term in group {
-            let folded = term.to_lowercase();
-            for bg in collect_bigrams(&folded, MAX_BIGRAMS_PER_TERM) {
-                if group_seen.insert(bg.clone()) {
-                    group_terms.push(format!("\"{bg}\""));
-                    if group_terms.len() >= MAX_BIGRAMS_PER_GROUP {
+            for tok in crate::text_norm::fts_tokens(term, lang, MAX_TOKENS_PER_TERM) {
+                if group_seen.insert(tok.clone()) {
+                    group_terms.push(format!("\"{tok}\""));
+                    if group_terms.len() >= MAX_TOKENS_PER_GROUP {
                         break;
                     }
                 }
             }
-            if group_terms.len() >= MAX_BIGRAMS_PER_GROUP {
+            if group_terms.len() >= MAX_TOKENS_PER_GROUP {
                 break;
             }
         }
@@ -101,19 +63,20 @@ pub(super) fn build_match_query(s: &Scope, groups: &[Vec<String>]) -> Option<Str
     ))
 }
 
-/// Build an FTS5 `MATCH` expression scoped to `s` using OR over deduplicated
-/// query bigrams for BM25-ranked fallback retrieval.
-pub(super) fn build_fallback_match_query(s: &Scope, terms: &[String]) -> Option<String> {
+pub(super) fn build_fallback_match_query(
+    s: &Scope,
+    terms: &[String],
+    lang: Option<Lang>,
+) -> Option<String> {
     if terms.is_empty() {
         return None;
     }
     let mut seen = BTreeSet::new();
     let mut quoted = Vec::new();
     for term in terms {
-        let folded = term.to_lowercase();
-        for bg in collect_bigrams(&folded, MAX_BIGRAMS_PER_TERM) {
-            if seen.insert(bg.clone()) {
-                quoted.push(format!("\"{bg}\""));
+        for tok in crate::text_norm::fts_tokens(term, lang, MAX_TOKENS_PER_TERM) {
+            if seen.insert(tok.clone()) {
+                quoted.push(format!("\"{tok}\""));
                 if quoted.len() >= 64 {
                     break;
                 }
@@ -133,14 +96,122 @@ pub(super) fn build_fallback_match_query(s: &Scope, terms: &[String]) -> Option<
     ))
 }
 
-pub(super) fn insert(tx: &Connection, seq: i64, s: &Scope, content_folded: &str) -> Result<()> {
+pub(super) fn insert(
+    tx: &Connection,
+    seq: i64,
+    s: &Scope,
+    content: &str,
+    lang: Option<Lang>,
+) -> Result<()> {
     let sk = scope_key(&s.owner_id, &s.home_id, &s.thread_id, &s.agent_id);
-    let bigrams = index_bigrams(content_folded);
+    let tokens = index_tokens(content, lang);
     tx.execute(
         "INSERT OR REPLACE INTO private_messages_fts(rowid, scope_key, bigrams) VALUES(?1, ?2, ?3)",
-        params![seq, sk, bigrams],
+        params![seq, sk, tokens],
     )?;
     Ok(())
+}
+
+pub(super) fn private_memory_scope_key(owner_id: &str, home_id: &str, agent_id: &str) -> String {
+    let mut hash = Sha256::new();
+    for part in [owner_id, home_id, agent_id] {
+        hash.update((part.len() as u64).to_be_bytes());
+        hash.update(part.as_bytes());
+    }
+    let digest = hash.finalize();
+    let mut key = String::with_capacity(35);
+    key.push_str("pm_");
+    for byte in &digest[..16] {
+        use std::fmt::Write as _;
+        let _ = write!(&mut key, "{byte:02x}");
+    }
+    key
+}
+
+fn memory_field_tokens(text: &str) -> String {
+    if text.trim().is_empty() {
+        return String::new();
+    }
+    let detected = crate::lang::detect_text_lang(text);
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for tok in crate::text_norm::fts_tokens(text, detected, 0) {
+        if seen.insert(tok.clone()) {
+            out.push(tok);
+        }
+    }
+    if detected.is_some() {
+        for tok in crate::text_norm::fts_tokens(text, None, 0) {
+            if seen.insert(tok.clone()) {
+                out.push(tok);
+            }
+        }
+    }
+    out.join(" ")
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn upsert_private_memory(
+    tx: &Connection,
+    rowid: i64,
+    owner_id: &str,
+    home_id: &str,
+    agent_id: &str,
+    text: &str,
+    recall_triggers: &[String],
+    memory_key: &str,
+) -> Result<()> {
+    let sk = private_memory_scope_key(owner_id, home_id, agent_id);
+    let text_toks = memory_field_tokens(text);
+    let trig_joined = recall_triggers.join(" ");
+    let trig_toks = memory_field_tokens(&trig_joined);
+    let key_toks = memory_field_tokens(memory_key);
+    tx.execute(
+        "INSERT OR REPLACE INTO private_memories_fts(rowid, scope_key, text_tokens, trigger_tokens, key_tokens) VALUES(?1, ?2, ?3, ?4, ?5)",
+        params![rowid, sk, text_toks, trig_toks, key_toks],
+    )?;
+    Ok(())
+}
+
+pub(super) fn build_private_memory_match_query(
+    owner_id: &str,
+    home_id: &str,
+    agent_id: &str,
+    queries: &[&str],
+    lang: Option<Lang>,
+) -> Option<String> {
+    let mut seen = BTreeSet::new();
+    let mut quoted = Vec::new();
+    for raw in queries {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        for candidate_lang in [lang, None] {
+            for tok in crate::text_norm::fts_tokens(trimmed, candidate_lang, 48) {
+                if seen.insert(tok.clone()) {
+                    quoted.push(format!("\"{tok}\""));
+                    if quoted.len() >= 96 {
+                        break;
+                    }
+                }
+            }
+            if quoted.len() >= 96 {
+                break;
+            }
+        }
+        if quoted.len() >= 96 {
+            break;
+        }
+    }
+    if quoted.is_empty() {
+        return None;
+    }
+    let sk = private_memory_scope_key(owner_id, home_id, agent_id);
+    Some(format!(
+        "scope_key:\"{sk}\" AND {{text_tokens trigger_tokens key_tokens}}:({})",
+        quoted.join(" OR ")
+    ))
 }
 
 #[cfg(test)]
@@ -163,22 +234,22 @@ mod tests {
             thread_id: "thr".into(),
             agent_id: "uclaw".into(),
         };
-        let bg = index_bigrams("净水器滤芯型号 mro-800g straße über");
-        assert!(bg.contains("净水"));
-        assert!(bg.contains("水器"));
-        assert!(bg.contains("mr"));
-        assert!(bg.contains("80"));
-        assert!(bg.contains("aß"));
-        assert!(bg.contains("üb"));
+        let zh_de = index_tokens("净水器滤芯型号 mro-800g straße münchen", Some(Lang::De));
+        assert!(zh_de.contains("净水"));
+        assert!(zh_de.contains("水器"));
+        assert!(zh_de.contains("mro"));
+        assert!(zh_de.contains("800g"));
+        assert!(zh_de.contains("mro800g"));
+        assert!(zh_de.contains("strass"));
+        assert!(zh_de.contains("munch"));
+        assert!(!zh_de.split_whitespace().any(|t| t == "mr" || t == "aß"));
 
-        // Operator words like "or"/"and" are quoted so FTS5 treats them as literal tokens.
-        let q = build_match_query(&scope, &[vec!["or".into(), "预算".into()]]).unwrap();
+        let q = build_match_query(&scope, &[vec!["or".into(), "预算".into()]], None).unwrap();
         assert!(q.contains("\"or\""));
         assert!(q.contains("\"预算\""));
 
-        // Any OR-group without bigrams (e.g. 1-char keyword) safely returns None -> instr fallback.
-        assert!(build_match_query(&scope, &[vec!["灯".into()]]).is_none());
-        assert!(build_match_query(&scope, &[vec!["预算".into()], vec!["灯".into()]]).is_none());
+        assert!(build_match_query(&scope, &[vec!["灯".into()]], None).is_none());
+        assert!(build_match_query(&scope, &[vec!["预算".into()], vec!["灯".into()]], None).is_none());
     }
 
     #[test]
@@ -186,7 +257,6 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(include_str!("../schema.sql")).unwrap();
 
-        // 1. private/search via FTS5 drives the outer loop, then PK lookup on `m` and `t`
         let plan_fts = explain(
             &conn,
             "SELECT m.turn_id
@@ -208,16 +278,15 @@ mod tests {
             "private_messages must use PK lookup from FTS5 rowid: {plan_fts:?}"
         );
 
-        // 2. turns recent lookup uses partial covering index without temp B-tree sort
         let plan_turns = explain(
             &conn,
             "SELECT turn_id FROM turns
              WHERE owner_id='o' AND home_id='h' AND thread_id='t' AND agent_id='uclaw'
-               AND completed_at_ms IS NOT NULL AND last_seq<999
-             ORDER BY created_at_ms DESC, last_seq DESC LIMIT 5",
+               AND completed_at_ms IS NOT NULL AND +last_seq<999
+             ORDER BY completed_at_ms DESC, last_seq DESC LIMIT 5",
         );
         assert!(
-            plan_turns.iter().any(|p| p.contains("turns_recent_created")),
+            plan_turns.iter().any(|p| p.contains("turns_recent")),
             "{plan_turns:?}"
         );
         assert!(
@@ -225,20 +294,35 @@ mod tests {
             "{plan_turns:?}"
         );
 
-        // 3. public_recent uses covering partial index `public_final_recent` without temp B-tree sort
         let plan_pub = explain(
             &conn,
             "SELECT turn_id FROM public_messages
-             WHERE owner_id='o' AND home_id='h' AND thread_id='t' AND final_message=1 AND +seq<999
+             WHERE owner_id='o' AND home_id='h' AND thread_id='t' AND role='assistant' AND +seq<999
              ORDER BY created_at_ms DESC, seq DESC LIMIT 5",
         );
         assert!(
-            plan_pub.iter().any(|p| p.contains("public_final_recent")),
+            plan_pub.iter().any(|p| p.contains("public_role_recent")),
             "{plan_pub:?}"
         );
         assert!(
             !plan_pub.iter().any(|p| p.contains("TEMP B-TREE")),
             "{plan_pub:?}"
+        );
+        let plan_priv_recent = explain(
+            &conn,
+            "SELECT seq, turn_id FROM private_messages
+             WHERE owner_id='o' AND home_id='h' AND thread_id='t' AND agent_id='uclaw' AND role='assistant' AND +seq<999
+             ORDER BY created_at_ms DESC, seq DESC LIMIT 5",
+        );
+        assert!(
+            plan_priv_recent
+                .iter()
+                .any(|p| p.contains("private_role_recent")),
+            "{plan_priv_recent:?}"
+        );
+        assert!(
+            !plan_priv_recent.iter().any(|p| p.contains("TEMP B-TREE")),
+            "{plan_priv_recent:?}"
         );
         let plan_pub_msgs = explain(
             &conn,
@@ -251,7 +335,44 @@ mod tests {
             "{plan_pub_msgs:?}"
         );
 
-        // 4. dream::page uses public_dream & private_dream
+        let plan_same_turn_user = explain(
+            &conn,
+            "SELECT EXISTS(SELECT 1 FROM private_messages
+             WHERE owner_id='o' AND home_id='h' AND thread_id='t' AND agent_id='uclaw'
+               AND turn_id='t1' AND +role='user')",
+        );
+        assert!(
+            !plan_same_turn_user
+                .iter()
+                .any(|p| p.contains("private_role_seq")),
+            "same-turn user check must not scan private_role_seq: {plan_same_turn_user:?}"
+        );
+        assert!(
+            plan_same_turn_user
+                .iter()
+                .any(|p| p.contains("sqlite_autoindex_private_messages")),
+            "same-turn user check must use turn_id unique index: {plan_same_turn_user:?}"
+        );
+
+        let plan_latest_turn_user = explain(
+            &conn,
+            "SELECT max(+seq) FROM private_messages
+             WHERE owner_id='o' AND home_id='h' AND thread_id='t' AND agent_id='uclaw'
+               AND turn_id='t1' AND +role='user'",
+        );
+        assert!(
+            !plan_latest_turn_user
+                .iter()
+                .any(|p| p.contains("private_role_seq")),
+            "latest-turn user lookup must not scan private_role_seq: {plan_latest_turn_user:?}"
+        );
+        assert!(
+            plan_latest_turn_user
+                .iter()
+                .any(|p| p.contains("sqlite_autoindex_private_messages")),
+            "latest-turn user lookup must use turn_id unique index: {plan_latest_turn_user:?}"
+        );
+
         let plan_dream = explain(
             &conn,
             "SELECT seq,thread_id,turn_id,role,content FROM (
@@ -271,7 +392,6 @@ mod tests {
         assert!(plan_dream.iter().any(|p| p.contains("public_dream")), "{plan_dream:?}");
         assert!(plan_dream.iter().any(|p| p.contains("private_dream")), "{plan_dream:?}");
 
-        // 5. jobs FK cascade & thread lookup use dedicated indexes
         let plan_fk = explain(&conn, "SELECT id FROM jobs WHERE message_seq=42");
         assert!(plan_fk.iter().any(|p| p.contains("jobs_message_seq")), "{plan_fk:?}");
         let plan_jobs = explain(
@@ -294,7 +414,6 @@ mod tests {
             thread_id: "thr_big".into(),
             agent_id: "uclaw".into(),
         };
-        // Seed 10,000 messages with inline FTS indexing (no startup backfill)
         {
             let tx = conn.transaction().unwrap();
             {
@@ -302,7 +421,7 @@ mod tests {
                     .prepare("INSERT INTO turns(owner_id,home_id,thread_id,agent_id,turn_id,created_at_ms,completed_at_ms,last_seq,next_ordinal) VALUES(?1,?2,?3,?4,?5,?6,?6,?7,1)")
                     .unwrap();
                 let mut ins_msg = tx
-                    .prepare("INSERT INTO private_messages(owner_id,home_id,thread_id,agent_id,turn_id,message_id,ordinal,role,content,content_folded,lang,final_message,created_at_ms) VALUES(?1,?2,?3,?4,?5,?6,0,'assistant',?7,?8,'zh-Hans',1,?9)")
+                    .prepare("INSERT INTO private_messages(owner_id,home_id,thread_id,agent_id,turn_id,message_id,ordinal,role,content,content_folded,lang,created_at_ms) VALUES(?1,?2,?3,?4,?5,?6,0,'assistant',?7,?8,'zh-Hans',?9)")
                     .unwrap();
                 for i in 0..10_000_i64 {
                     let tid = format!("t_{i:05}");
@@ -312,7 +431,7 @@ mod tests {
                         8765 => "Zahnarzttermin in der Hauptstraße übermorgen".to_owned(),
                         _ => format!("日常普通记录第{i}条：整理下载目录与天气温度巡检完成。"),
                     };
-                    let folded = content.to_lowercase();
+                    let folded = crate::text_norm::fold_for_search(&content);
                     let ts = 1_700_000_000_000 + i * 1000;
                     ins_turn
                         .execute(params![scope.owner_id, scope.home_id, scope.thread_id, scope.agent_id, tid, ts, i + 1])
@@ -321,7 +440,7 @@ mod tests {
                         .execute(params![scope.owner_id, scope.home_id, scope.thread_id, scope.agent_id, tid, mid, content, folded, ts])
                         .unwrap();
                     let seq = tx.last_insert_rowid();
-                    insert(&tx, seq, &scope, &folded).unwrap();
+                    insert(&tx, seq, &scope, &content, None).unwrap();
                 }
             }
             tx.commit().unwrap();
@@ -331,7 +450,6 @@ mod tests {
             .unwrap();
         assert_eq!(fts_count, 10_000);
 
-        // Exact Chinese + hyphenated + German searches hit via FTS5 in milliseconds
         let t0 = std::time::Instant::now();
         let hits_cn = queries::search_turns(
             &conn,
@@ -339,6 +457,7 @@ mod tests {
             &[(None, None)],
             &[vec!["净水器".into(), "mro-800g".into()]],
             10,
+            Some(Lang::ZhHans),
         )
         .unwrap();
         let elapsed_cn = t0.elapsed();
@@ -352,12 +471,12 @@ mod tests {
             &[(None, None)],
             &[vec!["hauptstraße".into(), "übermorgen".into()]],
             10,
+            Some(Lang::De),
         )
         .unwrap();
         assert_eq!(hits_de.len(), 1);
         assert_eq!(hits_de[0].turn_id, "t_08765");
 
-        // Deleting turns cascades to private_messages AND triggers cleanup of private_messages_fts
         conn.execute(
             "DELETE FROM turns WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",
             params![scope.owner_id, scope.home_id, scope.thread_id],
@@ -379,7 +498,6 @@ mod tests {
             thread_id: "thr_7000".into(),
             agent_id: "uclaw".into(),
         };
-        // Seed 3,500 completed turns (7,000 messages) where EVERY message matches "项目预算".
         {
             let tx = conn.transaction().unwrap();
             {
@@ -387,7 +505,7 @@ mod tests {
                     .prepare("INSERT INTO turns(owner_id,home_id,thread_id,agent_id,turn_id,created_at_ms,completed_at_ms,last_seq,next_ordinal) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,2)")
                     .unwrap();
                 let mut ins_msg = tx
-                    .prepare("INSERT INTO private_messages(owner_id,home_id,thread_id,agent_id,turn_id,message_id,ordinal,role,content,content_folded,lang,final_message,created_at_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'zh-Hans',?11,?12)")
+                    .prepare("INSERT INTO private_messages(owner_id,home_id,thread_id,agent_id,turn_id,message_id,ordinal,role,content,content_folded,lang,created_at_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'zh-Hans',?11)")
                     .unwrap();
                 for i in 0..3_500_i64 {
                     let tid = format!("t_{i:05}");
@@ -419,12 +537,11 @@ mod tests {
                             "user",
                             u_text,
                             u_text.to_lowercase(),
-                            0_i64,
                             ts_u
                         ])
                         .unwrap();
                     let seq_u = tx.last_insert_rowid();
-                    insert(&tx, seq_u, &scope, &u_text.to_lowercase()).unwrap();
+                    insert(&tx, seq_u, &scope, &u_text, Some(Lang::ZhHans)).unwrap();
                     ins_msg
                         .execute(params![
                             scope.owner_id,
@@ -437,18 +554,16 @@ mod tests {
                             "assistant",
                             a_text,
                             a_text.to_lowercase(),
-                            1_i64,
                             ts_a
                         ])
                         .unwrap();
                     let seq_a = tx.last_insert_rowid();
-                    insert(&tx, seq_a, &scope, &a_text.to_lowercase()).unwrap();
+                    insert(&tx, seq_a, &scope, &a_text, Some(Lang::ZhHans)).unwrap();
                 }
             }
             tx.commit().unwrap();
         }
 
-        // Model path: recency-first with streaming early-stop & SQL LIMIT must stay fast on 7,000 hits.
         let t_model = std::time::Instant::now();
         let model_hits = queries::search_turns(
             &conn,
@@ -456,6 +571,7 @@ mod tests {
             &[(None, None)],
             &[vec!["项目预算".into()]],
             11,
+            Some(Lang::ZhHans),
         )
         .unwrap();
         let elapsed_model = t_model.elapsed();
@@ -468,7 +584,6 @@ mod tests {
             "model search_turns too slow on 7000 hits: {elapsed_model:?}"
         );
 
-        // Fallback path: BM25 + dynamic LIMIT + streaming early-stop must also stay bounded and fast.
         let t_fb = std::time::Instant::now();
         let fb_hits = queries::search_turns_fts_bm25(
             &conn,
@@ -476,6 +591,7 @@ mod tests {
             &[(None, None)],
             &["项目预算".into()],
             11,
+            Some(Lang::ZhHans),
         )
         .unwrap();
         let elapsed_fb = t_fb.elapsed();

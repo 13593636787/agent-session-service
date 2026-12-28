@@ -4,17 +4,211 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub const WINDOW_BYTES: usize = 4096;
-pub const NOTE_REFINED_BYTES: usize = 200;
-// A maintenance pass checks the existing note before appending one line.
+pub const NOTE_REFINED_BYTES: usize = 320;
 pub const NOTE_STORAGE_BYTES: usize = WINDOW_BYTES + NOTE_REFINED_BYTES + 1;
-pub const MEMORY_ITEMS: usize = 200;
 pub const DREAM_CHANGE_THRESHOLD: u32 = 5;
+pub const DREAM_MIN_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
 pub const MEMORY_TEXT_BYTES: usize = 512;
+pub const MEMORY_TEXT_SOFT_BYTES: usize = 200;
+pub const EXPLICIT_PRIVATE_TEXT_BYTES: usize = 16 * 1024;
 pub const RECALL_TRIGGER_ITEMS: usize = 8;
 pub const RECALL_TRIGGER_BYTES: usize = 512;
 pub const RECALL_TRIGGER_TEXT_BYTES: usize = 64;
-/// Synthetic-test default only; production public ownership comes from `[[agents]].public_writer`.
 pub const DEFAULT_PUBLIC_AGENT: &str = "master-agent";
+pub const MAX_TURN_ID_BYTES: usize = 128;
+pub const MAX_MEMORY_ID_BYTES: usize = 128;
+pub const MAX_MESSAGE_ID_BYTES: usize = 256;
+pub const HOME_SHARED_OWNER: &str = "__home__";
+pub const MAX_BLOCKS_JSON_BYTES: usize = 256 * 1024;
+pub const MAX_PAYLOAD_JSON_BYTES: usize = 256 * 1024;
+pub const MAX_INPUT_SNAPSHOT_BYTES: usize = 64 * 1024;
+pub const MAX_EPHEMERAL_TTL_MS: i64 = 30 * 60 * 1000;
+pub const THREAD_PRIVATE_ENTRY_LIMIT: usize = 256;
+pub const EPHEMERAL_PRIVATE_ENTRY_LIMIT: usize = 32;
+pub const EPHEMERAL_ACTIVE_SESSIONS_LIMIT: usize = 64;
+pub const SHARED_TOMBSTONE_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1000;
+pub const SUPERSEDED_ENTRY_RETENTION_MS: i64 = 24 * 60 * 60 * 1000;
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum SubjectKind {
+    User,
+    DevicePublic,
+}
+
+impl SubjectKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::DevicePublic => "device_public",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "user" => Some(Self::User),
+            "device_public" => Some(Self::DevicePublic),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum SecurityTier {
+    Verified,
+    UnverifiedVoice,
+    DevicePublic,
+}
+
+impl SecurityTier {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Verified => "verified",
+            Self::UnverifiedVoice => "unverified_voice",
+            Self::DevicePublic => "device_public",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "verified" => Some(Self::Verified),
+            "unverified_voice" => Some(Self::UnverifiedVoice),
+            "device_public" => Some(Self::DevicePublic),
+            _ => None,
+        }
+    }
+
+    pub fn is_verified(self) -> bool {
+        matches!(self, Self::Verified)
+    }
+
+    pub fn allows_user_memories(self) -> bool {
+        matches!(self, Self::Verified)
+    }
+
+    pub fn allows_private_memories(self) -> bool {
+        matches!(self, Self::Verified)
+    }
+
+    pub fn allows_memory_writes(self) -> bool {
+        matches!(self, Self::Verified)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CallerPrincipal {
+    pub owner_id: String,
+    pub home_id: String,
+    pub agent_id: String,
+    pub subject_kind: SubjectKind,
+    pub security_tier: SecurityTier,
+}
+
+impl CallerPrincipal {
+    pub fn to_scope(&self, thread_id: String) -> Scope {
+        Scope {
+            owner_id: self.owner_id.clone(),
+            home_id: self.home_id.clone(),
+            thread_id,
+            agent_id: self.agent_id.clone(),
+        }
+    }
+}
+
+pub fn is_home_shared_category(category: &str) -> bool {
+    matches!(category, "device_aliases" | "clarification_defaults")
+}
+
+pub fn scope_type_for_category(category: &str) -> &'static str {
+    if is_home_shared_category(category) {
+        "home"
+    } else {
+        "user"
+    }
+}
+
+pub fn storage_owner_for_category<'a>(owner_id: &'a str, category: &str) -> &'a str {
+    if is_home_shared_category(category) {
+        HOME_SHARED_OWNER
+    } else {
+        owner_id
+    }
+}
+
+pub fn validate_device_principal(raw: &str) -> Result<(String, String)> {
+    if raw.len() > 256 || raw.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(Error::Forbidden);
+    }
+    let parts: Vec<&str> = raw.split(':').collect();
+    if parts.len() != 3 || parts[0] != "dev" {
+        return Err(Error::Forbidden);
+    }
+    let home = parts[1];
+    let sn = parts[2];
+    if home.is_empty() || home.len() > 128 || sn.is_empty() || sn.len() > 128 {
+        return Err(Error::Forbidden);
+    }
+    Ok((home.to_owned(), sn.to_owned()))
+}
+
+pub fn validate_ephemeral_session_id(raw: &str) -> Result<()> {
+    if raw.is_empty()
+        || raw.len() > 128
+        || raw
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == ':')
+    {
+        return Err(Error::Invalid("invalid_ephemeral_session_id"));
+    }
+    Ok(())
+}
+
+pub fn validate_kv_segment(raw: &str) -> Result<()> {
+    if raw.is_empty()
+        || raw.len() > 128
+        || raw == "."
+        || raw == ".."
+        || raw.chars().any(|c| c.is_control() || c == '/')
+        || raw.trim() != raw
+    {
+        return Err(Error::Invalid("invalid_memory_key"));
+    }
+    Ok(())
+}
+
+pub fn validate_subject_owner_id(raw: &str) -> Result<()> {
+    if raw.is_empty()
+        || raw.len() > 256
+        || raw == HOME_SHARED_OWNER
+        || raw.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(Error::Invalid("invalid_owner_id"));
+    }
+    if let Some(rest) = raw.strip_prefix("usr:") {
+        if rest.is_empty() || rest.contains(':') {
+            return Err(Error::Invalid("invalid_owner_id"));
+        }
+        return Ok(());
+    }
+    if raw.starts_with("dev:") {
+        validate_device_principal(raw).map_err(|_| Error::Invalid("invalid_owner_id"))?;
+        return Ok(());
+    }
+    Err(Error::Invalid("invalid_owner_id"))
+}
+
+pub fn validate_turn_id(turn_id: &str) -> Result<()> {
+    if turn_id.is_empty()
+        || turn_id.len() > MAX_TURN_ID_BYTES
+        || turn_id
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(Error::Invalid("invalid_turn_id"));
+    }
+    Ok(())
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(deny_unknown_fields)]
@@ -28,6 +222,9 @@ impl Scope {
     pub fn validate(&self) -> Result<()> {
         if self.agent_id == "master_agent" {
             return Err(Error::Invalid("retired_agent_identity"));
+        }
+        if self.owner_id == HOME_SHARED_OWNER {
+            return Err(Error::Invalid("reserved_owner_id"));
         }
         for value in [
             &self.owner_id,
@@ -58,27 +255,22 @@ pub struct MessageInput {
     pub ordinal: u32,
     pub role: Role,
     pub content: String,
-    /// Product language tag used to constrain every maintenance/recall model response.
-    #[serde(default = "default_lang")]
-    pub lang: String,
     #[serde(default)]
-    pub final_message: bool,
-}
-fn default_lang() -> String {
-    "zh-Hans".to_owned()
+    pub lang: String,
 }
 impl MessageInput {
     pub fn validate(&self) -> Result<()> {
-        for id in [&self.message_id, &self.turn_id] {
-            if id.is_empty() || id.len() > 128 || id.chars().any(char::is_control) {
-                return Err(Error::Invalid("invalid_message_id"));
-            }
+        if self.message_id.is_empty()
+            || self.message_id.len() > MAX_MESSAGE_ID_BYTES
+            || self.message_id.chars().any(char::is_control)
+        {
+            return Err(Error::Invalid("invalid_message_id"));
         }
+        validate_turn_id(&self.turn_id)?;
         if self.content.trim().is_empty()
             || self.content.len() > 16384
-            || !matches!(self.lang.as_str(), "zh-Hans" | "en" | "de")
             || self.lang.len() > 16
-            || (self.final_message && self.role != Role::Assistant)
+            || (!self.lang.trim().is_empty() && crate::lang::Lang::parse(&self.lang).is_none())
         {
             return Err(Error::Invalid("invalid_message"));
         }
@@ -114,6 +306,7 @@ pub struct Summary {
 pub struct NoteDocument {
     pub has_sections: bool,
     pub version: u32,
+    pub lang: String,
     pub summaries: Vec<NoteItem>,
     pub refined: Vec<NoteItem>,
     pub compression_count: u64,
@@ -147,6 +340,9 @@ pub struct SharedCategory {
 pub enum MemoryKind {
     Memory,
 }
+fn is_zero_i64(value: &i64) -> bool {
+    *value == 0
+}
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct MemoryEntry {
@@ -156,10 +352,8 @@ pub struct MemoryEntry {
     pub text: String,
     pub kind: MemoryKind,
     pub created_at_ms: i64,
-    /// Calendar date at which the memory was first persisted, formatted as YYYY/MM/DD.
     #[serde(default)]
     pub create_time: String,
-    /// Inclusive last valid calendar date, formatted as YYYY/MM/DD. Empty means no expiry.
     #[serde(default)]
     pub validity_date: String,
     pub updated_at_ms: i64,
@@ -172,6 +366,17 @@ pub struct MemoryEntry {
     pub evidence: String,
     #[serde(default, alias = "recall_trigger")]
     pub recall_triggers: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub namespace: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub memory_key: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub row_revision: i64,
+}
+impl MemoryEntry {
+    pub fn is_kv_entry(&self) -> bool {
+        !self.namespace.is_empty() || !self.memory_key.is_empty()
+    }
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
@@ -180,6 +385,12 @@ pub struct MemoryUsage {
     pub access_count: u64,
     pub last_recalled_at_ms: Option<i64>,
     pub recall_count: u64,
+    #[serde(default)]
+    pub last_confirmed_at_ms: Option<i64>,
+    #[serde(default)]
+    pub last_reviewed_at_ms: Option<i64>,
+    #[serde(default)]
+    pub retention_protected: bool,
 }
 fn initial_access_count() -> u64 {
     1
@@ -190,6 +401,9 @@ impl Default for MemoryUsage {
             access_count: 1,
             last_recalled_at_ms: None,
             recall_count: 0,
+            last_confirmed_at_ms: None,
+            last_reviewed_at_ms: None,
+            retention_protected: false,
         }
     }
 }
@@ -198,6 +412,10 @@ pub struct MemorySnapshot {
     pub revision: i64,
     pub changes_since_review: u32,
     pub entries: Vec<MemoryEntry>,
+    #[serde(default)]
+    pub partial: bool,
+    #[serde(default)]
+    pub total_entries: usize,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Job {
@@ -220,12 +438,13 @@ pub struct JobSnapshot {
     pub shared: Vec<SharedCategory>,
     pub private: MemorySnapshot,
 }
-/// A bounded page of shared and this agent's private raw dialogue.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct DreamDialoguePage {
     pub after_seq: i64,
     pub end_seq: i64,
     pub through_seq: i64,
+    #[serde(default)]
+    pub last_dream_at_ms: i64,
     pub messages: Vec<DreamDialogueMessage>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -235,12 +454,11 @@ pub struct DreamDialogueMessage {
     pub turn_id: String,
     pub role: Role,
     pub content: String,
+    #[serde(default)]
+    pub created_at_ms: i64,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct SharedUpdate {
-    /// Item-level storage operation. Public model output uses insert/update;
-    /// both are mapped to upsert here. Empty id allocates an item id and delete
-    /// removes the item identified by `id`. Older upsert callers remain valid.
     #[serde(default = "default_shared_operation")]
     pub operation: crate::shared::Operation,
     pub category: String,
@@ -254,14 +472,16 @@ fn default_shared_operation() -> crate::shared::Operation {
 }
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
 pub struct MaintenanceUpdate {
-    /// Commit this fully processed page with the memory changes, or retry it.
     #[serde(default)]
     pub dream_cursor: Option<i64>,
-    /// Set by admitted extraction, never by usage/temperature maintenance alone.
     #[serde(default)]
     pub memory_extracted: bool,
     pub shared: Vec<SharedUpdate>,
     pub private: Option<MemorySnapshot>,
+    #[serde(default)]
+    pub deleted_private_ids: Vec<String>,
+    #[serde(default)]
+    pub merged_private_sources: Vec<(String, String)>,
     pub summary: Option<Summary>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
@@ -289,8 +509,6 @@ pub fn memory_trigger_bytes(entry: &MemoryEntry) -> usize {
     entry.recall_triggers.iter().map(|t| t.len() + 1).sum()
 }
 
-/// Use the caller supplied message language for model constraints. Legacy
-/// clients omit it and are normalized to the product default at the boundary.
 pub fn turn_lang(turn: &Turn) -> &str {
     turn.messages
         .iter()

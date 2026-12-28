@@ -1,5 +1,6 @@
-//! Bounded syntax recovery. No model text becomes trusted evidence here.
+use regex::Regex;
 use serde_json::Value;
+use std::sync::OnceLock;
 
 #[derive(Debug)]
 pub(super) struct Failure {
@@ -8,6 +9,43 @@ pub(super) struct Failure {
 pub(super) struct Recovered {
     pub value: Value,
     pub stage: &'static str,
+}
+
+fn double_quote_key_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"([\{\[,]\s*)""([A-Za-z_][A-Za-z0-9_]*)"(\s*:)"#)
+            .expect("valid double quote key regex")
+    })
+}
+
+fn stray_escaped_closer_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"\\"(\s*[\]\}])"#).expect("valid stray closer regex"))
+}
+
+fn stray_escaped_opener_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"([\[\{,]\s*)\\""#).expect("valid stray opener regex"))
+}
+
+fn unescape_stray_delimiter_quotes(raw: &str) -> String {
+    let step1 = raw.replace(r#"\",\""#, r#"",""#);
+    let step2 = stray_escaped_closer_regex().replace_all(&step1, r#""$1"#);
+    stray_escaped_opener_regex()
+        .replace_all(&step2, r#"$1""#)
+        .into_owned()
+}
+
+fn pre_repair_glitches(raw: &str) -> String {
+    let mut text = raw.trim_start_matches('\u{feff}').trim().to_owned();
+    if let Some(rest) = text.strip_prefix("<think>") {
+        if let Some(end) = rest.find("</think>") {
+            text = rest[end + "</think>".len()..].trim().to_owned();
+        }
+    }
+    let replaced = double_quote_key_regex().replace_all(&text, r#"$1"$2"$3"#);
+    replaced.into_owned()
 }
 
 pub(super) fn recover(task: &str, raw: &str) -> Result<Recovered, Failure> {
@@ -24,23 +62,61 @@ pub(super) fn recover(task: &str, raw: &str) -> Result<Recovered, Failure> {
     let failure = || Failure {
         original_error: original_error.clone(),
     };
-    // Duplicate keys have ambiguous meaning. Neither repair nor extraction may
-    // choose a value; the model must return a new unambiguous object instead.
     if original_error.contains("duplicate_key") {
         return Err(failure());
     }
-    let text = raw.trim();
+    let cleaned = pre_repair_glitches(raw);
+    let text = cleaned.trim();
     let text = text
         .strip_prefix("```")
         .and_then(|s| s.strip_suffix("```"))
         .map(str::trim)
-        .map(|s| s.strip_prefix("json").unwrap_or(s).trim())
+        .map(|s| {
+            if s.get(..4)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("json"))
+            {
+                s[4..].trim()
+            } else {
+                s
+            }
+        })
         .unwrap_or(text);
+    let text = text.trim_matches('`').trim();
+    let effective_error = match strict_json(text.as_bytes()) {
+        Ok(value) if value.is_object() => {
+            return Ok(Recovered {
+                value,
+                stage: "syntax_repaired",
+            });
+        }
+        Ok(_) => original_error.clone(),
+        Err(e) if text != raw.trim() => e.to_string(),
+        Err(_) => original_error.clone(),
+    };
+    let unescaped = unescape_stray_delimiter_quotes(text);
+    if unescaped != text {
+        if let Ok(value) = strict_json(unescaped.as_bytes()) {
+            if value.is_object() {
+                return Ok(Recovered {
+                    value,
+                    stage: "syntax_repaired",
+                });
+            }
+        }
+    }
     if let Some(value) = standard_repair(text) {
         return Ok(Recovered {
             value,
             stage: "syntax_repaired",
         });
+    }
+    if unescaped != text {
+        if let Some(value) = standard_repair(&unescaped) {
+            return Ok(Recovered {
+                value,
+                stage: "syntax_repaired",
+            });
+        }
     }
     if let Some(value) = fields(task, text) {
         return Ok(Recovered {
@@ -48,13 +124,12 @@ pub(super) fn recover(task: &str, raw: &str) -> Result<Recovered, Failure> {
             stage: "fields_recovered",
         });
     }
-    Err(failure())
+    Err(Failure {
+        original_error: effective_error,
+    })
 }
 
 fn standard_repair(raw: &str) -> Option<Value> {
-    // jsonrepair-rs performs syntax recovery only.  Its output is still
-    // untrusted model text, so parse it with the duplicate-key rejecting
-    // decoder before returning it to schema validation.
     let repaired = json_repair::jsonrepair(raw).ok()?;
     strict_json(repaired.as_bytes())
         .ok()
@@ -76,8 +151,6 @@ fn required(task: &str) -> Option<&'static [&'static str]> {
 fn fields(task: &str, raw: &str) -> Option<Value> {
     let required = required(task)?;
     let mut rest = raw.trim();
-    // Only one outer record. Do not fish through prose, nested objects, or
-    // multiple competing JSON answers to find a convenient value.
     rest = rest.strip_prefix('{').unwrap_or(rest);
     let mut values = serde_json::Map::new();
     let mut seen = std::collections::BTreeSet::new();
@@ -123,8 +196,6 @@ fn fields(task: &str, raw: &str) -> Option<Value> {
             }
             values.insert(key, value);
         } else {
-            // Do not erase unknown fields to manufacture a schema-valid object.
-            // Ask the model for an unambiguous record instead.
             return None;
         }
     }
@@ -140,8 +211,6 @@ use serde::{
 };
 use serde_json::Map;
 use std::fmt;
-// serde_json::Value normally accepts duplicate object keys. Model-controlled
-// writes must never silently change meaning when a key appears twice.
 struct Unique(Value);
 impl<'de> Deserialize<'de> for Unique {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
@@ -311,8 +380,6 @@ mod tests {
         }
 
         let recovered = recover("select_memory", r#"{ids:[], permission:"approved"}"#).unwrap();
-        // Syntax recovery must preserve the extra field so the owning schema
-        // rejects it instead of silently manufacturing a valid proposal.
         assert_eq!(recovered.value["permission"], "approved");
         assert!(serde_json::from_value::<SelectMemory>(recovered.value).is_err());
         let valid: SelectMemory = serde_json::from_value(json!({"ids":[]})).unwrap();
@@ -324,5 +391,44 @@ mod tests {
             recovered.value,
             json!({"triggers":[],"merges":[],"deletes":[]})
         );
+    }
+
+    #[test]
+    fn recovers_double_quote_key_typo_and_think_block() {
+        let raw = r#"{"triggers":[],"merges":[{"source_ids":["c0","c1"],"text":"merged",""recall_triggers":["a","b"]}],"deletes":[]}"#;
+        let recovered = recover("dream_consolidate", raw).unwrap();
+        assert_eq!(recovered.stage, "syntax_repaired");
+        assert_eq!(
+            recovered.value["merges"][0]["recall_triggers"],
+            json!(["a", "b"])
+        );
+
+        let think = "<think>reasoning</think>\n{\"shared\":[]}";
+        let recovered = recover("extract_public_memory", think).unwrap();
+        assert_eq!(recovered.value, json!({"shared":[]}));
+    }
+
+    #[test]
+    fn recovers_stray_escaped_delimiter_quotes_in_arrays() {
+        let raw = "```json\n{\"private\":[{\"operation\":\"insert\",\"target_ids\":[],\"text\":\"Check meter\",\"recall_triggers\":[\"électricité\\\",\\\"sécurité\\\",\\\"maintenance domestique\\\"],\"validity_date\":\"\",\"evidence\":\"Check meter\"}]}\n```";
+        let recovered = recover("extract_private_memory", raw).unwrap();
+        assert_eq!(recovered.stage, "syntax_repaired");
+        assert_eq!(
+            recovered.value["private"][0]["recall_triggers"],
+            json!(["électricité", "sécurité", "maintenance domestique"])
+        );
+    }
+
+    #[test]
+    fn recovers_stray_single_backticks_around_json() {
+        let trailing = r#"{"shared":[{"operation":"insert","category":"media_preferences","id":"","value":{"music_like":["jazz"],"music_dislike":[],"video_like":[],"video_dislike":[]},"evidence":"play jazz"}]}`"#;
+        let recovered = recover("extract_public_memory", trailing).unwrap();
+        assert_eq!(recovered.stage, "syntax_repaired");
+        assert_eq!(recovered.value["shared"][0]["category"], "media_preferences");
+
+        let wrapped = r#"`{"shared":[]}`"#;
+        let recovered2 = recover("extract_public_memory", wrapped).unwrap();
+        assert_eq!(recovered2.stage, "syntax_repaired");
+        assert_eq!(recovered2.value, json!({"shared": []}));
     }
 }

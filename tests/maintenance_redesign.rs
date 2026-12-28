@@ -51,7 +51,6 @@ fn state(text: &str, kind: &str) -> JobSnapshot {
                     role: Role::User,
                     content: text.into(),
                     lang: "zh-Hans".into(),
-                    final_message: false,
                 },
             }],
         },
@@ -131,6 +130,9 @@ fn memory(id: &str, text: &str, kind: MemoryKind, time: i64) -> MemoryEntry {
         evidence: text.into(),
         recall_triggers: vec![],
         usage: Default::default(),
+        namespace: String::new(),
+        memory_key: String::new(),
+        row_revision: 1,
     }
 }
 
@@ -170,7 +172,6 @@ async fn repeated_compression_uses_previous_summary_and_runs_before_refinement()
     let worker = note_worker(model.clone()).await;
     let mut s = state("周五11点到苏州北站接林青，尚未完成。", "summary");
     for round in 0..4 {
-        // Existing notes crossed the threshold on the previous append.
         s.summary.text = format!(
             "{}{}",
             "周五11点到苏州北站接林青，尚未完成。",
@@ -243,10 +244,6 @@ fn media_command_filter_preserves_references_and_mixed_facts() {
     assert!(!p.no_information("查看监控录像，我计划周四整理工作室。"));
     assert!(!p.no_information("以后每周播放我的排练视频。"));
 }
-
-// Free-form compression fidelity is a model-quality evaluation; deterministic
-// source-ID/anchor rejection belonged to the retired compression protocol.
-// Budget/type failure regressions now live in message_note_flows.rs.
 
 #[test]
 fn course_summary_preserves_constraints_without_copying_the_paragraph() {

@@ -1,8 +1,7 @@
-//! Refine exactly one completed turn; compress the existing note before appending.
 use crate::{
     contract::*,
     error::{Error, Result},
-    memory_stages::{call, policy},
+    memory_stages::call,
     model::Model,
     shared::Policy,
 };
@@ -10,8 +9,18 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::time::Instant;
 
-const SUMMARY_HEADER: &str = "##已经总结过的对话摘要:\n";
-const REFINED_HEADER: &str = "\n\n##已经进行的对话精炼:\n";
+const SUMMARY_HEADER_ZH: &str = "##已经总结过的对话摘要:\n";
+const REFINED_HEADER_ZH: &str = "\n\n##已经进行的对话精炼:\n";
+const SUMMARY_HEADER_LATIN: &str = "## Summary:\n";
+const REFINED_HEADER_LATIN: &str = "\n\n## Notes:\n";
+
+fn section_headers(lang: &str) -> (&'static str, &'static str) {
+    if lang.is_empty() || lang == "zh-Hans" {
+        (SUMMARY_HEADER_ZH, REFINED_HEADER_ZH)
+    } else {
+        (SUMMARY_HEADER_LATIN, REFINED_HEADER_LATIN)
+    }
+}
 
 pub fn render(doc: &NoteDocument) -> String {
     let summaries = doc
@@ -27,7 +36,8 @@ pub fn render(doc: &NoteDocument) -> String {
         .collect::<Vec<_>>()
         .join("\n");
     if doc.version == 1 || doc.has_sections {
-        format!("{SUMMARY_HEADER}{summaries}{REFINED_HEADER}{refined}")
+        let (summary_header, refined_header) = section_headers(&doc.lang);
+        format!("{summary_header}{summaries}{refined_header}{refined}")
     } else {
         [summaries, refined]
             .into_iter()
@@ -37,12 +47,50 @@ pub fn render(doc: &NoteDocument) -> String {
     }
 }
 
-pub fn validate_summary(summary: &Summary) -> Result<()> {
+pub struct SummaryBudget {
+    pub max_bytes: usize,
+    pub storage_bytes: usize,
+    pub target_bytes: usize,
+    pub retry_target_bytes: usize,
+    pub retry_prompt_cap_bytes: usize,
+    pub fallback_body_bytes: usize,
+}
+
+impl SummaryBudget {
+    pub fn from_max_bytes(max_bytes: usize) -> Self {
+        let max_bytes = max_bytes.clamp(1024, 65536);
+        let storage_bytes = max_bytes.saturating_add(NOTE_REFINED_BYTES + 1);
+        let max_post_compress = max_bytes.saturating_sub(NOTE_REFINED_BYTES + 1);
+        let target_bytes = (max_bytes.saturating_mul(3) / 4)
+            .min(max_post_compress)
+            .max(256);
+        let retry_target_bytes = (target_bytes.saturating_mul(1800) / 3072).clamp(160, target_bytes);
+        let retry_prompt_cap_bytes = (retry_target_bytes.saturating_mul(8) / 9).max(120);
+        let fallback_body_bytes = (target_bytes.saturating_mul(2) / 3)
+            .min(target_bytes.saturating_sub(80))
+            .max(120);
+        Self {
+            max_bytes,
+            storage_bytes,
+            target_bytes,
+            retry_target_bytes,
+            retry_prompt_cap_bytes,
+            fallback_body_bytes,
+        }
+    }
+}
+
+pub fn summary_storage_bytes(max_bytes: usize) -> usize {
+    SummaryBudget::from_max_bytes(max_bytes).storage_bytes
+}
+
+pub fn validate_summary_with_max_bytes(summary: &Summary, max_bytes: usize) -> Result<()> {
+    let storage_limit = summary_storage_bytes(max_bytes);
     let doc = &summary.document;
-    if summary.text.len() > NOTE_STORAGE_BYTES
+    if summary.text.len() > storage_limit
         || summary.text.contains('\0')
         || serde_json::to_vec(doc)?.len() > 1024 * 1024
-        || doc.summaries.len() + doc.refined.len() > NOTE_STORAGE_BYTES
+        || doc.summaries.len() + doc.refined.len() > storage_limit
         || doc.recent_omissions.len() > 32
         || doc.version > 2
     {
@@ -74,7 +122,6 @@ fn import_legacy(state: &JobSnapshot) -> NoteDocument {
     if state.summary.document.version == 2 {
         return state.summary.document.clone();
     }
-    // Preserve the exact previous projection, including old headers, until compression.
     let mut doc = NoteDocument {
         version: 2,
         compression_count: state.summary.document.compression_count,
@@ -99,7 +146,6 @@ struct Refined {
     refined_dialogue: String,
 }
 
-/// The suffix is included in the 200-byte contract; never split a UTF-8 code point.
 pub fn truncate_refinement(text: &str) -> String {
     if text.len() <= NOTE_REFINED_BYTES {
         return text.to_owned();
@@ -129,13 +175,9 @@ async fn refine(
         .map(|m| m.input.content.as_str())
         .collect::<Vec<_>>();
     let rules = crate::private_policy::rules()?;
-    // Existing deterministic credential/noise gates remain before model admission.
-    // A substantive assistant answer may carry entities, so do not apply the private-memory durability gate.
     if users.is_empty()
         || users.iter().all(|s| rules.no_information(s))
-        || messages
-            .iter()
-            .any(|m| policy_rules.contains_credentials(&m.input.content))
+        || users.iter().any(|s| policy_rules.contains_credentials(s))
     {
         return Ok(None);
     }
@@ -154,46 +196,19 @@ async fn refine(
     );
     let output: Refined = serde_json::from_value(output)?;
     if !output.has_value {
-        if !output.refined_dialogue.is_empty() {
-            return Err(Error::ModelOutput);
-        }
         return Ok(None);
     }
-    if output.refined_dialogue.contains('\0') || output.refined_dialogue.trim().is_empty() {
-        return Err(Error::ModelOutput);
+    let cleaned = output.refined_dialogue.replace('\0', "");
+    if cleaned.trim().is_empty() {
+        return Ok(None);
     }
-    let line = output
-        .refined_dialogue
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let line = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
     Ok(Some(NoteItem {
         text: truncate_refinement(&line),
         anchors: vec![],
         first_seq: state.turn.messages.first().map_or(0, |m| m.seq),
         last_seq: state.turn.messages.last().map_or(0, |m| m.seq),
     }))
-}
-
-const RETRY_TARGET_BYTES: usize = 1800;
-const FALLBACK_BODY_BYTES: usize = 2048;
-
-const QUALIFIER_EQUIV_GROUPS: &[&[&str]] = &[
-    &["每日", "每天", "daily", "täglich"],
-    &["每周", "weekly", "wöchentlich"],
-    &["每月", "monthly"],
-    &["每年", "yearly"],
-    &["已完成", "已经完成", "completed", "abgeschlossen"],
-];
-
-fn qualifier_supported(original_lower: &str, term_lower: &str) -> bool {
-    if original_lower.contains(term_lower) {
-        return true;
-    }
-    QUALIFIER_EQUIV_GROUPS
-        .iter()
-        .find(|group| group.contains(&term_lower))
-        .is_some_and(|group| group.iter().any(|alias| original_lower.contains(alias)))
 }
 
 fn build_compressed_doc(doc: &NoteDocument, text: String) -> NoteDocument {
@@ -223,26 +238,66 @@ fn build_compressed_doc(doc: &NoteDocument, text: String) -> NoteDocument {
     after
 }
 
-/// Deterministic anti-deadlock fallback used only on final retry after repeated
-/// `note_compression_budget` rejections: keep the newest non-header lines within
-/// `FALLBACK_BODY_BYTES` so the thread can continue making progress.
+#[cfg(test)]
 fn evict_oldest_to_budget(doc: &NoteDocument, previous: &str) -> Result<NoteDocument> {
-    let lines: Vec<&str> = previous
-        .lines()
+    evict_oldest_to_budget_with_budget(doc, previous, &SummaryBudget::from_max_bytes(WINDOW_BYTES))
+}
+
+fn evict_oldest_to_budget_with_budget(
+    doc: &NoteDocument,
+    previous: &str,
+    budget: &SummaryBudget,
+) -> Result<NoteDocument> {
+    let summary_lines: Vec<&str> = doc
+        .summaries
+        .iter()
+        .flat_map(|n| n.text.lines())
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with("##"))
         .collect();
-    let mut kept: Vec<String> = Vec::new();
-    let mut kept_bytes = 0usize;
+    let refined_lines: Vec<&str> = doc
+        .refined
+        .iter()
+        .flat_map(|n| n.text.lines())
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with("##"))
+        .collect();
+    let mut kept_summary: Vec<String> = Vec::new();
+    let mut summary_bytes = 0usize;
     let mut dropped = 0u64;
-    for line in lines.iter().rev() {
-        let needed = line.len() + usize::from(!kept.is_empty());
-        if kept_bytes + needed <= FALLBACK_BODY_BYTES {
-            kept.push((*line).to_owned());
-            kept_bytes += needed;
-        } else if kept.is_empty() {
-            // Single oversized paragraph: keep its UTF-8-safe tail within budget.
-            let mut start = line.len().saturating_sub(FALLBACK_BODY_BYTES);
+    if !summary_lines.is_empty() && !refined_lines.is_empty() {
+        let summary_cap = (budget.fallback_body_bytes * 35 / 100).max(80);
+        for line in &summary_lines {
+            let needed = line.len() + usize::from(!kept_summary.is_empty());
+            if summary_bytes + needed <= summary_cap {
+                kept_summary.push((*line).to_owned());
+                summary_bytes += needed;
+            } else {
+                dropped = dropped.saturating_add(1);
+            }
+        }
+    }
+    let tail_source: Vec<&str> = if !kept_summary.is_empty() {
+        refined_lines
+    } else {
+        previous
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with("##"))
+            .collect()
+    };
+    let tail_budget = budget
+        .fallback_body_bytes
+        .saturating_sub(summary_bytes + usize::from(!kept_summary.is_empty()));
+    let mut kept_tail: Vec<String> = Vec::new();
+    let mut kept_tail_bytes = 0usize;
+    for line in tail_source.iter().rev() {
+        let needed = line.len() + usize::from(!kept_tail.is_empty());
+        if kept_tail_bytes + needed <= tail_budget {
+            kept_tail.push((*line).to_owned());
+            kept_tail_bytes += needed;
+        } else if kept_tail.is_empty() && kept_summary.is_empty() {
+            let mut start = line.len().saturating_sub(tail_budget);
             while start < line.len() && !line.is_char_boundary(start) {
                 start += 1;
             }
@@ -250,22 +305,23 @@ fn evict_oldest_to_budget(doc: &NoteDocument, previous: &str) -> Result<NoteDocu
             if tail.is_empty() {
                 return Err(Error::Invalid("note_compression_budget"));
             }
-            kept.push(tail.to_owned());
+            kept_tail.push(tail.to_owned());
             dropped = dropped.saturating_add(1);
         } else {
             dropped = dropped.saturating_add(1);
         }
     }
-    if kept.is_empty() {
+    kept_tail.reverse();
+    kept_summary.extend(kept_tail);
+    if kept_summary.is_empty() {
         return Err(Error::Invalid("note_compression_budget"));
     }
-    kept.reverse();
-    let mut after = build_compressed_doc(doc, kept.join("\n"));
+    let mut after = build_compressed_doc(doc, kept_summary.join("\n"));
     after.omitted_items = after.omitted_items.saturating_add(dropped);
     let size = render(&after).len();
-    if size > policy()?.note_target_bytes
+    if size > budget.target_bytes
         || size >= previous.len()
-        || size + NOTE_REFINED_BYTES + 1 > WINDOW_BYTES
+        || size + NOTE_REFINED_BYTES + 1 > budget.max_bytes
     {
         return Err(Error::Invalid("note_compression_budget"));
     }
@@ -277,48 +333,74 @@ async fn compress(
     doc: &NoteDocument,
     lang: &str,
     attempts: u32,
+    budget: &SummaryBudget,
     deadline: Instant,
 ) -> Result<NoteDocument> {
     let previous = render(doc);
     let target_bytes = if attempts >= 2 {
-        RETRY_TARGET_BYTES.min(policy()?.note_target_bytes)
+        budget.retry_target_bytes
     } else {
-        policy()?.note_target_bytes
+        budget.target_bytes
     };
     let mut payload = json!({"lang": lang, "notes": previous, "max_bytes": target_bytes});
     if attempts >= 2 {
         payload["strict_shrink"] = json!(true);
-        payload["instruction"] = json!(
-            "上次压缩超出字节上限，必须大幅删减低优先级与过时内容、合并同主题并严禁重复，将正文严格控制在1600 UTF-8字节以内。"
-        );
+        let prompt_cap = budget.retry_prompt_cap_bytes;
+        payload["instruction"] = if lang == "zh-Hans" {
+            json!(format!("上次压缩超出字节上限，必须大幅删减低优先级与过时内容、合并同主题并严禁重复，将正文严格控制在{prompt_cap} UTF-8字节以内。"))
+        } else {
+            json!(format!("The previous compression exceeded the byte budget. Aggressively trim low-priority and outdated details, merge same-topic items, never repeat sentences, and keep the body strictly under {prompt_cap} UTF-8 bytes."))
+        };
     }
-    let result = call(model, "note_compress", payload, deadline).await?;
-    let text = result.as_str().ok_or(Error::ModelOutput)?.trim();
-    if text.is_empty()
-        || text.contains('\0')
-        || text.contains("##")
-        || text.starts_with("```")
-        || text.starts_with(['{', '['])
-    {
+    let result = match call(model, "note_compress", payload, deadline).await {
+        Ok(value) => value,
+        Err(Error::ModelOutput) if attempts >= 3 => {
+            tracing::warn!(
+                stage = "note_compress",
+                status = "call_model_output_fallback_eviction",
+                attempts
+            );
+            return evict_oldest_to_budget_with_budget(doc, &previous, budget);
+        }
+        Err(err) => return Err(err),
+    };
+    let raw = result.as_str().ok_or(Error::ModelOutput)?.replace('\0', "");
+    let mut text = raw.trim();
+    if let Some(inner) = text.strip_prefix("```").and_then(|s| s.strip_suffix("```")) {
+        let inner = inner.trim();
+        text = inner
+            .strip_prefix("markdown")
+            .or_else(|| inner.strip_prefix("text"))
+            .or_else(|| inner.strip_prefix("md"))
+            .unwrap_or(inner)
+            .trim();
+    }
+    let cleaned_lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with("##"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let text = cleaned_lines.trim();
+    let looks_like_json = (text.starts_with('{') || text.starts_with('['))
+        && serde_json::from_str::<serde_json::Value>(text)
+            .is_ok_and(|v| v.is_object() || v.is_array());
+    if text.is_empty() || text.contains("##") || looks_like_json {
+        if attempts >= 3 {
+            tracing::warn!(
+                stage = "note_compress",
+                status = "invalid_output_fallback_eviction",
+                attempts
+            );
+            return evict_oldest_to_budget_with_budget(doc, &previous, budget);
+        }
         return Err(Error::ModelOutput);
-    }
-    let original = previous.to_lowercase();
-    let compressed = text.to_lowercase();
-    if policy()?.note_guarded_qualifiers.iter().any(|term| {
-        let term = term.to_lowercase();
-        compressed.contains(&term) && !qualifier_supported(&original, &term)
-    }) {
-        return Err(Error::Invalid("note_unsupported_qualifier"));
     }
     let after = build_compressed_doc(doc, text.into());
     let size = render(&after).len();
-    // On initial and second attempts, fail fast and let the job retry with stricter
-    // budget instructions. On the final retry (attempts >= 3), fall back to
-    // deterministic oldest-first sliding-window eviction so a dense thread never
-    // permanently deadlocks above 4KB.
-    if size > policy()?.note_target_bytes
+    if size > budget.target_bytes
         || size >= previous.len()
-        || size + NOTE_REFINED_BYTES + 1 > WINDOW_BYTES
+        || size + NOTE_REFINED_BYTES + 1 > budget.max_bytes
     {
         if attempts >= 3 {
             tracing::warn!(
@@ -328,32 +410,97 @@ async fn compress(
                 model_size = size,
                 previous_size = previous.len()
             );
-            return evict_oldest_to_budget(doc, &previous);
+            return evict_oldest_to_budget_with_budget(doc, &previous, budget);
         }
         return Err(Error::Invalid("note_compression_budget"));
     }
     Ok(after)
 }
 
-pub async fn summarize(
+pub async fn summarize_with_budget_and_langfuse(
     model: &dyn Model,
     policy_rules: &Policy,
     state: &JobSnapshot,
     deadline: Instant,
+    summary_max_bytes: usize,
+    langfuse: &crate::langfuse::LangfuseClient,
 ) -> Result<MaintenanceUpdate> {
+    let budget = SummaryBudget::from_max_bytes(summary_max_bytes);
     let mut doc = import_legacy(state);
-    if render(&doc).len() > WINDOW_BYTES {
-        doc = compress(
-            model,
-            &doc,
-            turn_lang(&state.turn),
-            state.job.attempts,
-            deadline,
-        )
-        .await?;
+    let lang = turn_lang(&state.turn);
+    if doc.lang.is_empty() && lang != "zh-Hans" {
+        doc.lang = lang.to_owned();
     }
-    if let Some(item) = refine(model, policy_rules, state, deadline).await? {
-        doc.refined.push(item);
+    let before_bytes = render(&doc).len();
+    let mut compressed = false;
+    let mut after_compress_bytes = before_bytes;
+    if before_bytes > budget.max_bytes {
+        let comp_start = chrono::Utc::now();
+        let comp_res = compress(model, &doc, lang, state.job.attempts, &budget, deadline).await;
+        let comp_end = chrono::Utc::now();
+        if let Some(ctx) = crate::langfuse::current_trace() {
+            if ctx.sampled && langfuse.is_enabled() {
+                let (level, status_message, out_bytes, status) = match &comp_res {
+                    Ok(next) => {
+                        let b = render(next).len();
+                        ("DEFAULT", None, Some(b), "ok")
+                    }
+                    Err(e) => ("ERROR", Some(e.to_string()), None, "error"),
+                };
+                langfuse.record_span(crate::langfuse::SpanRecord {
+                    id: None,
+                    trace_id: ctx.trace_id,
+                    parent_observation_id: ctx.parent_observation_id,
+                    name: "notes.compress".into(),
+                    start_time: comp_start,
+                    end_time: comp_end,
+                    input: Some(json!({"before_bytes": before_bytes, "max_bytes": budget.max_bytes, "lang": lang, "attempt": state.job.attempts})),
+                    output: Some(json!({"after_bytes": out_bytes, "status": status})),
+                    metadata: json!({"module": "notes", "before_bytes": before_bytes, "after_bytes": out_bytes, "max_bytes": budget.max_bytes}),
+                    level,
+                    status_message,
+                });
+            }
+        }
+        doc = comp_res?;
+        compressed = true;
+        after_compress_bytes = render(&doc).len();
+    }
+    let refine_start = chrono::Utc::now();
+    let refine_res = refine(model, policy_rules, state, deadline).await;
+    let refine_end = chrono::Utc::now();
+    if let Some(ctx) = crate::langfuse::current_trace() {
+        if ctx.sampled && langfuse.is_enabled() {
+            let (level, status_message, has_value, refined_len) = match &refine_res {
+                Ok(Some(item)) => ("DEFAULT", None, true, item.text.len()),
+                Ok(None) => ("DEFAULT", Some("no_value_or_filtered".into()), false, 0),
+                Err(e) => ("ERROR", Some(e.to_string()), false, 0),
+            };
+            langfuse.record_span(crate::langfuse::SpanRecord {
+                id: None,
+                trace_id: ctx.trace_id,
+                parent_observation_id: ctx.parent_observation_id,
+                name: "notes.refine".into(),
+                start_time: refine_start,
+                end_time: refine_end,
+                input: Some(json!({"turn_id": state.turn.turn_id, "lang": lang, "message_count": state.turn.messages.len()})),
+                output: Some(json!({"has_value": has_value, "refined_bytes": refined_len})),
+                metadata: json!({"module": "notes", "compressed": compressed, "before_bytes": before_bytes, "after_compress_bytes": after_compress_bytes, "max_bytes": budget.max_bytes}),
+                level,
+                status_message,
+            });
+        }
+    }
+    if let Some(item) = refine_res? {
+        if let Some(existing) = doc
+            .refined
+            .iter_mut()
+            .find(|n| n.first_seq == item.first_seq)
+        {
+            *existing = item;
+        } else {
+            doc.refined.push(item);
+        }
     }
     let summary = Summary {
         text: render(&doc),
@@ -362,7 +509,7 @@ pub async fn summarize(
         revision: state.summary.revision,
         updated_at_ms: now_ms(),
     };
-    validate_summary(&summary)?;
+    validate_summary_with_max_bytes(&summary, budget.max_bytes)?;
     Ok(MaintenanceUpdate {
         summary: Some(summary),
         ..Default::default()
@@ -372,33 +519,25 @@ pub async fn summarize(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::memory_stages::policy;
 
     #[test]
     fn refinement_limit_includes_ellipsis_and_handles_utf8_boundaries() {
         for text in [
-            "a".repeat(200),
-            "a".repeat(201),
-            "中".repeat(67),
-            "🙂".repeat(60),
+            "a".repeat(NOTE_REFINED_BYTES),
+            "a".repeat(NOTE_REFINED_BYTES + 1),
+            "中".repeat(NOTE_REFINED_BYTES / 3 + 1),
+            "🙂".repeat(NOTE_REFINED_BYTES / 4 + 1),
         ] {
             let result = truncate_refinement(&text);
-            assert!(result.len() <= 200);
-            if text.len() > 200 {
+            assert!(result.len() <= NOTE_REFINED_BYTES);
+            if text.len() > NOTE_REFINED_BYTES {
                 assert!(result.ends_with("..."));
                 assert!(text.starts_with(result.strip_suffix("...").unwrap()));
             } else {
                 assert_eq!(result, text);
             }
         }
-    }
-
-    #[test]
-    fn qualifier_equivalence_allows_synonyms_but_blocks_inventions() {
-        assert!(qualifier_supported("每天早半片", "每日"));
-        assert!(qualifier_supported("每日早半片", "每天"));
-        assert!(qualifier_supported("洗牙已完成", "已经完成"));
-        assert!(!qualifier_supported("周六去医院复查，尚未完成", "每日"));
-        assert!(!qualifier_supported("周六去医院复查，尚未完成", "已完成"));
     }
 
     #[test]

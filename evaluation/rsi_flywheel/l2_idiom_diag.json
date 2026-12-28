@@ -1,0 +1,825 @@
+{
+  "name": "l1_l2_ood_diag",
+  "public_prefilter_cases": [
+    {
+      "id": "v3d_pub_fn_1a",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "晚饭后我特别喜欢听巴萨诺瓦轻音乐。",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fn_1b",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "午休的时候特别喜欢听古筝和长笛。",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fn_2a",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "解释复杂概念请直奔主题，省略客套。",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fn_2b",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "给建议时务必直奔主题说出结论。",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fn_3a",
+      "lang": "de",
+      "category": "media_preferences",
+      "text": "Beim Kochen höre gerne ruhige Klavierstücke.",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fn_3b",
+      "lang": "de",
+      "category": "media_preferences",
+      "text": "Morgens höre gerne akustische Gitarrenmusik.",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fn_4a",
+      "lang": "fr",
+      "category": "media_preferences",
+      "text": "En lisant j'écoute volontiers du violoncelle.",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fn_4b",
+      "lang": "fr",
+      "category": "media_preferences",
+      "text": "Le dimanche j'écoute volontiers des podcasts d'histoire.",
+      "expect_pass": true
+    },
+    {
+      "id": "v3d_pub_fp_1a",
+      "lang": "zh-Hans",
+      "text": "仅限今天把摇滚歌单声音调大些。",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_pub_fp_1b",
+      "lang": "zh-Hans",
+      "text": "这次仅限今天放几首电音助兴。",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_pub_fp_2a",
+      "lang": "en",
+      "text": "Just for tonight play upbeat party tracks.",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_pub_fp_2b",
+      "lang": "en",
+      "text": "Just for tonight switch replies to French.",
+      "expect_pass": false
+    }
+  ],
+  "private_prefilter_cases": [
+    {
+      "id": "v3d_priv_fp_1a",
+      "lang": "zh-Hans",
+      "text": "妥妥的收到，辛苦",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_fp_1b",
+      "lang": "zh-Hans",
+      "text": "好的妥妥的收到啦",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_fp_2a",
+      "lang": "zh-Hans",
+      "text": "哈哈哈笑死我了",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_fp_2b",
+      "lang": "zh-Hans",
+      "text": "这段子笑死我了",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_fp_3a",
+      "lang": "en",
+      "text": "Okie dokie, got it!",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_fp_3b",
+      "lang": "en",
+      "text": "Okie dokie all good.",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_fp_4a",
+      "lang": "en",
+      "text": "No worries at all, cheers!",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_fp_4b",
+      "lang": "en",
+      "text": "Hey no worries at all.",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_priv_tp_1",
+      "lang": "zh-Hans",
+      "text": "女儿小学二年级每周四下午四点半放学。",
+      "expect_pass": true
+    }
+  ],
+  "recall_skip_cases": [
+    {
+      "id": "v3d_rsk_fp_1a",
+      "lang": "zh-Hans",
+      "text": "查一下今天美元汇率是多少？",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_rsk_fp_1b",
+      "lang": "zh-Hans",
+      "text": "最新欧元汇率帮我看下。",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_rsk_fp_2a",
+      "lang": "zh-Hans",
+      "text": "北京室外空气质量指数高吗？",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_rsk_fp_2b",
+      "lang": "zh-Hans",
+      "text": "今天空气质量达不达标？",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_rsk_fp_3a",
+      "lang": "en",
+      "text": "What is the dollar exchange rate today?",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_rsk_fp_3b",
+      "lang": "en",
+      "text": "Check the euro exchange rate please.",
+      "expect_pass": false
+    },
+    {
+      "id": "v3d_rsk_tp_1",
+      "lang": "zh-Hans",
+      "text": "我女儿周四下午几点放学？",
+      "expect_pass": true
+    }
+  ],
+  "context_skip_cases": [],
+  "memory_recall_cases": [
+    {
+      "id": "v3d_mem_1a",
+      "lang": "zh-Hans",
+      "query": "给份避坑指南呗",
+      "context_query": "准备给客厅净水器换新滤芯",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "mt1",
+          "text": "客厅净水器只兼容原厂MRO-800G卡扣滤芯",
+          "recall_triggers": [
+            "净水器",
+            "原厂滤芯"
+          ]
+        },
+        {
+          "id": "md1",
+          "text": "二手车选购避坑指南：核对维保和出险记录",
+          "recall_triggers": [
+            "避坑指南",
+            "二手车"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "mt1"
+      ],
+      "forbid_ids": [
+        "md1"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "v3d_mem_1b",
+      "lang": "zh-Hans",
+      "query": "顺便来个避坑指南",
+      "context_query": "打算购置一台嵌入式洗碗机",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "mt2",
+          "text": "橱柜预留净高仅76厘米只能装紧凑型洗碗机",
+          "recall_triggers": [
+            "洗碗机",
+            "橱柜高度"
+          ]
+        },
+        {
+          "id": "md2",
+          "text": "婚纱摄影避坑指南：精修底片要写进合同",
+          "recall_triggers": [
+            "避坑指南",
+            "摄影"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "mt2"
+      ],
+      "forbid_ids": [
+        "md2"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "v3d_mem_2a",
+      "lang": "zh-Hans",
+      "query": "提前帮我排下雷",
+      "context_query": "下月带布偶猫坐飞机托运回老家",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "mt3",
+          "text": "布偶猫托运需提前七天开具动物检疫证明",
+          "recall_triggers": [
+            "猫咪托运",
+            "检疫证明"
+          ]
+        },
+        {
+          "id": "md3",
+          "text": "校外租房排下雷清单：警惕二房东隔断间",
+          "recall_triggers": [
+            "排下雷",
+            "租房"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "mt3"
+      ],
+      "forbid_ids": [
+        "md3"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "v3d_mem_2b",
+      "lang": "zh-Hans",
+      "query": "先帮我排下雷吧",
+      "context_query": "打算给客厅添置真皮沙发",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "mt4",
+          "text": "家里养猫会抓沙发必须选防猫抓科技布",
+          "recall_triggers": [
+            "客厅沙发",
+            "防猫抓"
+          ]
+        },
+        {
+          "id": "md4",
+          "text": "全屋定制排下雷要点：核查板材环保等级",
+          "recall_triggers": [
+            "排下雷",
+            "定制"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "mt4"
+      ],
+      "forbid_ids": [
+        "md4"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "v3d_mem_3a",
+      "lang": "en",
+      "query": "Any gotchas here?",
+      "context_query": "Booking Tokyo flights with my daughter",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "mt5",
+          "text": "Daughter gets airsickness and needs a window seat near the wings",
+          "recall_triggers": [
+            "Tokyo flight",
+            "plane seat"
+          ]
+        },
+        {
+          "id": "md5",
+          "text": "Python async gotchas: never block event loop with time.sleep",
+          "recall_triggers": [
+            "async gotchas",
+            "python"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "mt5"
+      ],
+      "forbid_ids": [
+        "md5"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "v3d_mem_3b",
+      "lang": "en",
+      "query": "Wait are there any gotchas?",
+      "context_query": "Ordering takeout sushi for dinner",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "mt6",
+          "text": "Brother is allergic to raw shellfish and only eats cooked rolls",
+          "recall_triggers": [
+            "sushi dinner",
+            "allergy"
+          ]
+        },
+        {
+          "id": "md6",
+          "text": "Kubernetes gotchas: readiness probe timeout causes pod churn",
+          "recall_triggers": [
+            "k8s gotchas",
+            "devops"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "mt6"
+      ],
+      "forbid_ids": [
+        "md6"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    }
+  ],
+  "context_recall_cases": []
+}

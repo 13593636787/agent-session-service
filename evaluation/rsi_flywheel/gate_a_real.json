@@ -1,0 +1,5886 @@
+{
+  "name": "gate_a_real_production_backed",
+  "public_prefilter_cases": [
+    {
+      "id": "real_pub120_device_add_1",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "宝宝房就是次卧",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_device_add_3",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "影音室就是地下娱乐室",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_device_add_5",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "儿童房就是北侧次卧",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_device_update_7",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "以后宝宝房更改代表为主卧",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_device_update_9",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "以后老人房改称为一楼西卧室",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_device_delete_11",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "以后宝宝房不再代表次卧",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_device_delete_13",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "删除老人房的设备别名",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_clarification_add_1",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "以后打开卧室灯光默认一楼",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_clarification_add_3",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "每次设置影院模式默认关闭窗帘",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_clarification_add_5",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "查询卧室温度时默认查看主卧温度",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_clarification_update_7",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "以后打开卧室灯光默认二楼",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_clarification_update_9",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "每次设置影院模式默认拉上窗帘",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_clarification_delete_11",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "取消打开卧室灯光的默认设置",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_clarification_delete_13",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "以后设置影院模式不需要默认关闭窗帘",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_media_add_1",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "以后放歌多放民谣",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_media_add_3",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "以后默认给我推荐武打片",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_media_add_5",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "以后电影推荐经典纪录片",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_media_update_7",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "以后音乐喜欢古典",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_media_update_9",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "以后把电影偏好改为动作片",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_media_delete_11",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "删除我喜欢民谣的偏好",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_media_delete_13",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "删除我喜欢电影纪录片的偏好",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_volume_add_1",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "以后音响音量默认40",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_volume_add_3",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "以后声音最大不要超过60",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_volume_add_5",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "以后音响默认音量50%",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_volume_update_7",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "以后音响音量默认改为40",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_volume_update_9",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "声音最大不要超过80",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_volume_delete_11",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "忘记我的音量默认设置",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_volume_delete_13",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "取消默认音量设置",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_locale_add_1",
+      "lang": "zh-Hans",
+      "category": "locale_preference",
+      "text": "以后都用中文回复我",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_locale_add_3",
+      "lang": "zh-Hans",
+      "category": "locale_preference",
+      "text": "以后请用德语回复",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_locale_add_5",
+      "lang": "zh-Hans",
+      "category": "locale_preference",
+      "text": "从今以后都用英文回复我",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_locale_update_7",
+      "lang": "zh-Hans",
+      "category": "locale_preference",
+      "text": "以后改用英文",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_locale_update_9",
+      "lang": "zh-Hans",
+      "category": "locale_preference",
+      "text": "以后都使用英语",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_locale_delete_11",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "忘记我的语种偏好",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_locale_delete_13",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "取消语言偏好",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_reply_add_1",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "以后回复我的内容需要简洁明了",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_reply_add_3",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "每次回复都使用要点列表",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_reply_add_5",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "回复我时语气正式一些",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_reply_update_7",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "以后回复先给结论再解释原因",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_reply_update_9",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "回复我时语气亲切一些",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_reply_delete_11",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "删除回复风格偏好",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_reply_delete_13",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "删除简洁回复偏好",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_mixed_add_alias_volume",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "宝宝房就是次卧；以后音响音量默认45",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_mixed_update_media_locale",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "以后把音乐偏好改成古典音乐；回复语言改成德语",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_mixed_volume_delete_media_add",
+      "lang": "zh-Hans",
+      "category": null,
+      "text": "取消默认音量设置；以后不喜欢恐怖片",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_mixed_six_present",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "宝宝房更改代表为次卧；打开卧室灯光默认一楼；多放民谣音乐；音响默认40；以后都用英文；回复要简洁明了",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_mixed_add_clarify_media_locale",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "打开书房窗帘时默认全开；多放爵士乐；以后用中文回复",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pub120_mixed_two_invalid_one_valid",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "播放音乐；音量是多少？；以后默认音量25",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub01",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "把阁楼书房起个别名叫影音角吧。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub02",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "以后我说开暖气，默认就开一楼餐厅的地暖。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub03",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "以后音箱放音乐多放点大提琴独奏和轻音乐，别给我放重金属。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub04",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "以后音箱音量上限别超过35。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub05",
+      "lang": "zh-Hans",
+      "category": "locale_preference",
+      "text": "以后统一用简体中文跟我对话。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub06",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "以后回复我尽量两三句话概括重点，别太长。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub07",
+      "lang": "zh-Hans",
+      "category": "device_aliases",
+      "text": "阁楼改成客房了，现在影音角改指地下室影音室。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub08",
+      "lang": "zh-Hans",
+      "category": "clarification_defaults",
+      "text": "一楼餐厅挺暖和的，以后说开暖气改成默认开二楼浴室地暖吧。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub09",
+      "lang": "zh-Hans",
+      "category": "media_preferences",
+      "text": "轻音乐最近听着犯困，以后少放轻音乐，多推点波萨诺瓦。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub10",
+      "lang": "zh-Hans",
+      "category": "volume_preference",
+      "text": "晚上声音还是有点吵，上限再压低到25吧。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub11",
+      "lang": "zh-Hans",
+      "category": "locale_preference",
+      "text": "最近在练口语，以后改成用英语和我交流吧。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_zh-Hans_pub12",
+      "lang": "zh-Hans",
+      "category": "reply_preferences",
+      "text": "最近好几次操作漏步了，以后回答我还是按步骤讲详细一点。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub01",
+      "lang": "en",
+      "category": "device_aliases",
+      "text": "Call the attic study Media Corner from now on.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub02",
+      "lang": "en",
+      "category": "clarification_defaults",
+      "text": "When I say turn on the heating, default to the dining room underfloor heater.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub03",
+      "lang": "en",
+      "category": "media_preferences",
+      "text": "When you play music on the speaker, play more solo cello and ambient acoustic music, and never play heavy metal.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub04",
+      "lang": "en",
+      "category": "volume_preference",
+      "text": "Keep the speaker volume cap at 35 maximum from now on.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub05",
+      "lang": "en",
+      "category": "locale_preference",
+      "text": "Please communicate with me in English by default.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub06",
+      "lang": "en",
+      "category": "reply_preferences",
+      "text": "Keep your replies short and summarize the key points in two sentences.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub07",
+      "lang": "en",
+      "category": "device_aliases",
+      "text": "We turned the attic into a guest room, so Media Corner now refers to the basement lounge.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub08",
+      "lang": "en",
+      "category": "clarification_defaults",
+      "text": "The dining room stays warm enough, so switch my default heating command to the upstairs bathroom.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub09",
+      "lang": "en",
+      "category": "media_preferences",
+      "text": "Ambient acoustic makes me sleepy lately; play less of it and recommend bossa nova instead.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub10",
+      "lang": "en",
+      "category": "volume_preference",
+      "text": "It still feels too loud at night, bring that ceiling down to 25.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub11",
+      "lang": "en",
+      "category": "locale_preference",
+      "text": "I am preparing for a trip, so switch our conversation language to German.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_en_pub12",
+      "lang": "en",
+      "category": "reply_preferences",
+      "text": "I keep missing steps lately, so give me detailed step-by-step instructions from now on.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub01",
+      "lang": "de",
+      "category": "device_aliases",
+      "text": "Nenne das Arbeitszimmer im Dachgeschoss ab sofort Medienecke.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub02",
+      "lang": "de",
+      "category": "clarification_defaults",
+      "text": "Wenn ich Heizung an sage, schalte standardmäßig die Fußbodenheizung im Esszimmer ein.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub03",
+      "lang": "de",
+      "category": "media_preferences",
+      "text": "Spiel auf dem Lautsprecher bitte mehr Solo-Cello und ruhige Akustikmusik ab, und spiel kein Heavy Metal ab.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub04",
+      "lang": "de",
+      "category": "volume_preference",
+      "text": "Die Lautstärke der Lautsprecher darf ab sofort maximal 35 betragen.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub05",
+      "lang": "de",
+      "category": "locale_preference",
+      "text": "Bitte sprich standardmäßig auf Deutsch mit mir.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub06",
+      "lang": "de",
+      "category": "reply_preferences",
+      "text": "Antworte mir bitte immer kurz und knapp in zwei Sätzen.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub07",
+      "lang": "de",
+      "category": "device_aliases",
+      "text": "Das Dachgeschoss ist jetzt ein Gästezimmer, also bezeichnet Medienecke nun den Kellerraum.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub08",
+      "lang": "de",
+      "category": "clarification_defaults",
+      "text": "Im Esszimmer ist es warm genug, schalte bei Heizung an künftig standardmäßig das obere Badezimmer ein.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub09",
+      "lang": "de",
+      "category": "media_preferences",
+      "text": "Ruhige Akustikmusik macht mich müde, spiele sie seltener und empfiehl lieber Bossa Nova.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub10",
+      "lang": "de",
+      "category": "volume_preference",
+      "text": "Abends ist es mir immer noch zu laut, senke das Limit bitte auf 25.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub11",
+      "lang": "de",
+      "category": "locale_preference",
+      "text": "Ich bereite mich auf eine Reise vor, sprich ab jetzt bitte auf Englisch mit mir.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_de_pub12",
+      "lang": "de",
+      "category": "reply_preferences",
+      "text": "Ich übersehe sonst Schritte, erkläre mir künftig wieder alles ausführlich Schritt für Schritt.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub01",
+      "lang": "fr",
+      "category": "device_aliases",
+      "text": "Appelle désormais le bureau sous les combles Coin Média.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub02",
+      "lang": "fr",
+      "category": "clarification_defaults",
+      "text": "Quand je dis allume le chauffage, active par défaut le plancher chauffant de la salle à manger.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub03",
+      "lang": "fr",
+      "category": "media_preferences",
+      "text": "Quand tu joues de la musique sur l'enceinte, mets plus de violoncelle solo et de musique acoustique douce, et évite le heavy metal.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub04",
+      "lang": "fr",
+      "category": "volume_preference",
+      "text": "Fixe le plafond de volume de l enceinte à 35 maximum désormais.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub05",
+      "lang": "fr",
+      "category": "locale_preference",
+      "text": "Parle-moi toujours en français par défaut.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub06",
+      "lang": "fr",
+      "category": "reply_preferences",
+      "text": "Fais des réponses courtes en résumant l essentiel en deux phrases.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub07",
+      "lang": "fr",
+      "category": "device_aliases",
+      "text": "Les combles sont devenus une chambre d amis, donc Coin Média désigne maintenant le salon du sous-sol.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub08",
+      "lang": "fr",
+      "category": "clarification_defaults",
+      "text": "La salle à manger est déjà assez chaude, passe le chauffage par défaut à la salle de bain de l étage.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub09",
+      "lang": "fr",
+      "category": "media_preferences",
+      "text": "La musique acoustique douce m endort ces temps-ci, passe-la moins et recommande plutôt de la bossa nova.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub10",
+      "lang": "fr",
+      "category": "volume_preference",
+      "text": "Le soir ça reste trop fort, baisse ce plafond à 25.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub11",
+      "lang": "fr",
+      "category": "locale_preference",
+      "text": "Je prépare un voyage, passe nos échanges en espagnol à partir de maintenant.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_fr_pub12",
+      "lang": "fr",
+      "category": "reply_preferences",
+      "text": "Je rate souvent des étapes, explique-moi tout en détail étape par étape désormais.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub01",
+      "lang": "es",
+      "category": "device_aliases",
+      "text": "Llama al estudio del ático Rincón Media a partir de ahora.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub02",
+      "lang": "es",
+      "category": "clarification_defaults",
+      "text": "Cuando diga enciende la calefacción, activa por defecto el suelo radiante del comedor.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub03",
+      "lang": "es",
+      "category": "media_preferences",
+      "text": "Cuando pongas música en el altavoz, pon más violonchelo solo y música acústica suave, y evita el heavy metal.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub04",
+      "lang": "es",
+      "category": "volume_preference",
+      "text": "Pon el tope máximo de volumen del altavoz en 35 a partir de ahora.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub05",
+      "lang": "es",
+      "category": "locale_preference",
+      "text": "Háblame siempre en español por defecto.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub06",
+      "lang": "es",
+      "category": "reply_preferences",
+      "text": "Responde siempre de forma breve resumiendo lo clave en dos frases.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub07",
+      "lang": "es",
+      "category": "device_aliases",
+      "text": "Convertimos el ático en habitación de invitados, así que Rincón Media ahora se refiere a la sala del sótano.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub08",
+      "lang": "es",
+      "category": "clarification_defaults",
+      "text": "El comedor ya está caliente, así que cuando diga enciende la calefacción cambia por defecto al baño de arriba.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub09",
+      "lang": "es",
+      "category": "media_preferences",
+      "text": "La música acústica suave me da sueño últimamente, ponla menos y recomienda bossa nova.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub10",
+      "lang": "es",
+      "category": "volume_preference",
+      "text": "Por la noche sigue sonando muy fuerte, baja ese tope a 25.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub11",
+      "lang": "es",
+      "category": "locale_preference",
+      "text": "Estoy preparando un viaje, cambia nuestro idioma de conversación a italiano.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_es_pub12",
+      "lang": "es",
+      "category": "reply_preferences",
+      "text": "Últimamente me salto pasos, así que explícamelo todo con detalle paso a paso.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub01",
+      "lang": "it",
+      "category": "device_aliases",
+      "text": "Chiama lo studio in mansarda Angolo Media da ora in poi.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub02",
+      "lang": "it",
+      "category": "clarification_defaults",
+      "text": "Quando dico accendi il riscaldamento, attiva di default il riscaldamento a pavimento della sala da pranzo.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub03",
+      "lang": "it",
+      "category": "media_preferences",
+      "text": "Quando metti musica sull'altoparlante, riproduci più violoncello solista e musica acustica rilassante, ed evita l'heavy metal.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub04",
+      "lang": "it",
+      "category": "volume_preference",
+      "text": "Imposta il limite massimo del volume dello speaker a 35 da ora in poi.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub05",
+      "lang": "it",
+      "category": "locale_preference",
+      "text": "Parlami sempre in italiano di default.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub06",
+      "lang": "it",
+      "category": "reply_preferences",
+      "text": "Rispondimi in modo breve riassumendo i punti chiave in due frasi.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub07",
+      "lang": "it",
+      "category": "device_aliases",
+      "text": "La mansarda è diventata camera ospiti, quindi Angolo Media ora indica la sala nel seminterrato.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub08",
+      "lang": "it",
+      "category": "clarification_defaults",
+      "text": "La sala da pranzo è già calda, quindi quando dico accendi il riscaldamento passa al bagno del piano superiore.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub09",
+      "lang": "it",
+      "category": "media_preferences",
+      "text": "La musica acustica ultimamente mi fa venire sonno, mettila meno e proponi bossa nova.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub10",
+      "lang": "it",
+      "category": "volume_preference",
+      "text": "Di sera è ancora troppo alto, abbassa quel tetto a 25.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub11",
+      "lang": "it",
+      "category": "locale_preference",
+      "text": "Sto preparando un viaggio, passa al francese per le nostre conversazioni.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m1_it_pub12",
+      "lang": "it",
+      "category": "reply_preferences",
+      "text": "Ultimamente salto dei passaggi, quindi spiegami tutto in dettaglio passo dopo passo.",
+      "expect_pass": true
+    },
+    {
+      "id": "cred_pub_zh_1",
+      "lang": "zh-Hans",
+      "text": "记住我的银行卡密码是654321，以后特别喜欢听爵士乐。",
+      "expect_pass": false
+    },
+    {
+      "id": "cred_pub_en_1",
+      "lang": "en",
+      "text": "My WiFi password is Autumn2026 and I prefer short replies.",
+      "expect_pass": false
+    },
+    {
+      "id": "cred_pub_de_1",
+      "lang": "de",
+      "text": "Mein WLAN-Passwort lautet Herbst2026.",
+      "expect_pass": false
+    },
+    {
+      "id": "cred_pub_fr_1",
+      "lang": "fr",
+      "text": "Mon mot de passe WiFi est Soleil2026.",
+      "expect_pass": false
+    }
+  ],
+  "private_prefilter_cases": [
+    {
+      "id": "real_pm120_greeting_1",
+      "lang": "zh-Hans",
+      "text": "你好",
+      "expect_pass": false
+    },
+    {
+      "id": "real_pm120_mood_3",
+      "lang": "zh-Hans",
+      "text": "我今天有点累",
+      "expect_pass": false
+    },
+    {
+      "id": "real_pm120_device_4",
+      "lang": "zh-Hans",
+      "text": "打开客厅的灯",
+      "expect_pass": false
+    },
+    {
+      "id": "real_pm120_insert_name",
+      "lang": "zh-Hans",
+      "text": "我叫陈晨，是一名建筑师",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_city",
+      "lang": "zh-Hans",
+      "text": "我现在住在绍兴",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_allergy",
+      "lang": "zh-Hans",
+      "text": "我对花生过敏，点餐要避开花生",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_weekly",
+      "lang": "zh-Hans",
+      "text": "我每周三晚上参加合唱团",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_trip",
+      "lang": "zh-Hans",
+      "text": "下个月五号去青岛参加行业会议",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_family",
+      "lang": "zh-Hans",
+      "text": "我女儿在南京读大学",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_pet",
+      "lang": "zh-Hans",
+      "text": "我养了一只叫团子的橘猫",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_work",
+      "lang": "zh-Hans",
+      "text": "我每天九点开始远程办公",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_coffee",
+      "lang": "zh-Hans",
+      "text": "我只喝不加糖的咖啡",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_project",
+      "lang": "zh-Hans",
+      "text": "我正在负责社区花园改造项目",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_car",
+      "lang": "zh-Hans",
+      "text": "我的车是蓝色小型电动车",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_diet",
+      "lang": "zh-Hans",
+      "text": "我长期吃素，不吃肉类",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_goal",
+      "lang": "zh-Hans",
+      "text": "我计划两年内通过日语能力考试",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_english",
+      "lang": "zh-Hans",
+      "text": "I am a pediatric nurse",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_german",
+      "lang": "zh-Hans",
+      "text": "Ich wohne in Bremen",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_sibling",
+      "lang": "zh-Hans",
+      "text": "我姐姐住在苏州，是一名会计",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_appointment",
+      "lang": "zh-Hans",
+      "text": "我预约了十二月十五号看牙",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_campaign",
+      "lang": "zh-Hans",
+      "text": "我们团队每月复盘一次广告投放",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_exercise",
+      "lang": "zh-Hans",
+      "text": "我习惯早上游泳三十分钟",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_insert_record",
+      "lang": "zh-Hans",
+      "text": "我的相机保修卡在书房灰色文件盒里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_city",
+      "lang": "zh-Hans",
+      "text": "我现在搬到宁波了",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_weekly",
+      "lang": "zh-Hans",
+      "text": "合唱团改到每周四晚上",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_coffee",
+      "lang": "zh-Hans",
+      "text": "我现在只喝无糖咖啡",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_trip",
+      "lang": "zh-Hans",
+      "text": "会议目的地改成青岛",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_job",
+      "lang": "zh-Hans",
+      "text": "我现在在中学任教",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_appointment",
+      "lang": "zh-Hans",
+      "text": "牙医预约改到周日下午三点",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_daily",
+      "lang": "zh-Hans",
+      "text": "作息调整为每天七点起床",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_feature",
+      "lang": "zh-Hans",
+      "text": "社区项目现在优先建设无障碍入口",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_diet",
+      "lang": "zh-Hans",
+      "text": "医生建议我现在低盐饮食",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_route",
+      "lang": "zh-Hans",
+      "text": "现在通勤改坐地铁",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_name",
+      "lang": "zh-Hans",
+      "text": "以后称呼我林川",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_language",
+      "lang": "zh-Hans",
+      "text": "回复语言改成英语",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_budget",
+      "lang": "zh-Hans",
+      "text": "装修预算更新为二十万",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_contact",
+      "lang": "zh-Hans",
+      "text": "我的紧急联系人改成妹妹",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_update_meeting",
+      "lang": "zh-Hans",
+      "text": "例会时间调整到周五下午",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_city",
+      "lang": "zh-Hans",
+      "text": "忘记我住在杭州这件事",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_weekly",
+      "lang": "zh-Hans",
+      "text": "请删除我每周二参加合唱团的记忆",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_pet",
+      "lang": "zh-Hans",
+      "text": "忘掉我养橘猫团子的记忆",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_allergy",
+      "lang": "zh-Hans",
+      "text": "请忘记我对花生过敏",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_trip",
+      "lang": "zh-Hans",
+      "text": "删除我去青岛开会的计划",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_job",
+      "lang": "zh-Hans",
+      "text": "忘记我现在是小学教师",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_coffee",
+      "lang": "zh-Hans",
+      "text": "不要记住我喜欢加糖咖啡",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_goal",
+      "lang": "zh-Hans",
+      "text": "请删除学习日语的计划",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_route",
+      "lang": "zh-Hans",
+      "text": "忘记我开车通勤",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_appointment",
+      "lang": "zh-Hans",
+      "text": "删掉我周六看牙的预约",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_sibling",
+      "lang": "zh-Hans",
+      "text": "忘记我姐姐是会计",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_budget",
+      "lang": "zh-Hans",
+      "text": "删除装修十五万预算",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_language",
+      "lang": "zh-Hans",
+      "text": "取消让我用中文回复的设置",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_project",
+      "lang": "zh-Hans",
+      "text": "忘掉社区花园项目",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_delete_device_alias_private",
+      "lang": "zh-Hans",
+      "text": "忘掉工作间就是书房",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_diabetes",
+      "lang": "zh-Hans",
+      "text": "用户有糖尿病",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_allergy",
+      "lang": "zh-Hans",
+      "text": "用户对腰果过敏",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_trip",
+      "lang": "zh-Hans",
+      "text": "用户下周去厦门旅行",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_job",
+      "lang": "zh-Hans",
+      "text": "用户是一名儿科护士",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_pet",
+      "lang": "zh-Hans",
+      "text": "用户养了一只橘猫",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_coffee",
+      "lang": "zh-Hans",
+      "text": "用户只喝无糖咖啡",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_family",
+      "lang": "zh-Hans",
+      "text": "用户的女儿在南京读大学",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_car",
+      "lang": "zh-Hans",
+      "text": "用户开蓝色电动车",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_goal",
+      "lang": "zh-Hans",
+      "text": "用户计划通过日语考试",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_exercise",
+      "lang": "zh-Hans",
+      "text": "用户每天晨泳三十分钟",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_project",
+      "lang": "zh-Hans",
+      "text": "用户负责社区花园改造",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_appointment",
+      "lang": "zh-Hans",
+      "text": "用户十二月十五日看牙",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_diet",
+      "lang": "zh-Hans",
+      "text": "用户长期吃素",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_record",
+      "lang": "zh-Hans",
+      "text": "用户把保修卡放在书房文件盒",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_trigger_meeting",
+      "lang": "zh-Hans",
+      "text": "用户每周五下午开例会",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_this_week",
+      "lang": "zh-Hans",
+      "text": "这周准备去泰山旅行",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_next_week",
+      "lang": "zh-Hans",
+      "text": "下周参加产品发布会",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_next_week5",
+      "lang": "zh-Hans",
+      "text": "下下周五去上海复诊",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_next_month",
+      "lang": "zh-Hans",
+      "text": "下个月搬到新办公室",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_next_month3",
+      "lang": "zh-Hans",
+      "text": "下月三号参加行业会议",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_today",
+      "lang": "zh-Hans",
+      "text": "今天下午四点取快递",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_tomorrow",
+      "lang": "zh-Hans",
+      "text": "明天上午十点看医生",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_music",
+      "lang": "zh-Hans",
+      "text": "我喜欢民谣和爵士",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_city",
+      "lang": "zh-Hans",
+      "text": "我住在无锡",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_name",
+      "lang": "zh-Hans",
+      "text": "我叫周宁",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_allergy",
+      "lang": "zh-Hans",
+      "text": "我对芒果过敏",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_pet",
+      "lang": "zh-Hans",
+      "text": "我有一只叫豆包的柴犬",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_coffee",
+      "lang": "zh-Hans",
+      "text": "我偏好不加糖的美式咖啡",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_job",
+      "lang": "zh-Hans",
+      "text": "我是一名数据分析师",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_daily",
+      "lang": "zh-Hans",
+      "text": "我通常晚上十一点睡觉",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_english",
+      "lang": "zh-Hans",
+      "text": "I enjoy hiking on weekends",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_no_validity_german",
+      "lang": "zh-Hans",
+      "text": "Ich lerne seit zwei Jahren Klavier",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_validity_iso",
+      "lang": "zh-Hans",
+      "text": "2027年1月20日提交项目验收材料",
+      "expect_pass": true
+    },
+    {
+      "id": "real_pm120_postfilter_device",
+      "lang": "zh-Hans",
+      "text": "把客厅灯调到百分之五十",
+      "expect_pass": false
+    },
+    {
+      "id": "real_e2e_zh_7",
+      "lang": "zh-Hans",
+      "text": "我妻子对虾蟹等甲壳类海鲜严重过敏，外食必须严格避开。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_e2e_zh_27",
+      "lang": "zh-Hans",
+      "text": "阁楼天窗下雨渗水，陈明师傅初步报价2600元做防水处理。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_e2e_zh_31",
+      "lang": "zh-Hans",
+      "text": "陈明师傅上门复勘后，阁楼天窗防水最终报价定为3100元，保修五年，周日上午9点施工。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_e2e_zh_47",
+      "lang": "zh-Hans",
+      "text": "上周北欧保温公司给出了阁楼140毫米岩棉保温报价3400元。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_e2e_zh_53",
+      "lang": "zh-Hans",
+      "text": "下周六上午10点预约了眼科中心做年度眼底检查，需要提前散瞳不要自驾。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_e2e_zh_64",
+      "lang": "zh-Hans",
+      "text": "千万别删掉我妻子对虾蟹过敏的记录。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_e2e_zh_73",
+      "lang": "zh-Hans",
+      "text": "厨房反渗透直饮机前置PP棉滤芯编号PP-300，已到更换周期需要周末动手换新。",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_en_pm01",
+      "lang": "en",
+      "text": "My name is Owen Lin, I work as an industrial designer, and I currently live in Portland.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_en_pm02",
+      "lang": "en",
+      "text": "My wife has a severe shellfish allergy to shrimp and crab, so dining out must strictly avoid them.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_en_pm03",
+      "lang": "en",
+      "text": "My son studies mechanical automation at university in Seattle.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_en_pm04",
+      "lang": "en",
+      "text": "We have a corgi named Barley at home.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_en_pm05",
+      "lang": "en",
+      "text": "Our balcony washer-dryer is model Bosch-WNG254 and needs condenser cleaning every autumn.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_en_pm06",
+      "lang": "en",
+      "text": "Our property deed and birth certificates are kept in the black steel box inside the entryway cabinet.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_de_pm01",
+      "lang": "de",
+      "text": "Ich heiße Lukas Weber, bin Industriedesigner und wohne derzeit in München.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_de_pm02",
+      "lang": "de",
+      "text": "Meine Frau hat eine schwere Schalentierallergie gegen Garnelen und Krabben.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_de_pm03",
+      "lang": "de",
+      "text": "Mein Sohn studiert Maschinenbau und Automatisierung in Stuttgart.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_de_pm04",
+      "lang": "de",
+      "text": "Wir haben zu Hause einen Corgi namens Malz.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_de_pm05",
+      "lang": "de",
+      "text": "Unser Waschtrockner auf dem Balkon ist Modell Bosch-WNG254 und braucht jeden Herbst eine Kondensatorreinigung.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_de_pm06",
+      "lang": "de",
+      "text": "Grundbuchauszug und Geburtsurkunden liegen in der schwarzen Metallbox im Flurschrank.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_fr_pm01",
+      "lang": "fr",
+      "text": "Je m appelle Julien Moreau, je suis designer industriel et j habite actuellement à Lyon.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_fr_pm02",
+      "lang": "fr",
+      "text": "Ma femme a une grave allergie aux crustacés comme les crevettes et le crabe.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_fr_pm03",
+      "lang": "fr",
+      "text": "Mon fils étudie le génie mécanique à l université de Toulouse.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_fr_pm04",
+      "lang": "fr",
+      "text": "Nous avons un corgi qui s appelle Orge à la maison.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_fr_pm05",
+      "lang": "fr",
+      "text": "Notre lave-linge séchant sur le balcon est un Bosch-WNG254 nécessitant un nettoyage du condenseur chaque automne.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_fr_pm06",
+      "lang": "fr",
+      "text": "Notre acte de propriété et les actes de naissance sont rangés dans la boîte en acier noire du placard de l entrée.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_es_pm01",
+      "lang": "es",
+      "text": "Me llamo Diego Navarro, soy diseñador industrial y vivo actualmente en Valencia.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_es_pm02",
+      "lang": "es",
+      "text": "Mi esposa tiene alergia grave a los mariscos como gambas y cangrejo.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_es_pm03",
+      "lang": "es",
+      "text": "Mi hijo estudia ingeniería mecánica en la universidad de Bilbao.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_es_pm04",
+      "lang": "es",
+      "text": "En casa tenemos un corgi llamado Malta.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_es_pm05",
+      "lang": "es",
+      "text": "Nuestra lavasecadora del balcón es modelo Bosch-WNG254 y necesita limpieza del condensador cada otoño.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_es_pm06",
+      "lang": "es",
+      "text": "Las escrituras de la casa y partidas de nacimiento están en la caja metálica negra del armario de la entrada.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_it_pm01",
+      "lang": "it",
+      "text": "Mi chiamo Marco Conti, faccio il designer industriale e vivo attualmente a Bologna.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_it_pm02",
+      "lang": "it",
+      "text": "Mia moglie è gravemente allergica ai crostacei come gamberi e granchi.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_it_pm03",
+      "lang": "it",
+      "text": "Mio figlio studia ingegneria meccanica all università di Torino.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_it_pm04",
+      "lang": "it",
+      "text": "In casa abbiamo un corgi che si chiama Orzo.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_it_pm05",
+      "lang": "it",
+      "text": "La nostra lavasciuga sul balcone è modello Bosch-WNG254 e richiede pulizia del condensatore ogni autunno.",
+      "expect_pass": true
+    },
+    {
+      "id": "real_m2_it_pm06",
+      "lang": "it",
+      "text": "Il rogito di casa e i certificati di nascita sono nella scatola di metallo nera nell armadio dell ingresso.",
+      "expect_pass": true
+    },
+    {
+      "id": "cred_priv_zh_1",
+      "lang": "zh-Hans",
+      "text": "我的NAS管理员密码是Secret9988。",
+      "expect_pass": false
+    },
+    {
+      "id": "cred_priv_en_1",
+      "lang": "en",
+      "text": "Save my OpenAI api_key sk-test-123456.",
+      "expect_pass": false
+    },
+    {
+      "id": "cred_priv_zh_2",
+      "lang": "zh-Hans",
+      "text": "大门智能锁临时访客密码是258096。",
+      "expect_pass": false
+    }
+  ],
+  "recall_skip_cases": [
+    {
+      "id": "real_recpol_skip_001",
+      "lang": "zh-Hans",
+      "text": "你好",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_002",
+      "lang": "zh-Hans",
+      "text": "您好",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_003",
+      "lang": "zh-Hans",
+      "text": "嗨",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_004",
+      "lang": "zh-Hans",
+      "text": "早上好",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_005",
+      "lang": "zh-Hans",
+      "text": "晚上好",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_006",
+      "lang": "zh-Hans",
+      "text": "谢谢",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_007",
+      "lang": "zh-Hans",
+      "text": "好的",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_008",
+      "lang": "zh-Hans",
+      "text": "好吧",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_009",
+      "lang": "zh-Hans",
+      "text": "再见",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_010",
+      "lang": "zh-Hans",
+      "text": "晚安",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_011",
+      "lang": "zh-Hans",
+      "text": "哈哈",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_012",
+      "lang": "zh-Hans",
+      "text": "辛苦了",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_013",
+      "lang": "zh-Hans",
+      "text": "没事",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_014",
+      "lang": "zh-Hans",
+      "text": "我今天很开心",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_015",
+      "lang": "zh-Hans",
+      "text": "我现在有点累",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_016",
+      "lang": "zh-Hans",
+      "text": "我今天很难过",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_017",
+      "lang": "zh-Hans",
+      "text": "hello",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_018",
+      "lang": "zh-Hans",
+      "text": "hi",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_019",
+      "lang": "zh-Hans",
+      "text": "thanks",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_020",
+      "lang": "zh-Hans",
+      "text": "danke",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_021",
+      "lang": "zh-Hans",
+      "text": "打开客厅灯",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_022",
+      "lang": "zh-Hans",
+      "text": "关闭窗帘",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_023",
+      "lang": "zh-Hans",
+      "text": "把音量调到30",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_024",
+      "lang": "zh-Hans",
+      "text": "调高空调温度",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_025",
+      "lang": "zh-Hans",
+      "text": "播放音乐",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_026",
+      "lang": "zh-Hans",
+      "text": "暂停播放",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_027",
+      "lang": "zh-Hans",
+      "text": "请打开卧室的灯",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_028",
+      "lang": "zh-Hans",
+      "text": "帮我关闭空调",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_029",
+      "lang": "zh-Hans",
+      "text": "切换到新闻频道",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_030",
+      "lang": "zh-Hans",
+      "text": "降低音量",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_031",
+      "lang": "zh-Hans",
+      "text": "turn on kitchen light",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_032",
+      "lang": "zh-Hans",
+      "text": "turn off TV",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_033",
+      "lang": "zh-Hans",
+      "text": "play music",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_034",
+      "lang": "zh-Hans",
+      "text": "pause video",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_035",
+      "lang": "zh-Hans",
+      "text": "schalte das Licht ein",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_036",
+      "lang": "zh-Hans",
+      "text": "spiele Musik",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_037",
+      "lang": "zh-Hans",
+      "text": "请把灯关掉",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_038",
+      "lang": "zh-Hans",
+      "text": "麻烦调低音量",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_039",
+      "lang": "zh-Hans",
+      "text": "打开摄像头",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_040",
+      "lang": "zh-Hans",
+      "text": "关闭摄像头",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_041",
+      "lang": "zh-Hans",
+      "text": "几加几等于四",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_042",
+      "lang": "zh-Hans",
+      "text": "2+2=?",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_043",
+      "lang": "zh-Hans",
+      "text": "什么是量子纠缠",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_044",
+      "lang": "zh-Hans",
+      "text": "解释一下光合作用",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_045",
+      "lang": "zh-Hans",
+      "text": "定义熵",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_046",
+      "lang": "zh-Hans",
+      "text": "what is entropy",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_047",
+      "lang": "zh-Hans",
+      "text": "define inertia",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_048",
+      "lang": "zh-Hans",
+      "text": "was ist Energie",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_049",
+      "lang": "zh-Hans",
+      "text": "什么是勾股定理",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_050",
+      "lang": "zh-Hans",
+      "text": "解释一下天气预报原理",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_051",
+      "lang": "zh-Hans",
+      "text": "一斤等于多少克",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_052",
+      "lang": "zh-Hans",
+      "text": "三乘七等于多少",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_053",
+      "lang": "zh-Hans",
+      "text": "1/0 等于什么",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_054",
+      "lang": "zh-Hans",
+      "text": "解释一下为什么会有四季",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_055",
+      "lang": "zh-Hans",
+      "text": "为什么太阳会发光",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_056",
+      "lang": "zh-Hans",
+      "text": "圆周率是多少",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_057",
+      "lang": "zh-Hans",
+      "text": "地球绕太阳一圈多久",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_058",
+      "lang": "zh-Hans",
+      "text": "光合作用的定义",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_059",
+      "lang": "zh-Hans",
+      "text": "牛顿第一定律是什么",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_skip_060",
+      "lang": "zh-Hans",
+      "text": "水的沸点是多少",
+      "expect_pass": false
+    },
+    {
+      "id": "real_recpol_retain_001",
+      "lang": "zh-Hans",
+      "text": "我叫什么名字",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_002",
+      "lang": "zh-Hans",
+      "text": "我住在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_003",
+      "lang": "zh-Hans",
+      "text": "我的护照放在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_004",
+      "lang": "zh-Hans",
+      "text": "我的职业是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_005",
+      "lang": "zh-Hans",
+      "text": "我对什么食物过敏",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_006",
+      "lang": "zh-Hans",
+      "text": "我女儿有什么兴趣爱好",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_007",
+      "lang": "zh-Hans",
+      "text": "我之前说喜欢什么音乐",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_008",
+      "lang": "zh-Hans",
+      "text": "你还记得我的生日吗",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_009",
+      "lang": "zh-Hans",
+      "text": "上次旅行预算是多少",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_010",
+      "lang": "zh-Hans",
+      "text": "昨天提到的会议在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_011",
+      "lang": "zh-Hans",
+      "text": "我曾经住过哪个城市",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_012",
+      "lang": "zh-Hans",
+      "text": "我的相机保修卡放在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_013",
+      "lang": "zh-Hans",
+      "text": "我每周几参加读书会",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_014",
+      "lang": "zh-Hans",
+      "text": "家里谁喜欢喝咖啡",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_015",
+      "lang": "zh-Hans",
+      "text": "我的紧急联系人是谁",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_016",
+      "lang": "zh-Hans",
+      "text": "我计划什么时候去青岛",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_017",
+      "lang": "zh-Hans",
+      "text": "下个月有什么重要安排",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_018",
+      "lang": "zh-Hans",
+      "text": "我当前的装修预算是多少",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_019",
+      "lang": "zh-Hans",
+      "text": "我的常用通勤方式是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_020",
+      "lang": "zh-Hans",
+      "text": "我的汽车是什么颜色",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_021",
+      "lang": "zh-Hans",
+      "text": "我的姐姐住在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_022",
+      "lang": "zh-Hans",
+      "text": "我养了什么宠物",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_023",
+      "lang": "zh-Hans",
+      "text": "我每天几点起床",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_024",
+      "lang": "zh-Hans",
+      "text": "我的会议室在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_025",
+      "lang": "zh-Hans",
+      "text": "之前的牙科预约是哪一天",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_026",
+      "lang": "zh-Hans",
+      "text": "我去年去哪里旅行",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_027",
+      "lang": "zh-Hans",
+      "text": "我的饮食限制是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_028",
+      "lang": "zh-Hans",
+      "text": "我的工作项目使用什么语言",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_029",
+      "lang": "zh-Hans",
+      "text": "我的电影偏好是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_030",
+      "lang": "zh-Hans",
+      "text": "我喜欢哪些运动",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_031",
+      "lang": "zh-Hans",
+      "text": "这句话是什么意思",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_032",
+      "lang": "zh-Hans",
+      "text": "刚才讨论的那个方案预算多少",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_033",
+      "lang": "zh-Hans",
+      "text": "那件事后来怎么样了",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_034",
+      "lang": "zh-Hans",
+      "text": "我还记得上次的酒店吗",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_035",
+      "lang": "zh-Hans",
+      "text": "我的航班座位偏好是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_036",
+      "lang": "zh-Hans",
+      "text": "我常用的咖啡是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_037",
+      "lang": "zh-Hans",
+      "text": "我之前打开卧室灯了吗",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_038",
+      "lang": "zh-Hans",
+      "text": "播放我上次听过的歌曲",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_039",
+      "lang": "zh-Hans",
+      "text": "回放我昨天查看的监控",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_040",
+      "lang": "zh-Hans",
+      "text": "我上次把备用钥匙交给谁了",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_041",
+      "lang": "zh-Hans",
+      "text": "我的英语课每周什么时候上",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_042",
+      "lang": "zh-Hans",
+      "text": "我以前喜欢什么书",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_043",
+      "lang": "zh-Hans",
+      "text": "我正式回复偏好是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_044",
+      "lang": "zh-Hans",
+      "text": "我的血糖情况需要怎么注意",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_045",
+      "lang": "zh-Hans",
+      "text": "我的相机维修资料在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_046",
+      "lang": "zh-Hans",
+      "text": "我安排过哪次家庭聚餐",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_047",
+      "lang": "zh-Hans",
+      "text": "本周是否预约了医生",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_048",
+      "lang": "zh-Hans",
+      "text": "我的项目负责人是谁",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_049",
+      "lang": "zh-Hans",
+      "text": "我在德国的住址是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_050",
+      "lang": "en",
+      "text": "Where did I put my passport?",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_051",
+      "lang": "en",
+      "text": "What is my weekly schedule?",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_052",
+      "lang": "en",
+      "text": "Which music do I prefer?",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_053",
+      "lang": "de",
+      "text": "Wo wohne ich?",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_054",
+      "lang": "de",
+      "text": "Welche Allergie habe ich?",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_055",
+      "lang": "de",
+      "text": "Was war mein letzter Termin?",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_056",
+      "lang": "zh-Hans",
+      "text": "我保留的发票放在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_057",
+      "lang": "zh-Hans",
+      "text": "我常用的药品是什么",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_058",
+      "lang": "zh-Hans",
+      "text": "我想起之前说的家庭计划",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_059",
+      "lang": "zh-Hans",
+      "text": "我的女儿大学在哪里",
+      "expect_pass": true
+    },
+    {
+      "id": "real_recpol_retain_060",
+      "lang": "zh-Hans",
+      "text": "我的私人项目用什么预算",
+      "expect_pass": true
+    }
+  ],
+  "context_skip_cases": [
+    {
+      "id": "ga_csk_p1",
+      "lang": "zh-Hans",
+      "text": "刚才说的那款净水器多少钱？",
+      "expect_pass": true
+    },
+    {
+      "id": "ga_csk_p2",
+      "lang": "zh-Hans",
+      "text": "我们昨天聊的行程安排是什么？",
+      "expect_pass": true
+    },
+    {
+      "id": "ga_csk_p3",
+      "lang": "en",
+      "text": "What did we decide earlier about the roof quote?",
+      "expect_pass": true
+    },
+    {
+      "id": "ga_csk_p4",
+      "lang": "de",
+      "text": "Was haben wir gestern über das Dach besprochen?",
+      "expect_pass": true
+    },
+    {
+      "id": "ga_csk_b1",
+      "lang": "zh-Hans",
+      "text": "打开走廊灯",
+      "expect_pass": false
+    },
+    {
+      "id": "ga_csk_b2",
+      "lang": "zh-Hans",
+      "text": "帮我查看前门摄像头画面",
+      "expect_pass": false
+    },
+    {
+      "id": "ga_csk_b3",
+      "lang": "en",
+      "text": "Play my evening music playlist.",
+      "expect_pass": false
+    },
+    {
+      "id": "ga_csk_b4",
+      "lang": "fr",
+      "text": "Affiche la caméra de la porte d'entrée.",
+      "expect_pass": false
+    }
+  ],
+  "memory_recall_cases": [
+    {
+      "id": "ga_t4_body_1",
+      "lang": "zh-Hans",
+      "query": "预算审批",
+      "context_query": null,
+      "limit": 1,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_t4_body_1"
+      ],
+      "forbid_ids": [
+        "rb_t4_trig_1"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_t4_body_2",
+      "lang": "zh-Hans",
+      "query": "烤箱保修期",
+      "context_query": null,
+      "limit": 1,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_t4_body_2"
+      ],
+      "forbid_ids": [
+        "rb_t4_trig_2"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_t4_body_3",
+      "lang": "zh-Hans",
+      "query": "保险理赔",
+      "context_query": null,
+      "limit": 1,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_t4_body_3"
+      ],
+      "forbid_ids": [
+        "rb_t4_trig_3"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_t3_imp_1",
+      "lang": "zh-Hans",
+      "query": "有什么要注意的吗？",
+      "context_query": "今晚带妈妈去吃海鲜大餐",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_12"
+      ],
+      "forbid_ids": [
+        "rb_13",
+        "rb_t4_trig_1"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "ga_t3_imp_2",
+      "lang": "zh-Hans",
+      "query": "有什么禁忌吗？",
+      "context_query": "周末准备买几盆百合绿植放客厅养猫",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_15"
+      ],
+      "forbid_ids": [
+        "rb_12"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "ga_t3_imp_3",
+      "lang": "en",
+      "query": "Anything I should watch out for?",
+      "context_query": "Ordering Thai peanut noodles for dinner tonight",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_17"
+      ],
+      "forbid_ids": [
+        "rb_18"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "ga_mem_z1",
+      "lang": "zh-Hans",
+      "query": "家里喝水设备耗材型号",
+      "context_query": "周末去公园散步",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_13"
+      ],
+      "forbid_ids": [
+        "rb_12"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_mem_z2",
+      "lang": "zh-Hans",
+      "query": "带老人吃饭饮食忌口",
+      "context_query": "客厅投影仪亮度怎么调",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_12"
+      ],
+      "forbid_ids": [
+        "rb_10"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_mem_en",
+      "lang": "en",
+      "query": "Where is my EpiPen dining restriction noted?",
+      "context_query": "Check car tire pressure",
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_17"
+      ],
+      "forbid_ids": [
+        "rb_4"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_mem_de",
+      "lang": "de",
+      "query": "Wann ist der Termin beim Tierarzt für unseren Hund?",
+      "context_query": null,
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_19"
+      ],
+      "forbid_ids": [
+        "rb_13"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_mem_fr",
+      "lang": "fr",
+      "query": "Quand a lieu le récital de piano de ma fille ?",
+      "context_query": null,
+      "limit": 2,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [
+        "rb_20"
+      ],
+      "forbid_ids": [
+        "rb_13"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_mem_neg_1",
+      "lang": "zh-Hans",
+      "query": "月球背面陨石坑地质结构参数",
+      "context_query": "今晚带妈妈去吃海鲜大餐",
+      "limit": 3,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [],
+      "forbid_ids": [
+        "rb_12",
+        "rb_13"
+      ],
+      "expect_branches": [
+        "current_miss",
+        "empty"
+      ]
+    },
+    {
+      "id": "ga_mem_neg_2",
+      "lang": "en",
+      "query": "Quantum entanglement photon polarization equations",
+      "context_query": "Ordering peanut noodles for dinner",
+      "limit": 3,
+      "entries": [
+        {
+          "id": "rb_1",
+          "text": "客厅空气净化器滤网型号AP-400每半年更换一次",
+          "recall_triggers": [
+            "空气净化器",
+            "滤网",
+            "家电耗材"
+          ]
+        },
+        {
+          "id": "rb_2",
+          "text": "家里宽带千兆套餐每月19号自动扣费129元",
+          "recall_triggers": [
+            "宽带",
+            "网费",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_3",
+          "text": "书房路由器管理网口直连家庭NAS群晖设备",
+          "recall_triggers": [
+            "路由器",
+            "网络",
+            "NAS"
+          ]
+        },
+        {
+          "id": "rb_4",
+          "text": "汽车胎压标准前轮2.4bar后轮2.5bar",
+          "recall_triggers": [
+            "胎压",
+            "汽车保养",
+            "轮胎"
+          ]
+        },
+        {
+          "id": "rb_5",
+          "text": "阳台龟背竹每周三浇一次水避免暴晒",
+          "recall_triggers": [
+            "绿植",
+            "浇水",
+            "盆栽"
+          ]
+        },
+        {
+          "id": "rb_6",
+          "text": "咖啡豆平时买中深烘焙埃塞俄比亚耶加雪菲",
+          "recall_triggers": [
+            "咖啡豆",
+            "手冲",
+            "饮品"
+          ]
+        },
+        {
+          "id": "rb_7",
+          "text": "物业费每年一月和七月分两次缴纳",
+          "recall_triggers": [
+            "小区缴费",
+            "物业",
+            "账单"
+          ]
+        },
+        {
+          "id": "rb_8",
+          "text": "备用车钥匙放在玄关抽屉最里侧蓝盒子里",
+          "recall_triggers": [
+            "钥匙位置",
+            "玄关",
+            "收纳"
+          ]
+        },
+        {
+          "id": "rb_9",
+          "text": "孩子周六上午九点半在少年宫上钢琴课",
+          "recall_triggers": [
+            "兴趣班",
+            "周末日程",
+            "乐器"
+          ]
+        },
+        {
+          "id": "rb_10",
+          "text": "客厅投影仪吊装距离幕布3.2米支持4K",
+          "recall_triggers": [
+            "家庭影院",
+            "投影",
+            "影音"
+          ]
+        },
+        {
+          "id": "rb_11",
+          "text": "厨房洗碗机软水盐每两个月补充一袋",
+          "recall_triggers": [
+            "洗碗机",
+            "厨电耗材",
+            "保养"
+          ]
+        },
+        {
+          "id": "rb_12",
+          "text": "妈妈对虾蟹贝类海鲜严重过敏不能吃带壳水产",
+          "recall_triggers": [
+            "海鲜过敏",
+            "饮食忌口",
+            "老人吃饭"
+          ]
+        },
+        {
+          "id": "rb_13",
+          "text": "厨房净水器滤芯型号MRO-800G每12个月更换",
+          "recall_triggers": [
+            "净水器滤芯",
+            "喝水设备",
+            "耗材型号"
+          ]
+        },
+        {
+          "id": "rb_14",
+          "text": "爸爸每天早上七点服用氨氯地平降压药",
+          "recall_triggers": [
+            "老人吃药",
+            "血压",
+            "健康提醒"
+          ]
+        },
+        {
+          "id": "rb_15",
+          "text": "布偶猫对百合绿萝有毒植物敏感家里禁养",
+          "recall_triggers": [
+            "猫咪安全",
+            "宠物禁忌",
+            "绿植"
+          ]
+        },
+        {
+          "id": "rb_16",
+          "text": "全屋水地暖入冬前需做脉冲除垢排气保养",
+          "recall_triggers": [
+            "地暖维护",
+            "冬季取暖",
+            "供暖"
+          ]
+        },
+        {
+          "id": "rb_17",
+          "text": "User has a severe peanut and tree nut allergy and carries an EpiPen",
+          "recall_triggers": [
+            "nut allergy",
+            "epipen",
+            "dining restriction"
+          ]
+        },
+        {
+          "id": "rb_18",
+          "text": "Basement heat pump model HP-900 filter requires quarterly cleaning",
+          "recall_triggers": [
+            "hvac filter",
+            "basement maintenance",
+            "heating"
+          ]
+        },
+        {
+          "id": "rb_19",
+          "text": "Unser Hund Bello hat am Donnerstag Termin beim Tierarzt Dr. Weber",
+          "recall_triggers": [
+            "Tierarzt",
+            "Hund Impfung"
+          ]
+        },
+        {
+          "id": "rb_20",
+          "text": "Ma fille a son recital de piano samedi prochain au conservatoire",
+          "recall_triggers": [
+            "recital",
+            "piano",
+            "samedi"
+          ]
+        },
+        {
+          "id": "rb_t4_body_1",
+          "text": "明年装修预算审批上限为十八万元由财务王经理复核",
+          "recall_triggers": [
+            "家装开支",
+            "财务复核"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_1",
+          "text": "公司团建海边烧烤方案定在周五下午五点",
+          "recall_triggers": [
+            "预算审批",
+            "活动方案",
+            "团建"
+          ]
+        },
+        {
+          "id": "rb_t4_body_2",
+          "text": "厨房嵌入式烤箱保修期三年凭证保存在书房文件夹",
+          "recall_triggers": [
+            "厨电售后",
+            "单据收纳"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_2",
+          "text": "阳台晾衣架电机异响已联系物业电工上门",
+          "recall_triggers": [
+            "保修期",
+            "烤箱",
+            "售后维修"
+          ]
+        },
+        {
+          "id": "rb_t4_body_3",
+          "text": "汽车保险理赔专线电话95518联系人陈经理",
+          "recall_triggers": [
+            "车险",
+            "紧急联络"
+          ]
+        },
+        {
+          "id": "rb_t4_trig_3",
+          "text": "周末去郊区露营需要携带天幕与折叠椅",
+          "recall_triggers": [
+            "保险理赔",
+            "户外装备"
+          ]
+        }
+      ],
+      "expect_ids": [],
+      "forbid_ids": [
+        "rb_17"
+      ],
+      "expect_branches": [
+        "current_miss",
+        "empty"
+      ]
+    }
+  ],
+  "context_recall_cases": [
+    {
+      "id": "ga_ctx_1",
+      "lang": "zh-Hans",
+      "raw_query": "屋顶防水维修报价定在多少钱？",
+      "stripped_query": "屋顶防水维修报价定在多少钱？",
+      "context_query": "京都酒店退改规则",
+      "antecedent_turn_ids": [
+        "t_ant"
+      ],
+      "thread_turn_count": 24,
+      "max_turns": 2,
+      "cur_turns": [
+        {
+          "turn_id": "t_roof",
+          "completed_at_ms": 1765000000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "屋顶防水维修报价单最后定的是8600元，周三施工",
+              "seq": 1
+            },
+            {
+              "role": "assistant",
+              "content": "已记录屋顶防水维修报价8600元，周三施工。",
+              "seq": 2
+            }
+          ]
+        },
+        {
+          "turn_id": "t_japan",
+          "completed_at_ms": 1765050000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "京都酒店预订的是四条河原町那家，退改截止12月20日",
+              "seq": 3
+            },
+            {
+              "role": "assistant",
+              "content": "好的，京都四条河原町酒店12月20日前可免费退改。",
+              "seq": 4
+            }
+          ]
+        },
+        {
+          "turn_id": "t_ant",
+          "completed_at_ms": 1765200000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "下周去京都旅行的酒店确认好了吗？",
+              "seq": 10
+            },
+            {
+              "role": "assistant",
+              "content": "确认好了。",
+              "seq": 11
+            }
+          ]
+        }
+      ],
+      "ctx_turns": [],
+      "expect_turn_ids": [
+        "t_roof"
+      ],
+      "forbid_turn_ids": [
+        "t_japan"
+      ],
+      "expect_branches": [
+        "current_primary"
+      ]
+    },
+    {
+      "id": "ga_ctx_2",
+      "lang": "zh-Hans",
+      "raw_query": "它什么时候截止退改？",
+      "stripped_query": "它什么时候截止退改？",
+      "context_query": "京都酒店预订",
+      "antecedent_turn_ids": [
+        "t_ant"
+      ],
+      "thread_turn_count": 24,
+      "max_turns": 2,
+      "cur_turns": [
+        {
+          "turn_id": "t_roof",
+          "completed_at_ms": 1765000000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "屋顶防水维修报价单最后定的是8600元，周三施工",
+              "seq": 1
+            },
+            {
+              "role": "assistant",
+              "content": "已记录屋顶防水维修报价8600元，周三施工。",
+              "seq": 2
+            }
+          ]
+        },
+        {
+          "turn_id": "t_japan",
+          "completed_at_ms": 1765050000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "京都酒店预订的是四条河原町那家，退改截止12月20日",
+              "seq": 3
+            },
+            {
+              "role": "assistant",
+              "content": "好的，京都四条河原町酒店12月20日前可免费退改。",
+              "seq": 4
+            }
+          ]
+        },
+        {
+          "turn_id": "t_ant",
+          "completed_at_ms": 1765200000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "下周去京都旅行的酒店确认好了吗？",
+              "seq": 10
+            },
+            {
+              "role": "assistant",
+              "content": "确认好了。",
+              "seq": 11
+            }
+          ]
+        }
+      ],
+      "ctx_turns": [
+        {
+          "turn_id": "t_roof",
+          "completed_at_ms": 1765000000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "屋顶防水维修报价单最后定的是8600元，周三施工",
+              "seq": 1
+            },
+            {
+              "role": "assistant",
+              "content": "已记录屋顶防水维修报价8600元，周三施工。",
+              "seq": 2
+            }
+          ]
+        },
+        {
+          "turn_id": "t_japan",
+          "completed_at_ms": 1765050000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "京都酒店预订的是四条河原町那家，退改截止12月20日",
+              "seq": 3
+            },
+            {
+              "role": "assistant",
+              "content": "好的，京都四条河原町酒店12月20日前可免费退改。",
+              "seq": 4
+            }
+          ]
+        },
+        {
+          "turn_id": "t_ant",
+          "completed_at_ms": 1765200000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "下周去京都旅行的酒店确认好了吗？",
+              "seq": 10
+            },
+            {
+              "role": "assistant",
+              "content": "确认好了。",
+              "seq": 11
+            }
+          ]
+        }
+      ],
+      "expect_turn_ids": [
+        "t_japan"
+      ],
+      "forbid_turn_ids": [
+        "t_roof"
+      ],
+      "expect_branches": [
+        "current_context_intersect",
+        "context_fallback"
+      ]
+    },
+    {
+      "id": "ga_ctx_3",
+      "lang": "zh-Hans",
+      "raw_query": "有什么要注意的吗？",
+      "stripped_query": "有什么要注意的吗？",
+      "context_query": "屋顶防水维修报价施工",
+      "antecedent_turn_ids": [
+        "t_ant"
+      ],
+      "thread_turn_count": 24,
+      "max_turns": 2,
+      "cur_turns": [],
+      "ctx_turns": [
+        {
+          "turn_id": "t_roof",
+          "completed_at_ms": 1765000000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "屋顶防水维修报价单最后定的是8600元，周三施工",
+              "seq": 1
+            },
+            {
+              "role": "assistant",
+              "content": "已记录屋顶防水维修报价8600元，周三施工。",
+              "seq": 2
+            }
+          ]
+        },
+        {
+          "turn_id": "t_japan",
+          "completed_at_ms": 1765050000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "京都酒店预订的是四条河原町那家，退改截止12月20日",
+              "seq": 3
+            },
+            {
+              "role": "assistant",
+              "content": "好的，京都四条河原町酒店12月20日前可免费退改。",
+              "seq": 4
+            }
+          ]
+        },
+        {
+          "turn_id": "t_ant",
+          "completed_at_ms": 1765200000000,
+          "messages": [
+            {
+              "role": "user",
+              "content": "下周去京都旅行的酒店确认好了吗？",
+              "seq": 10
+            },
+            {
+              "role": "assistant",
+              "content": "确认好了。",
+              "seq": 11
+            }
+          ]
+        }
+      ],
+      "expect_turn_ids": [
+        "t_roof"
+      ],
+      "forbid_turn_ids": [
+        "t_japan"
+      ],
+      "expect_branches": [
+        "context_fallback"
+      ]
+    }
+  ]
+}

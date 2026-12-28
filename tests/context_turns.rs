@@ -42,7 +42,6 @@ async fn chain(db: &Store, id: &str) {
                 role,
                 content: text.into(),
                 lang: "zh-Hans".into(),
-                final_message: i == 3,
             },
         )
         .await
@@ -58,10 +57,6 @@ async fn tools_roundtrip_privately_but_public_context_does_not_expose_them() {
     assert_eq!(private[0].messages[2].input.role, Role::Tool);
     let public = db.public_context(scope()).await.unwrap();
     assert_eq!(public.1[0].messages.len(), 3);
-    let mut input = private[0].messages[2].input.clone();
-    input.message_id = "bad".into();
-    input.final_message = true;
-    assert!(input.validate().is_err());
 }
 #[tokio::test]
 async fn recent_count_and_search_whole_turns_obey_content_bytes_and_chronology() {

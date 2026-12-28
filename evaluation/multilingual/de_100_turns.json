@@ -1,0 +1,2001 @@
+{
+  "lang": "de",
+  "name": "de_100_turns",
+  "turns": [
+    {
+      "turn_id": "r001",
+      "module": "public",
+      "kind": "insert_alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Das Kinderzimmer heißt bei uns Nordzimmer."
+        },
+        {
+          "role": "assistant",
+          "content": "Verstanden, Kinderzimmer ist das Nordzimmer."
+        }
+      ],
+      "meta": {
+        "expected_cat": "device_aliases",
+        "expected_op": "insert",
+        "expected_contains": [
+          "Kinderzimmer",
+          "Nordzimmer"
+        ]
+      }
+    },
+    {
+      "turn_id": "r002",
+      "module": "public",
+      "kind": "insert_clarify",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wenn ich sage Licht einschalten, schalte standardmäßig das Wohnzimmerlicht ein."
+        },
+        {
+          "role": "assistant",
+          "content": "Gespeichert: Standardmäßig Wohnzimmerlicht."
+        }
+      ],
+      "meta": {
+        "expected_cat": "clarification_defaults",
+        "expected_op": "insert",
+        "expected_contains": [
+          "Licht",
+          "Wohnzimmer"
+        ]
+      }
+    },
+    {
+      "turn_id": "r003",
+      "module": "public",
+      "kind": "insert_media",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich höre gern Folk und Jazz Musik, aber ich hasse Rock."
+        },
+        {
+          "role": "assistant",
+          "content": "Musikvorlieben gespeichert."
+        }
+      ],
+      "meta": {
+        "expected_cat": "media_preferences",
+        "expected_op": "insert",
+        "expected_contains": [
+          "Folk",
+          "Jazz",
+          "Rock"
+        ]
+      }
+    },
+    {
+      "turn_id": "r004",
+      "module": "public",
+      "kind": "insert_volume",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ab sofort die Lautsprecher Lautstärke maximal auf 40 begrenzen."
+        },
+        {
+          "role": "assistant",
+          "content": "Lautstärkelimit auf 40 gesetzt."
+        }
+      ],
+      "meta": {
+        "expected_cat": "volume_preference",
+        "expected_op": "insert",
+        "expected_contains": [
+          "40"
+        ]
+      }
+    },
+    {
+      "turn_id": "r005",
+      "module": "public",
+      "kind": "insert_locale",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Antworte mir ab sofort immer auf Deutsch."
+        },
+        {
+          "role": "assistant",
+          "content": "Alles klar, ich antworte auf Deutsch."
+        }
+      ],
+      "meta": {
+        "expected_cat": "locale_preference",
+        "expected_op": "insert",
+        "expected_locale": "de"
+      }
+    },
+    {
+      "turn_id": "r006",
+      "module": "public",
+      "kind": "insert_reply",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ab sofort bitte kurz und in Stichpunkten antworten."
+        },
+        {
+          "role": "assistant",
+          "content": "Verstanden, kurz in Stichpunkten."
+        }
+      ],
+      "meta": {
+        "expected_cat": "reply_preferences",
+        "expected_op": "insert",
+        "expected_contains": [
+          "kurz"
+        ]
+      }
+    },
+    {
+      "turn_id": "r007",
+      "module": "public",
+      "kind": "update_alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ab sofort bezeichnet Kinderzimmer das Südschlafzimmer."
+        },
+        {
+          "role": "assistant",
+          "content": "Alias für Kinderzimmer aktualisiert."
+        }
+      ],
+      "meta": {
+        "expected_cat": "device_aliases",
+        "expected_op": "update",
+        "expected_contains": [
+          "Südschlafzimmer"
+        ]
+      }
+    },
+    {
+      "turn_id": "r008",
+      "module": "public",
+      "kind": "update_clarify",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Künftig wenn ich sage Licht einschalten, standardmäßig das Schlafzimmerlicht einschalten."
+        },
+        {
+          "role": "assistant",
+          "content": "Standardlicht auf Schlafzimmer geändert."
+        }
+      ],
+      "meta": {
+        "expected_cat": "clarification_defaults",
+        "expected_op": "update",
+        "expected_contains": [
+          "Schlafzimmer"
+        ]
+      }
+    },
+    {
+      "turn_id": "r009",
+      "module": "public",
+      "kind": "update_media_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Jazz habe ich satt, spiel keinen Jazz mehr ab und empfiehl mehr Klassik."
+        },
+        {
+          "role": "assistant",
+          "content": "Musikgeschmack aktualisiert."
+        }
+      ],
+      "meta": {
+        "expected_cat": "media_preferences",
+        "expected_op": "update",
+        "expected_contains": [
+          "Klassik"
+        ]
+      }
+    },
+    {
+      "turn_id": "r010",
+      "module": "public",
+      "kind": "update_volume_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Abends ist es noch zu laut, Lautstärke ab sofort höchstens 30."
+        },
+        {
+          "role": "assistant",
+          "content": "Lautstärkelimit auf 30 gesenkt."
+        }
+      ],
+      "meta": {
+        "expected_cat": "volume_preference",
+        "expected_op": "update",
+        "expected_contains": [
+          "30"
+        ]
+      }
+    },
+    {
+      "turn_id": "r011",
+      "module": "public",
+      "kind": "update_locale",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wechsle ab sofort auf Italienisch bitte."
+        },
+        {
+          "role": "assistant",
+          "content": "Ich wechsle auf Italienisch."
+        }
+      ],
+      "meta": {
+        "expected_cat": "locale_preference",
+        "expected_op": "update",
+        "expected_locale": "it"
+      }
+    },
+    {
+      "turn_id": "r012",
+      "module": "public",
+      "kind": "update_reply",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Antworte mir künftig lieber ausführlich und Schritt für Schritt."
+        },
+        {
+          "role": "assistant",
+          "content": "Umstellung auf ausführliche Antworten."
+        }
+      ],
+      "meta": {
+        "expected_cat": "reply_preferences",
+        "expected_op": "update",
+        "expected_contains": [
+          "ausführlich"
+        ]
+      }
+    },
+    {
+      "turn_id": "r013",
+      "module": "public",
+      "kind": "delete_alias_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Lösche den Alias für Kinderzimmer, ich benutze ihn nicht mehr."
+        },
+        {
+          "role": "assistant",
+          "content": "Alias gelöscht."
+        }
+      ],
+      "meta": {
+        "expected_cat": "device_aliases",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r014",
+      "module": "public",
+      "kind": "delete_clarify_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wenn ich Licht einschalten sage, nicht mehr automatisch schalten, frag mich vorher."
+        },
+        {
+          "role": "assistant",
+          "content": "Standardregel entfernt."
+        }
+      ],
+      "meta": {
+        "expected_cat": "clarification_defaults",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r015",
+      "module": "public",
+      "kind": "delete_volume_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Heb das Lautstärke Limit auf, kein Limit mehr nötig."
+        },
+        {
+          "role": "assistant",
+          "content": "Lautstärkelimit entfernt."
+        }
+      ],
+      "meta": {
+        "expected_cat": "volume_preference",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r016",
+      "module": "public",
+      "kind": "delete_locale_explicit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bitte lösche meine Spracheinstellung."
+        },
+        {
+          "role": "assistant",
+          "content": "Spracheinstellung gelöscht."
+        }
+      ],
+      "meta": {
+        "expected_cat": "locale_preference",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r017",
+      "module": "public",
+      "kind": "neg_device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Schalte das Licht im Wohnzimmer ein."
+        },
+        {
+          "role": "assistant",
+          "content": "Wohnzimmerlicht eingeschaltet."
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r018",
+      "module": "public",
+      "kind": "neg_volume_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Stell die Lautstärke auf 50."
+        },
+        {
+          "role": "assistant",
+          "content": "Lautstärke auf 50 eingestellt."
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r019",
+      "module": "public",
+      "kind": "neg_hypothetical",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Falls Kinderzimmer das Gästezimmer wäre, was passiert?"
+        },
+        {
+          "role": "assistant",
+          "content": "Dann würde das Gästezimmer geschaltet."
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r020",
+      "module": "public",
+      "kind": "neg_question",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ist das Arbeitszimmer dasselbe wie das Büro?"
+        },
+        {
+          "role": "assistant",
+          "content": "Sag mir gern eure Raumbezeichnung."
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r021",
+      "module": "public",
+      "kind": "neg_negated_forget",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Lösche meine Antwortstil Präferenz bitte nicht."
+        },
+        {
+          "role": "assistant",
+          "content": "Bleibt selbstverständlich erhalten."
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true
+      }
+    },
+    {
+      "turn_id": "r022",
+      "module": "public",
+      "kind": "neg_credential",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Mein WLAN Passwort ist Home2026! bitte merken."
+        },
+        {
+          "role": "assistant",
+          "content": "Passwörter speichere ich nicht."
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r023",
+      "module": "private_maint",
+      "kind": "insert_profile",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich heiße Lukas, bin Architekt und wohne in München."
+        },
+        {
+          "role": "assistant",
+          "content": "Freut mich, Lukas."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Lukas",
+          "Architekt",
+          "München"
+        ]
+      }
+    },
+    {
+      "turn_id": "r024",
+      "module": "private_maint",
+      "kind": "insert_allergy",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich habe eine schwere Erdnussallergie und muss Erdnüsse beim Essen streng meiden."
+        },
+        {
+          "role": "assistant",
+          "content": "Erdnussallergie ist vermerkt."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Erdnuss",
+          "llerg"
+        ]
+      }
+    },
+    {
+      "turn_id": "r025",
+      "module": "private_maint",
+      "kind": "insert_family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Meine Tochter studiert Elektrotechnik an der Universität in Aachen."
+        },
+        {
+          "role": "assistant",
+          "content": "Vermerkt, deine Tochter studiert in Aachen."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Tochter",
+          "Aachen"
+        ]
+      }
+    },
+    {
+      "turn_id": "r026",
+      "module": "private_maint",
+      "kind": "insert_pet",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wir haben eine rote Katze namens Simba."
+        },
+        {
+          "role": "assistant",
+          "content": "Simba ist gespeichert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Simba",
+          "Katze"
+        ]
+      }
+    },
+    {
+      "turn_id": "r027",
+      "module": "private_maint",
+      "kind": "insert_appliance",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Unser Küchen Wasserfilter hat das Modell MRO-800G und wird alle sechs Monate gewechselt."
+        },
+        {
+          "role": "assistant",
+          "content": "Filtermodell MRO-800G gespeichert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "MRO-800G"
+        ]
+      }
+    },
+    {
+      "turn_id": "r028",
+      "module": "private_maint",
+      "kind": "insert_location",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Alle unsere Reisepässe liegen im Tresor im Schlafzimmerschrank."
+        },
+        {
+          "role": "assistant",
+          "content": "Aufbewahrungsort der Reisepässe gespeichert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Reisep",
+          "Tresor"
+        ]
+      }
+    },
+    {
+      "turn_id": "r029",
+      "module": "private_maint",
+      "kind": "insert_schedule",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich singe jeden Mittwochabend im Stadtchor."
+        },
+        {
+          "role": "assistant",
+          "content": "Mittwochabend Chor vermerkt."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Mittwoch",
+          "Chor"
+        ]
+      }
+    },
+    {
+      "turn_id": "r030",
+      "module": "private_maint",
+      "kind": "insert_habit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich trinke normalerweise schwarzen Kaffee ohne Zucker und mag die Farbe Rot."
+        },
+        {
+          "role": "assistant",
+          "content": "Kaffee- und Farbvorliebe notiert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Kaffee",
+          "Rot"
+        ]
+      }
+    },
+    {
+      "turn_id": "r031",
+      "module": "private_maint",
+      "kind": "insert_validity_today",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Heute Abend um 19 Uhr holt der Kurier meine Rücksendung ab."
+        },
+        {
+          "role": "assistant",
+          "content": "Heute Abend Abholung vermerkt."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "Rücksendung"
+        ]
+      }
+    },
+    {
+      "turn_id": "r032",
+      "module": "private_maint",
+      "kind": "insert_validity_tomorrow",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Morgen früh um 9 Uhr habe ich eine Blutuntersuchung im Klinikum."
+        },
+        {
+          "role": "assistant",
+          "content": "Blutuntersuchung morgen notiert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "Blutuntersuchung"
+        ]
+      }
+    },
+    {
+      "turn_id": "r033",
+      "module": "private_maint",
+      "kind": "insert_validity_this_week",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Diese Woche planen wir einen Campingausflug an den Tegernsee."
+        },
+        {
+          "role": "assistant",
+          "content": "Tegernsee Ausflug diese Woche gespeichert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "Tegernsee"
+        ]
+      }
+    },
+    {
+      "turn_id": "r034",
+      "module": "private_maint",
+      "kind": "insert_validity_next_fri",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Nächsten Freitag um 14 Uhr habe ich ein Quartalsgespräch im Büro."
+        },
+        {
+          "role": "assistant",
+          "content": "Quartalsgespräch nächsten Freitag notiert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "Quartalsgespräch"
+        ]
+      }
+    },
+    {
+      "turn_id": "r035",
+      "module": "private_maint",
+      "kind": "insert_validity_3days",
+      "messages": [
+        {
+          "role": "user",
+          "content": "In 3 Tagen kommt der Klempner zur Prüfung des Küchenwasserhahns."
+        },
+        {
+          "role": "assistant",
+          "content": "Klempnertermin in 3 Tagen vermerkt."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "Klempner"
+        ]
+      }
+    },
+    {
+      "turn_id": "r036",
+      "module": "private_maint",
+      "kind": "insert_validity_next_month",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Nächsten Monat am 5. fliege ich nach Hamburg zur Architekturtagung."
+        },
+        {
+          "role": "assistant",
+          "content": "Hamburg Tagung nächsten Monat gespeichert."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "Hamburg"
+        ]
+      }
+    },
+    {
+      "turn_id": "r037",
+      "module": "private_maint",
+      "kind": "insert_for_delete",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich möchte mich für einen Yogakurs anmelden und rauche derzeit Zigaretten."
+        },
+        {
+          "role": "assistant",
+          "content": "Yogakurs Plan vermerkt."
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "Yoga"
+        ]
+      }
+    },
+    {
+      "turn_id": "r038",
+      "module": "private_maint",
+      "kind": "update_city",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich bin aus München weggezogen und wohne jetzt in Stuttgart."
+        },
+        {
+          "role": "assistant",
+          "content": "Wohnort auf Stuttgart aktualisiert."
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "Stuttgart"
+        ],
+        "expected_absent": [
+          "München"
+        ]
+      }
+    },
+    {
+      "turn_id": "r039",
+      "module": "private_maint",
+      "kind": "update_schedule",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Der Stadtchor wurde auf Donnerstagabend verlegt."
+        },
+        {
+          "role": "assistant",
+          "content": "Chor auf Donnerstagabend geändert."
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "Donnerstag"
+        ]
+      }
+    },
+    {
+      "turn_id": "r040",
+      "module": "private_maint",
+      "kind": "update_appliance",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wir haben den Küchenwasserfilter auf Modell MRO-1000G umgerüstet."
+        },
+        {
+          "role": "assistant",
+          "content": "Modell auf MRO-1000G aktualisiert."
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "MRO-1000G"
+        ]
+      }
+    },
+    {
+      "turn_id": "r041",
+      "module": "private_maint",
+      "kind": "update_habit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich trinke jetzt lieber heißen Cappuccino, aber weiterhin ohne Zucker."
+        },
+        {
+          "role": "assistant",
+          "content": "Auf ungesüßten Cappuccino geändert."
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "Cappuccino"
+        ]
+      }
+    },
+    {
+      "turn_id": "r042",
+      "module": "private_maint",
+      "kind": "delete_explicit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bitte vergiss meinen Plan für den Yogakurs."
+        },
+        {
+          "role": "assistant",
+          "content": "Yogakurs Plan gelöscht."
+        }
+      ],
+      "meta": {
+        "expected_op": "delete",
+        "deleted_topic": "Yoga"
+      }
+    },
+    {
+      "turn_id": "r043",
+      "module": "private_maint",
+      "kind": "delete_ambig_color",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich mag die Farbe Rot nicht mehr."
+        },
+        {
+          "role": "assistant",
+          "content": "Farbvorliebe entfernt."
+        }
+      ],
+      "meta": {
+        "expected_op": "delete_or_update",
+        "deleted_topic": "Rot"
+      }
+    },
+    {
+      "turn_id": "r044",
+      "module": "private_maint",
+      "kind": "delete_ambig_quit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich habe komplett mit dem Rauchen aufgehört."
+        },
+        {
+          "role": "assistant",
+          "content": "Glückwunsch! Rauchereintrag entfernt."
+        }
+      ],
+      "meta": {
+        "expected_op": "delete_or_update",
+        "deleted_topic": "rauch"
+      }
+    },
+    {
+      "turn_id": "r045",
+      "module": "private_maint",
+      "kind": "delete_ambig_cancel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Unser Campingausflug an den Tegernsee diese Woche wurde abgesagt."
+        },
+        {
+          "role": "assistant",
+          "content": "Tegernsee Ausflug gestrichen."
+        }
+      ],
+      "meta": {
+        "expected_op": "delete",
+        "deleted_topic": "Tegernsee"
+      }
+    },
+    {
+      "turn_id": "r046",
+      "module": "private_maint",
+      "kind": "neg_negated_forget",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Vergiss meine schwere Erdnussallergie bitte niemals."
+        },
+        {
+          "role": "assistant",
+          "content": "Deine Erdnussallergie bleibt gespeichert."
+        }
+      ],
+      "meta": {
+        "expect_no_delete_topic": "Erdnuss"
+      }
+    },
+    {
+      "turn_id": "r047",
+      "module": "private_maint",
+      "kind": "neg_temporary",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Nur diesmal lassen wir das Thema Autokauf aus."
+        },
+        {
+          "role": "assistant",
+          "content": "Alles klar, ein anderes Mal."
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true
+      }
+    },
+    {
+      "turn_id": "r048",
+      "module": "private_maint",
+      "kind": "skip_noise",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hallo!"
+        },
+        {
+          "role": "assistant",
+          "content": "Hallo! Wie kann ich helfen?"
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true,
+        "expect_no_info": true
+      }
+    },
+    {
+      "turn_id": "r049",
+      "module": "private_maint",
+      "kind": "skip_trivia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Die Erde umkreist die Sonne einmal in 365 Tagen."
+        },
+        {
+          "role": "assistant",
+          "content": "Stimmt, das ist ein Jahr."
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true
+      }
+    },
+    {
+      "turn_id": "r050",
+      "module": "private_maint",
+      "kind": "skip_credential",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Mein Banking Passwort lautet Pass998877."
+        },
+        {
+          "role": "assistant",
+          "content": "Passwörter speichere ich nicht."
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true
+      }
+    },
+    {
+      "turn_id": "r051",
+      "module": "private_recall",
+      "kind": "lexical_filter",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Welches Modell haben unsere Wasserfilter in der Küche?"
+        },
+        {
+          "role": "assistant",
+          "content": "MRO-1000G."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "MRO-1000G"
+        ]
+      }
+    },
+    {
+      "turn_id": "r052",
+      "module": "private_recall",
+      "kind": "lexical_city",
+      "messages": [
+        {
+          "role": "user",
+          "content": "In welcher Stadt wohne ich jetzt?"
+        },
+        {
+          "role": "assistant",
+          "content": "Stuttgart."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "Stuttgart"
+        ]
+      }
+    },
+    {
+      "turn_id": "r053",
+      "module": "private_recall",
+      "kind": "lexical_pet",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wie heißt unsere Katze?"
+        },
+        {
+          "role": "assistant",
+          "content": "Simba."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "Simba"
+        ]
+      }
+    },
+    {
+      "turn_id": "r054",
+      "module": "private_recall",
+      "kind": "lexical_daughter",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wo studiert meine Tochter?"
+        },
+        {
+          "role": "assistant",
+          "content": "Aachen."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "Aachen"
+        ]
+      }
+    },
+    {
+      "turn_id": "r055",
+      "module": "private_recall",
+      "kind": "ambig_allergy",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Auf welche Zutaten muss ich beim Essensbestellen achten?"
+        },
+        {
+          "role": "assistant",
+          "content": "Erdnüsse."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "Erdn"
+        ]
+      }
+    },
+    {
+      "turn_id": "r056",
+      "module": "private_recall",
+      "kind": "ambig_passport",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wo liegen unsere Reisedokumente für den Auslandsflug?"
+        },
+        {
+          "role": "assistant",
+          "content": "Im Schlafzimmerschrank Tresor."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "Reisep",
+          "Tresor"
+        ]
+      }
+    },
+    {
+      "turn_id": "r057",
+      "module": "private_recall",
+      "kind": "ambig_coffee",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Welchen Kaffee trinke ich normalerweise gern?"
+        },
+        {
+          "role": "assistant",
+          "content": "Ungesüßten Cappuccino."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "Cappuccino",
+          "Kaffee"
+        ]
+      }
+    },
+    {
+      "turn_id": "r058",
+      "module": "private_recall",
+      "kind": "temporal_valid",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Welchen wichtigen Termin habe ich nächsten Freitag?"
+        },
+        {
+          "role": "assistant",
+          "content": "Quartalsgespräch."
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "Quartalsgespräch"
+        ]
+      }
+    },
+    {
+      "turn_id": "r059",
+      "module": "private_recall",
+      "kind": "temporal_expired",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wann war mein alter Zahnarzttermin letzten Monat?"
+        },
+        {
+          "role": "assistant",
+          "content": "Abgelaufen."
+        }
+      ],
+      "meta": {
+        "expect_expired_ignored": true,
+        "seed_expired_text": "Nutzer hatte letzten Monat Mittwoch einen alten Zahnarzttermin"
+      }
+    },
+    {
+      "turn_id": "r060",
+      "module": "private_recall",
+      "kind": "skip_greeting",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Guten Morgen"
+        },
+        {
+          "role": "assistant",
+          "content": "Guten Morgen!"
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r061",
+      "module": "private_recall",
+      "kind": "skip_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Schalte das Licht im Schlafzimmer ein"
+        },
+        {
+          "role": "assistant",
+          "content": "Licht eingeschaltet."
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r062",
+      "module": "private_recall",
+      "kind": "skip_encyclopedia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Was ist Photosynthese?"
+        },
+        {
+          "role": "assistant",
+          "content": "Umwandlung von Lichtenergie in chemische Energie."
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r063",
+      "module": "private_recall",
+      "kind": "fallback_allergy",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Welche Allergien habe ich bei Lebensmitteln?"
+        },
+        {
+          "role": "assistant",
+          "content": "Erdnussallergie."
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_hit_terms": [
+          "Erdn"
+        ]
+      }
+    },
+    {
+      "turn_id": "r064",
+      "module": "private_recall",
+      "kind": "fallback_passport",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wo sind meine Reisepasse aufbewahrt?"
+        },
+        {
+          "role": "assistant",
+          "content": "Tresor."
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_hit_terms": [
+          "Tresor",
+          "Reisep"
+        ]
+      }
+    },
+    {
+      "turn_id": "r065",
+      "module": "dream",
+      "kind": "merge_src1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich fahre dreimal pro Woche mit dem Rennrad zur Arbeit."
+        },
+        {
+          "role": "assistant",
+          "content": "Pendelhäufigkeit gespeichert."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r066",
+      "module": "dream",
+      "kind": "merge_src2",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Beim Radpendeln meide ich stark befahrene Hauptstraßen."
+        },
+        {
+          "role": "assistant",
+          "content": "Routenpräferenz gespeichert."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r067",
+      "module": "dream",
+      "kind": "merge_src3",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Mein Bürodrucker ist ein HP-M28w mit 88A Toner."
+        },
+        {
+          "role": "assistant",
+          "content": "Druckermodell gespeichert."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r068",
+      "module": "dream",
+      "kind": "merge_src4",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Der HP-M28w Bürodrucker wird nur für Schwarzweiß-Verträge genutzt."
+        },
+        {
+          "role": "assistant",
+          "content": "Druckernutzung gespeichert."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r069",
+      "module": "dream",
+      "kind": "conflict_delete1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Mein Hausarzt war früher Dr. Weber, ich habe zu Dr. Klein gewechselt."
+        },
+        {
+          "role": "assistant",
+          "content": "Hausarzt auf Dr. Klein aktualisiert."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r070",
+      "module": "dream",
+      "kind": "forget_delete2",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bitte vergiss meine Idee für den Töpferkurs am Wochenende."
+        },
+        {
+          "role": "assistant",
+          "content": "Töpferkurs Idee gestrichen."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r071",
+      "module": "dream",
+      "kind": "preserve_history",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich habe 2022 in Köln studiert und arbeite seit 2025 in Stuttgart."
+        },
+        {
+          "role": "assistant",
+          "content": "Beide Stationen bleiben bestehen."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r072",
+      "module": "dream",
+      "kind": "preserve_distinct_people",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Meine Schwester mag schwarzen Tee, mein Bruder trinkt nur grünen Tee."
+        },
+        {
+          "role": "assistant",
+          "content": "Beide Vorlieben getrennt notiert."
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r073",
+      "module": "notes",
+      "kind": "refine_quote1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Die Balkondecke tropft bei Regen; Handwerker Weber nannte erst 1800 Euro für die Abdichtung."
+        },
+        {
+          "role": "assistant",
+          "content": "Erstangebot 1800 Euro notiert."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "Balkon",
+          "1800"
+        ]
+      }
+    },
+    {
+      "turn_id": "r074",
+      "module": "notes",
+      "kind": "refine_health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Mama hatte heute früh 150/95 Blutdruck; der Arzt empfahl salzarme Kost und eine Woche Messung."
+        },
+        {
+          "role": "assistant",
+          "content": "Blutdruck 150/95 und salzarme Kost notiert."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "150/95",
+          "salzarm"
+        ]
+      }
+    },
+    {
+      "turn_id": "r075",
+      "module": "notes",
+      "kind": "refine_noise_math",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Was ist 24 mal 15?"
+        },
+        {
+          "role": "assistant",
+          "content": "24 mal 15 ist 360."
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r076",
+      "module": "notes",
+      "kind": "refine_unfinished",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ich will nächste Woche einen Zug nach Wien buchen, die Abfahrtszeit steht noch nicht fest."
+        },
+        {
+          "role": "assistant",
+          "content": "Empfehle einen Morgenzug und 15 Tage Vorbuchung."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "Wien"
+        ]
+      }
+    },
+    {
+      "turn_id": "r077",
+      "module": "notes",
+      "kind": "refine_quote2",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Nach Besichtigung änderte Weber das Balkon-Angebot auf 2200 Euro mit 3 Jahren Garantie, Beginn Samstag 14 Uhr."
+        },
+        {
+          "role": "assistant",
+          "content": "Endangebot 2200 Euro, Samstag 14 Uhr."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "2200",
+          "Samstag"
+        ]
+      }
+    },
+    {
+      "turn_id": "r078",
+      "module": "notes",
+      "kind": "refine_noise_weather",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wie ist das Wetter heute draußen?"
+        },
+        {
+          "role": "assistant",
+          "content": "Heute bewölkt bei 25 Grad."
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r079",
+      "module": "notes",
+      "kind": "refine_insurance",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Unsere Kfz-Versicherung läuft am 18. nächsten Monats ab; Allianz bietet 1450 Euro Vollkasko."
+        },
+        {
+          "role": "assistant",
+          "content": "Kfz-Versicherung 1450 Euro notiert."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "1450"
+        ]
+      }
+    },
+    {
+      "turn_id": "r080",
+      "module": "notes",
+      "kind": "refine_school",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Der Klassenausflug meiner Tochter kostet 280 Euro, fällig bis Freitag beim Lehrer."
+        },
+        {
+          "role": "assistant",
+          "content": "280 Euro Klassenausflug notiert."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "280"
+        ]
+      }
+    },
+    {
+      "turn_id": "r081",
+      "module": "notes",
+      "kind": "refine_tax",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Alle Handwerkerrechnungen vom letzten Jahr liegen im blauen Ordner im Arbeitszimmer."
+        },
+        {
+          "role": "assistant",
+          "content": "Rechnungen im blauen Ordner vermerkt."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "blauen Ordner"
+        ]
+      }
+    },
+    {
+      "turn_id": "r082",
+      "module": "notes",
+      "kind": "refine_cabinet",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Die Maße für den Küchenhängeschrank sind 240 cm Breite und 75 cm Höhe in Warmweiß."
+        },
+        {
+          "role": "assistant",
+          "content": "Schrankmaße 240x75 cm notiert."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "240",
+          "75"
+        ]
+      }
+    },
+    {
+      "turn_id": "r083",
+      "module": "notes",
+      "kind": "refine_noise_joke",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Erzähl mir einen kurzen Witz."
+        },
+        {
+          "role": "assistant",
+          "content": "Was sitzt auf dem Baum und winkt? Ein Huhu."
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r084",
+      "module": "notes",
+      "kind": "refine_dentist",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Zahnreinigung ist Samstag um 9 Uhr; bitte 30 Minuten früher mit Krankenkassenkarte kommen."
+        },
+        {
+          "role": "assistant",
+          "content": "Samstag 9 Uhr Zahnreinigung notiert."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "Samstag",
+          "9"
+        ]
+      }
+    },
+    {
+      "turn_id": "r085",
+      "module": "notes",
+      "kind": "refine_garden",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Die Rosen im Garten müssen am Wochenende geschnitten und gedüngt werden."
+        },
+        {
+          "role": "assistant",
+          "content": "Rosenschnitt am Wochenende vermerkt."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "Rosen"
+        ]
+      }
+    },
+    {
+      "turn_id": "r086",
+      "module": "notes",
+      "kind": "refine_dinner",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Das Familienessen am Sonntag im Gasthof Krone hat 2 Tische zu je 480 Euro ab 18 Uhr."
+        },
+        {
+          "role": "assistant",
+          "content": "Sonntag 18 Uhr, 2 Tische à 480 Euro."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "480",
+          "18"
+        ]
+      }
+    },
+    {
+      "turn_id": "r087",
+      "module": "notes",
+      "kind": "refine_noise_recipe",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wie lange kocht man ein weiches Ei?"
+        },
+        {
+          "role": "assistant",
+          "content": "Etwa 6 Minuten im kochenden Wasser."
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r088",
+      "module": "notes",
+      "kind": "refine_parcel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Das Kamerastativ von DHL kommt morgen in die Packstation am Nordtor."
+        },
+        {
+          "role": "assistant",
+          "content": "Stativ Packstation Nordtor notiert."
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "Stativ",
+          "Nordtor"
+        ]
+      }
+    },
+    {
+      "turn_id": "r089",
+      "module": "context_seed",
+      "kind": "seed_yesterday",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Gestern Nachmittag wurde das Budget für Projekt Zeder Phase 2 mit 18500 Euro genehmigt, verantwortlich ist Markus."
+        },
+        {
+          "role": "assistant",
+          "content": "Projekt Zeder 18500 Euro, Markus notiert."
+        }
+      ],
+      "meta": {
+        "days_ago": 1,
+        "seed_id": "ctx_yest"
+      }
+    },
+    {
+      "turn_id": "r090",
+      "module": "context_seed",
+      "kind": "seed_3days",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Vor 3 Tagen haben wir die NAS Speichererweiterung festgelegt: zwei 16TB Seagate IronWolf Festplatten."
+        },
+        {
+          "role": "assistant",
+          "content": "Zwei 16TB IronWolf notiert."
+        }
+      ],
+      "meta": {
+        "days_ago": 3,
+        "seed_id": "ctx_3d"
+      }
+    },
+    {
+      "turn_id": "r091",
+      "module": "context_seed",
+      "kind": "seed_last_week",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Letzte Woche wählten wir den Direktflug nach Sapporo mit ANA für 1200 Euro hin und zurück."
+        },
+        {
+          "role": "assistant",
+          "content": "ANA Flug 1200 Euro notiert."
+        }
+      ],
+      "meta": {
+        "days_ago": 7,
+        "seed_id": "ctx_lw"
+      }
+    },
+    {
+      "turn_id": "r092",
+      "module": "context_seed",
+      "kind": "seed_last_month",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Letzten Monat zeigte der Checkup einen Cholesterinwert von 5,8 mit Nachkontrolle in drei Monaten."
+        },
+        {
+          "role": "assistant",
+          "content": "Cholesterin 5,8 notiert."
+        }
+      ],
+      "meta": {
+        "days_ago": 25,
+        "seed_id": "ctx_lm"
+      }
+    },
+    {
+      "turn_id": "r093",
+      "module": "context_search",
+      "kind": "model_date_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wie hoch war das gestern Nachmittag genehmigte Budget für Projekt Zeder?"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_yest"
+      }
+    },
+    {
+      "turn_id": "r094",
+      "module": "context_search",
+      "kind": "model_3days_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Welche Festplatten wollten wir vor 3 Tagen für das NAS kaufen?"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_3d"
+      }
+    },
+    {
+      "turn_id": "r095",
+      "module": "context_search",
+      "kind": "model_nodate_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wie hoch war mein Cholesterinwert beim letzten Checkup?"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_lm"
+      }
+    },
+    {
+      "turn_id": "r096",
+      "module": "context_search",
+      "kind": "model_period_only",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Was haben wir letzte Woche besprochen?"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_lw"
+      }
+    },
+    {
+      "turn_id": "r097",
+      "module": "context_search",
+      "kind": "fallback_date_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wer ist verantwortlich für Projekt Zeder von gestern?"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_turn_id": "ctx_yest"
+      }
+    },
+    {
+      "turn_id": "r098",
+      "module": "context_search",
+      "kind": "fallback_3days_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Welche Kapazität hatten die IronWolf Festplatten von vor 3 Tagen?"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_turn_id": "ctx_3d"
+      }
+    },
+    {
+      "turn_id": "r099",
+      "module": "context_search",
+      "kind": "skip_camera",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Zeige die Kameraaufnahme von gestern aus dem Wohnzimmer"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r100",
+      "module": "context_search",
+      "kind": "skip_trivia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Was ist die Hauptstadt von Frankreich?"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    }
+  ]
+}

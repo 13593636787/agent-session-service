@@ -1,0 +1,18 @@
+# Cross-language shared policy rules: credentials, punctuation clause splits,
+# and the 6x6 cross-language locale recognition matrix.
+
+[public]
+credential_terms = '(?i)(密码|口令|私钥|验证码|password|passcode|pin\s*code|api.?key|access.?token|auth.?token|private.?key|secret.?key|verification\s*code|otp\s*code|wifi\s*(?:password|key|passcode)|passwort|wlan.?passwort|kennwort|pin.?code|geheimschl[üu]ssel|best[äa]tigungscode|mot\s+de\s+passe|code\s+de\s+v[ée]rification|code\s*pin|cl[ée]\s*(?:api|secr[èe]te|wifi)|codice\s+di\s+verifica|codice\s*pin|chiave\s*(?:api|segreta|wifi)|contrase[ñn]a|c[óo]digo\s+de\s+verificaci[óo]n|c[óo]digo\s*pin|clave\s*(?:api|secreta|wifi))'
+clause_boundaries = '(?i)([，,。.;；!！?？¿¡\n]+|但是|而是|不过|但|\bbut\b|\bsondern\b|\baber\b|\bmais\b|,\s*\bma\b|\bper[òo]\b|\bpero\b|\bsino\b)'
+private_fact_boundaries = '[。.!！?？;；\n]+'
+
+# 6x6 locale name recognition matrix (any of the 6 languages requesting any of the 6 locales)
+locale_zh = '(?i)(中文|汉语|普通话|\bchinese\b|\bchinesisch\b|\bcinese\b|\bchinois\b|\bchino\b|\bmandar[íi]n\b|\bmandarino\b)'
+locale_en = '(?i)(英文|英语|\benglish\b|\benglisch\b|\binglese\b|\banglais\b|\bingl[ée]s\b)'
+locale_de = '(?i)(德文|德语|\bgerman\b|\bdeutsch\b|\btedesco\b|\ballemand\b|\balem[áa]n\b)'
+locale_it = '(?i)(意文|意大利语|意大利文|\bitalian\b|\bitalienisch\b|\bitaliano\b|\bitalien\b)'
+locale_fr = '(?i)(法文|法语|\bfrench\b|\bfranz[öo]sisch\b|\bfranzoesisch\b|\bfrancese\b|\bfran[çc]ais\b|\bfranc[ée]s\b)'
+locale_es = '(?i)(西文|西班牙语|西班牙文|\bspanish\b|\bspanisch\b|\bspagnolo\b|\bespagnol\b|\bespa[ñn]ol\b)'
+
+[private]
+credential_terms = '(?i)(密码|口令|私钥|验证码|password|passcode|pin\s*code|api.?key|access.?token|auth.?token|private.?key|secret.?key|verification\s*code|otp\s*code|wifi\s*(?:password|key|passcode)|passwort|wlan.?passwort|kennwort|pin.?code|geheimschl[üu]ssel|best[äa]tigungscode|mot\s+de\s+passe|code\s+de\s+v[ée]rification|code\s*pin|cl[ée]\s*(?:api|secr[èe]te|wifi)|codice\s+di\s+verifica|codice\s*pin|chiave\s*(?:api|segreta|wifi)|contrase[ñn]a|c[óo]digo\s+de\s+verificaci[óo]n|c[óo]digo\s*pin|clave\s*(?:api|secreta|wifi))'

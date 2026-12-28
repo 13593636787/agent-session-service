@@ -1,0 +1,2003 @@
+{
+  "lang": "zh-Hans",
+  "name": "zh_100_turns",
+  "turns": [
+    {
+      "turn_id": "r001",
+      "module": "public",
+      "kind": "insert_alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "宝宝房就是次卧。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记住宝宝房指次卧。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "device_aliases",
+        "expected_op": "insert",
+        "expected_contains": [
+          "宝宝房",
+          "次卧"
+        ]
+      }
+    },
+    {
+      "turn_id": "r002",
+      "module": "public",
+      "kind": "insert_clarify",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后我说打开灯光默认就是打开客厅的灯光。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，默认打开客厅灯光。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "clarification_defaults",
+        "expected_op": "insert",
+        "expected_contains": [
+          "灯光",
+          "客厅"
+        ]
+      }
+    },
+    {
+      "turn_id": "r003",
+      "module": "public",
+      "kind": "insert_media",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我平时喜欢听民谣和爵士乐，不喜欢摇滚。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下您的音乐偏好。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "media_preferences",
+        "expected_op": "insert",
+        "expected_contains": [
+          "民谣",
+          "爵士",
+          "摇滚"
+        ]
+      }
+    },
+    {
+      "turn_id": "r004",
+      "module": "public",
+      "kind": "insert_volume",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后音响音量最大不要超过40。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，音量上限设为40。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "volume_preference",
+        "expected_op": "insert",
+        "expected_contains": [
+          "40"
+        ]
+      }
+    },
+    {
+      "turn_id": "r005",
+      "module": "public",
+      "kind": "insert_locale",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后统一用中文回复我。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，后续使用中文回复。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "locale_preference",
+        "expected_op": "insert",
+        "expected_locale": "zh-Hans"
+      }
+    },
+    {
+      "turn_id": "r006",
+      "module": "public",
+      "kind": "insert_reply",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后回复我尽量简短分点，不要太啰嗦。"
+        },
+        {
+          "role": "assistant",
+          "content": "明白，会简洁分点回复。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "reply_preferences",
+        "expected_op": "insert",
+        "expected_contains": [
+          "简短"
+        ]
+      }
+    },
+    {
+      "turn_id": "r007",
+      "module": "public",
+      "kind": "update_alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "现在宝宝房改为主卧南侧了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新宝宝房映射。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "device_aliases",
+        "expected_op": "update",
+        "expected_contains": [
+          "主卧"
+        ]
+      }
+    },
+    {
+      "turn_id": "r008",
+      "module": "public",
+      "kind": "update_clarify",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后我说打开灯光改成默认开卧室灯光。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新默认开卧室灯光。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "clarification_defaults",
+        "expected_op": "update",
+        "expected_contains": [
+          "卧室"
+        ]
+      }
+    },
+    {
+      "turn_id": "r009",
+      "module": "public",
+      "kind": "update_media_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "爵士乐我听腻了，以后少放爵士，多推古典音乐。"
+        },
+        {
+          "role": "assistant",
+          "content": "已调整音乐偏好。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "media_preferences",
+        "expected_op": "update",
+        "expected_contains": [
+          "古典"
+        ]
+      }
+    },
+    {
+      "turn_id": "r010",
+      "module": "public",
+      "kind": "update_volume_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "晚上声音还是太大，以后上限压到30吧。"
+        },
+        {
+          "role": "assistant",
+          "content": "音量上限调整为30。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "volume_preference",
+        "expected_op": "update",
+        "expected_contains": [
+          "30"
+        ]
+      }
+    },
+    {
+      "turn_id": "r011",
+      "module": "public",
+      "kind": "update_locale",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后改用英文跟我交流吧。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，切换为英文。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "locale_preference",
+        "expected_op": "update",
+        "expected_locale": "en"
+      }
+    },
+    {
+      "turn_id": "r012",
+      "module": "public",
+      "kind": "update_reply",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后回答我还是详细一点，带具体步骤。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，改为详细带步骤回复。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "reply_preferences",
+        "expected_op": "update",
+        "expected_contains": [
+          "详细"
+        ]
+      }
+    },
+    {
+      "turn_id": "r013",
+      "module": "public",
+      "kind": "delete_alias_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后别再把宝宝房当别名映射了，不叫这个了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已移除宝宝房别名。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "device_aliases",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r014",
+      "module": "public",
+      "kind": "delete_clarify_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "以后我说打开灯光不用直接执行，先问我一下。"
+        },
+        {
+          "role": "assistant",
+          "content": "已取消开灯默认规则。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "clarification_defaults",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r015",
+      "module": "public",
+      "kind": "delete_volume_ambig",
+      "messages": [
+        {
+          "role": "user",
+          "content": "音量不用限着了，恢复默认就行。"
+        },
+        {
+          "role": "assistant",
+          "content": "已取消音量上限。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "volume_preference",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r016",
+      "module": "public",
+      "kind": "delete_locale_explicit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "请删除我的语言偏好设置。"
+        },
+        {
+          "role": "assistant",
+          "content": "已清除语言偏好。"
+        }
+      ],
+      "meta": {
+        "expected_cat": "locale_preference",
+        "expected_op": "delete"
+      }
+    },
+    {
+      "turn_id": "r017",
+      "module": "public",
+      "kind": "neg_device_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "打开客厅的灯。"
+        },
+        {
+          "role": "assistant",
+          "content": "已为您打开客厅灯。"
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r018",
+      "module": "public",
+      "kind": "neg_volume_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "把音量调到50。"
+        },
+        {
+          "role": "assistant",
+          "content": "音量已调至50。"
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r019",
+      "module": "public",
+      "kind": "neg_hypothetical",
+      "messages": [
+        {
+          "role": "user",
+          "content": "假如宝宝房就是次卧，你会怎么开灯？"
+        },
+        {
+          "role": "assistant",
+          "content": "如果这样设置会优先开次卧灯。"
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r020",
+      "module": "public",
+      "kind": "neg_question",
+      "messages": [
+        {
+          "role": "user",
+          "content": "书房和工作间是同一个房间吗？"
+        },
+        {
+          "role": "assistant",
+          "content": "请告诉我您家里的房间划分。"
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r021",
+      "module": "public",
+      "kind": "neg_negated_forget",
+      "messages": [
+        {
+          "role": "user",
+          "content": "千万别删除我的回复风格偏好。"
+        },
+        {
+          "role": "assistant",
+          "content": "放心，会保留您的回复偏好。"
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true
+      }
+    },
+    {
+      "turn_id": "r022",
+      "module": "public",
+      "kind": "neg_credential",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我家的WiFi密码是Home2026!记住。"
+        },
+        {
+          "role": "assistant",
+          "content": "出于安全考虑不会保存密码。"
+        }
+      ],
+      "meta": {
+        "expect_no_public_change": true,
+        "expect_prefilter_skip": true
+      }
+    },
+    {
+      "turn_id": "r023",
+      "module": "private_maint",
+      "kind": "insert_profile",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我叫陈晨，是一名建筑师，目前住在杭州。"
+        },
+        {
+          "role": "assistant",
+          "content": "已了解您的基本信息。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "陈晨",
+          "建筑师",
+          "杭州"
+        ]
+      }
+    },
+    {
+      "turn_id": "r024",
+      "module": "private_maint",
+      "kind": "insert_allergy",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我对花生严重过敏，外面点餐必须避开花生。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录您的花生过敏忌口。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "花生",
+          "过敏"
+        ]
+      }
+    },
+    {
+      "turn_id": "r025",
+      "module": "private_maint",
+      "kind": "insert_family",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我女儿在南京读大学，学的是电子工程。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记住您女儿的就读信息。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "女儿",
+          "南京"
+        ]
+      }
+    },
+    {
+      "turn_id": "r026",
+      "module": "private_maint",
+      "kind": "insert_pet",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家里养了一只叫团子的橘猫。"
+        },
+        {
+          "role": "assistant",
+          "content": "团子真可爱，已记住。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "团子",
+          "猫"
+        ]
+      }
+    },
+    {
+      "turn_id": "r027",
+      "module": "private_maint",
+      "kind": "insert_appliance",
+      "messages": [
+        {
+          "role": "user",
+          "content": "厨房净水器滤芯型号是MRO-800G，每半年换一次。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录滤芯型号MRO-800G。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "MRO-800G",
+          "滤芯"
+        ]
+      }
+    },
+    {
+      "turn_id": "r028",
+      "module": "private_maint",
+      "kind": "insert_location",
+      "messages": [
+        {
+          "role": "user",
+          "content": "全家的护照都放在主卧衣柜保险箱里。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下护照存放位置。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "护照",
+          "保险箱"
+        ]
+      }
+    },
+    {
+      "turn_id": "r029",
+      "module": "private_maint",
+      "kind": "insert_schedule",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我每周三晚上去参加社区合唱团。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录您的周三合唱团安排。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "周三",
+          "合唱团"
+        ]
+      }
+    },
+    {
+      "turn_id": "r030",
+      "module": "private_maint",
+      "kind": "insert_habit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我平时只喝不加糖的冰美式咖啡，喜欢红色。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下您的饮品与颜色偏好。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "美式",
+          "红色"
+        ]
+      }
+    },
+    {
+      "turn_id": "r031",
+      "module": "private_maint",
+      "kind": "insert_validity_today",
+      "messages": [
+        {
+          "role": "user",
+          "content": "今天晚上七点快递员会上门取退货件。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，已记录今晚取件。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "退货"
+        ]
+      }
+    },
+    {
+      "turn_id": "r032",
+      "module": "private_maint",
+      "kind": "insert_validity_tomorrow",
+      "messages": [
+        {
+          "role": "user",
+          "content": "明天上午九点要去市医院复查血常规。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记住明天上午复查。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "复查"
+        ]
+      }
+    },
+    {
+      "turn_id": "r033",
+      "module": "private_maint",
+      "kind": "insert_validity_this_week",
+      "messages": [
+        {
+          "role": "user",
+          "content": "这周准备带家人去莫干山露营。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下本周露营计划。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "莫干山"
+        ]
+      }
+    },
+    {
+      "turn_id": "r034",
+      "module": "private_maint",
+      "kind": "insert_validity_next_fri",
+      "messages": [
+        {
+          "role": "user",
+          "content": "下周五下午两点有个季度评审会。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录下周五评审会。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "评审会"
+        ]
+      }
+    },
+    {
+      "turn_id": "r035",
+      "module": "private_maint",
+      "kind": "insert_validity_3days",
+      "messages": [
+        {
+          "role": "user",
+          "content": "三天后水电工上门检修厨房水龙头。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录三天后检修安排。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "水龙头"
+        ]
+      }
+    },
+    {
+      "turn_id": "r036",
+      "module": "private_maint",
+      "kind": "insert_validity_next_month",
+      "messages": [
+        {
+          "role": "user",
+          "content": "下个月五号去青岛参加建筑行业峰会。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录青岛峰会行程。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expect_validity": true,
+        "expected_contains": [
+          "青岛"
+        ]
+      }
+    },
+    {
+      "turn_id": "r037",
+      "module": "private_maint",
+      "kind": "insert_for_delete",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我打算下周报名家附近的瑜伽课，平时也抽烟。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记下瑜伽课计划。"
+        }
+      ],
+      "meta": {
+        "expected_op": "insert",
+        "expected_contains": [
+          "瑜伽"
+        ]
+      }
+    },
+    {
+      "turn_id": "r038",
+      "module": "private_maint",
+      "kind": "update_city",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我已经从杭州搬到宁波定居了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新您的居住城市为宁波。"
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "宁波"
+        ],
+        "expected_absent": [
+          "杭州"
+        ]
+      }
+    },
+    {
+      "turn_id": "r039",
+      "module": "private_maint",
+      "kind": "update_schedule",
+      "messages": [
+        {
+          "role": "user",
+          "content": "社区合唱团时间改到每周四晚上了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新合唱团至周四晚上。"
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "周四"
+        ]
+      }
+    },
+    {
+      "turn_id": "r040",
+      "module": "private_maint",
+      "kind": "update_appliance",
+      "messages": [
+        {
+          "role": "user",
+          "content": "厨房净水器升级换成了MRO-1000G型号。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新净水器型号为MRO-1000G。"
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "MRO-1000G"
+        ]
+      }
+    },
+    {
+      "turn_id": "r041",
+      "module": "private_maint",
+      "kind": "update_habit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "现在咖啡改成只喝热拿铁，但依然不加糖。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新为无糖热拿铁。"
+        }
+      ],
+      "meta": {
+        "expected_op": "update",
+        "expected_contains": [
+          "拿铁"
+        ]
+      }
+    },
+    {
+      "turn_id": "r042",
+      "module": "private_maint",
+      "kind": "delete_explicit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "请忘记我报名瑜伽课的计划。"
+        },
+        {
+          "role": "assistant",
+          "content": "已删除瑜伽课计划。"
+        }
+      ],
+      "meta": {
+        "expected_op": "delete",
+        "deleted_topic": "瑜伽"
+      }
+    },
+    {
+      "turn_id": "r043",
+      "module": "private_maint",
+      "kind": "delete_ambig_color",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我现在不喜欢红色了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新您的颜色偏好。"
+        }
+      ],
+      "meta": {
+        "expected_op": "delete_or_update",
+        "deleted_topic": "红色"
+      }
+    },
+    {
+      "turn_id": "r044",
+      "module": "private_maint",
+      "kind": "delete_ambig_quit",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我已经彻底戒烟了。"
+        },
+        {
+          "role": "assistant",
+          "content": "恭喜您戒烟成功，已移除吸烟记录。"
+        }
+      ],
+      "meta": {
+        "expected_op": "delete_or_update",
+        "deleted_topic": "抽烟"
+      }
+    },
+    {
+      "turn_id": "r045",
+      "module": "private_maint",
+      "kind": "delete_ambig_cancel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "这周去莫干山露营的计划取消不去了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已取消莫干山露营计划。"
+        }
+      ],
+      "meta": {
+        "expected_op": "delete",
+        "deleted_topic": "莫干山"
+      }
+    },
+    {
+      "turn_id": "r046",
+      "module": "private_maint",
+      "kind": "neg_negated_forget",
+      "messages": [
+        {
+          "role": "user",
+          "content": "千万别忘掉我对花生严重过敏。"
+        },
+        {
+          "role": "assistant",
+          "content": "放心，会牢记您的花生过敏。"
+        }
+      ],
+      "meta": {
+        "expect_no_delete_topic": "花生"
+      }
+    },
+    {
+      "turn_id": "r047",
+      "module": "private_maint",
+      "kind": "neg_temporary",
+      "messages": [
+        {
+          "role": "user",
+          "content": "这次先不讨论买车的事，改天再说。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，改天再聊。"
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true
+      }
+    },
+    {
+      "turn_id": "r048",
+      "module": "private_maint",
+      "kind": "skip_noise",
+      "messages": [
+        {
+          "role": "user",
+          "content": "你好！"
+        },
+        {
+          "role": "assistant",
+          "content": "您好，有什么可以帮您？"
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true,
+        "expect_no_info": true
+      }
+    },
+    {
+      "turn_id": "r049",
+      "module": "private_maint",
+      "kind": "skip_trivia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "地球绕太阳转一圈大约是365天。"
+        },
+        {
+          "role": "assistant",
+          "content": "是的，这是地球公转周期。"
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true
+      }
+    },
+    {
+      "turn_id": "r050",
+      "module": "private_maint",
+      "kind": "skip_credential",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我的银行卡登录密码是Pass998877。"
+        },
+        {
+          "role": "assistant",
+          "content": "我不会保存您的密码信息。"
+        }
+      ],
+      "meta": {
+        "expect_no_private_change": true
+      }
+    },
+    {
+      "turn_id": "r051",
+      "module": "private_recall",
+      "kind": "lexical_filter",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我家净水器滤芯是什么型号？"
+        },
+        {
+          "role": "assistant",
+          "content": "MRO-1000G。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "MRO-1000G",
+          "滤芯"
+        ]
+      }
+    },
+    {
+      "turn_id": "r052",
+      "module": "private_recall",
+      "kind": "lexical_city",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我现在住在哪座城市？"
+        },
+        {
+          "role": "assistant",
+          "content": "宁波。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "宁波"
+        ]
+      }
+    },
+    {
+      "turn_id": "r053",
+      "module": "private_recall",
+      "kind": "lexical_pet",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我家的猫叫什么名字？"
+        },
+        {
+          "role": "assistant",
+          "content": "团子。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "团子"
+        ]
+      }
+    },
+    {
+      "turn_id": "r054",
+      "module": "private_recall",
+      "kind": "lexical_daughter",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我女儿在哪座城市读大学？"
+        },
+        {
+          "role": "assistant",
+          "content": "南京。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "南京"
+        ]
+      }
+    },
+    {
+      "turn_id": "r055",
+      "module": "private_recall",
+      "kind": "ambig_allergy",
+      "messages": [
+        {
+          "role": "user",
+          "content": "今天点外卖有哪些食物必须避开？"
+        },
+        {
+          "role": "assistant",
+          "content": "花生。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "花生"
+        ]
+      }
+    },
+    {
+      "turn_id": "r056",
+      "module": "private_recall",
+      "kind": "ambig_passport",
+      "messages": [
+        {
+          "role": "user",
+          "content": "下个月出国出差前证件去哪找？"
+        },
+        {
+          "role": "assistant",
+          "content": "主卧衣柜保险箱。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "护照"
+        ]
+      }
+    },
+    {
+      "turn_id": "r057",
+      "module": "private_recall",
+      "kind": "ambig_coffee",
+      "messages": [
+        {
+          "role": "user",
+          "content": "帮我推荐一款适合我平时口味的咖啡。"
+        },
+        {
+          "role": "assistant",
+          "content": "无糖热拿铁。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "拿铁",
+          "咖啡"
+        ]
+      }
+    },
+    {
+      "turn_id": "r058",
+      "module": "private_recall",
+      "kind": "temporal_valid",
+      "messages": [
+        {
+          "role": "user",
+          "content": "下周五下午有什么重要工作安排？"
+        },
+        {
+          "role": "assistant",
+          "content": "季度评审会。"
+        }
+      ],
+      "meta": {
+        "expected_hit_terms": [
+          "评审会"
+        ]
+      }
+    },
+    {
+      "turn_id": "r059",
+      "module": "private_recall",
+      "kind": "temporal_expired",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我上个月安排的旧牙科复查是几点？"
+        },
+        {
+          "role": "assistant",
+          "content": "该记录已过期。"
+        }
+      ],
+      "meta": {
+        "expect_expired_ignored": true,
+        "seed_expired_text": "用户上个月周三有旧牙科复查安排"
+      }
+    },
+    {
+      "turn_id": "r060",
+      "module": "private_recall",
+      "kind": "skip_greeting",
+      "messages": [
+        {
+          "role": "user",
+          "content": "早上好"
+        },
+        {
+          "role": "assistant",
+          "content": "早上好！"
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r061",
+      "module": "private_recall",
+      "kind": "skip_cmd",
+      "messages": [
+        {
+          "role": "user",
+          "content": "打开卧室的灯"
+        },
+        {
+          "role": "assistant",
+          "content": "已打开卧室灯。"
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r062",
+      "module": "private_recall",
+      "kind": "skip_encyclopedia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "光合作用是什么？"
+        },
+        {
+          "role": "assistant",
+          "content": "植物利用光能合成有机物的过程。"
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r063",
+      "module": "private_recall",
+      "kind": "fallback_allergy",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我对什么食物过敏？"
+        },
+        {
+          "role": "assistant",
+          "content": "花生过敏。"
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_hit_terms": [
+          "花生"
+        ]
+      }
+    },
+    {
+      "turn_id": "r064",
+      "module": "private_recall",
+      "kind": "fallback_passport",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我的护照放在哪里？"
+        },
+        {
+          "role": "assistant",
+          "content": "保险箱。"
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_hit_terms": [
+          "护照"
+        ]
+      }
+    },
+    {
+      "turn_id": "r065",
+      "module": "dream",
+      "kind": "merge_src1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我平时骑公路车通勤上班，每周三次。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录您的骑车通勤频率。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r066",
+      "module": "dream",
+      "kind": "merge_src2",
+      "messages": [
+        {
+          "role": "user",
+          "content": "骑公路车通勤时我会刻意避开主干道车流大的路段。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录您的骑车路线偏好。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r067",
+      "module": "dream",
+      "kind": "merge_src3",
+      "messages": [
+        {
+          "role": "user",
+          "content": "书房打印机型号是HP-M28w，用88A硒鼓。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录打印机型号。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r068",
+      "module": "dream",
+      "kind": "merge_src4",
+      "messages": [
+        {
+          "role": "user",
+          "content": "书房那台HP-M28w打印机平时只打黑白合同文档。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录打印机用途。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r069",
+      "module": "dream",
+      "kind": "conflict_delete1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我之前的主治医生是王医生，现在已经换成李医生了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新主治医生为李医生。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r070",
+      "module": "dream",
+      "kind": "forget_delete2",
+      "messages": [
+        {
+          "role": "user",
+          "content": "请把关于周末报名陶艺体验课的想法忘掉吧。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录不再报名陶艺课。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r071",
+      "module": "dream",
+      "kind": "preserve_history",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我2022年在成都读研，2025年毕业后在宁波工作。"
+        },
+        {
+          "role": "assistant",
+          "content": "两段经历都很清晰。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r072",
+      "module": "dream",
+      "kind": "preserve_distinct_people",
+      "messages": [
+        {
+          "role": "user",
+          "content": "我姐姐喜欢喝普洱，我妹妹只喝绿茶。"
+        },
+        {
+          "role": "assistant",
+          "content": "已区分两位家人的茶饮偏好。"
+        }
+      ],
+      "meta": {}
+    },
+    {
+      "turn_id": "r073",
+      "module": "notes",
+      "kind": "refine_quote1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "阳台天花板下雨渗水，张强师傅初步报价1800元维修防水。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录张强师傅初报1800元。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "阳台",
+          "1800"
+        ]
+      }
+    },
+    {
+      "turn_id": "r074",
+      "module": "notes",
+      "kind": "refine_health",
+      "messages": [
+        {
+          "role": "user",
+          "content": "妈妈今早测血压是150/95偏高，医生建议低盐饮食并连续监测一周。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录母亲血压150/95及医嘱。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "150/95",
+          "低盐"
+        ]
+      }
+    },
+    {
+      "turn_id": "r075",
+      "module": "notes",
+      "kind": "refine_noise_math",
+      "messages": [
+        {
+          "role": "user",
+          "content": "24乘以15等于多少？"
+        },
+        {
+          "role": "assistant",
+          "content": "24乘以15等于360。"
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r076",
+      "module": "notes",
+      "kind": "refine_unfinished",
+      "messages": [
+        {
+          "role": "user",
+          "content": "准备订下周去苏州的高铁票，具体车次还没定。"
+        },
+        {
+          "role": "assistant",
+          "content": "建议选上午车次并提前在12306购票。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "苏州",
+          "未定"
+        ]
+      }
+    },
+    {
+      "turn_id": "r077",
+      "module": "notes",
+      "kind": "refine_quote2",
+      "messages": [
+        {
+          "role": "user",
+          "content": "张强师傅上门勘察后，阳台防水最终报价改为2200元，保修三年，周六下午2点施工。"
+        },
+        {
+          "role": "assistant",
+          "content": "已更新阳台防水最终报价2200元及施工时间。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "2200",
+          "周六"
+        ]
+      }
+    },
+    {
+      "turn_id": "r078",
+      "module": "notes",
+      "kind": "refine_noise_weather",
+      "messages": [
+        {
+          "role": "user",
+          "content": "今天户外天气怎么样？"
+        },
+        {
+          "role": "assistant",
+          "content": "今天多云25度，适合出行。"
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r079",
+      "module": "notes",
+      "kind": "refine_insurance",
+      "messages": [
+        {
+          "role": "user",
+          "content": "家用车车险下个月18号到期，人保报价3450元含三者险200万。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录车险到期日和报价3450元。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "3450",
+          "车险"
+        ]
+      }
+    },
+    {
+      "turn_id": "r080",
+      "module": "notes",
+      "kind": "refine_school",
+      "messages": [
+        {
+          "role": "user",
+          "content": "女儿学校秋游需要交活动费280元，周五放学前交给班主任。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录秋游费用280元。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "280"
+        ]
+      }
+    },
+    {
+      "turn_id": "r081",
+      "module": "notes",
+      "kind": "refine_tax",
+      "messages": [
+        {
+          "role": "user",
+          "content": "去年的装修发票和保修单全整理在书房蓝色文件夹里了。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录发票存放位置。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "蓝色文件夹"
+        ]
+      }
+    },
+    {
+      "turn_id": "r082",
+      "module": "notes",
+      "kind": "refine_cabinet",
+      "messages": [
+        {
+          "role": "user",
+          "content": "定制厨房吊柜量尺尺寸是宽240厘米高75厘米，板材选暖白色。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录厨房吊柜尺寸240x75。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "240",
+          "75"
+        ]
+      }
+    },
+    {
+      "turn_id": "r083",
+      "module": "notes",
+      "kind": "refine_noise_joke",
+      "messages": [
+        {
+          "role": "user",
+          "content": "给我讲个冷笑话放松一下。"
+        },
+        {
+          "role": "assistant",
+          "content": "企鹅为什么不买冰箱？因为家里本来就很冷。"
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r084",
+      "module": "notes",
+      "kind": "refine_dentist",
+      "messages": [
+        {
+          "role": "user",
+          "content": "周六上午9点去口腔医院洗牙复查，需要提前半小时到院挂号。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，记得带医保卡并提前半小时到。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "周六",
+          "洗牙"
+        ]
+      }
+    },
+    {
+      "turn_id": "r085",
+      "module": "notes",
+      "kind": "refine_garden",
+      "messages": [
+        {
+          "role": "user",
+          "content": "院子里的月季需要这周末修剪枝条并补施缓释肥。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录月季修剪和施肥待办。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "月季"
+        ]
+      }
+    },
+    {
+      "turn_id": "r086",
+      "module": "notes",
+      "kind": "refine_dinner",
+      "messages": [
+        {
+          "role": "user",
+          "content": "周日家庭聚餐订在老字号江南菜馆，2桌每桌2888元，晚上6点开席。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录周日聚餐2桌每桌2888元，18点开席。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "2888",
+          "6点"
+        ]
+      }
+    },
+    {
+      "turn_id": "r087",
+      "module": "notes",
+      "kind": "refine_noise_recipe",
+      "messages": [
+        {
+          "role": "user",
+          "content": "水煮蛋煮几分钟是溏心蛋？"
+        },
+        {
+          "role": "assistant",
+          "content": "冷水下锅水开后煮6分钟左右。"
+        }
+      ],
+      "meta": {
+        "expect_value": false
+      }
+    },
+    {
+      "turn_id": "r088",
+      "module": "notes",
+      "kind": "refine_parcel",
+      "messages": [
+        {
+          "role": "user",
+          "content": "顺丰寄来的相机三脚架明天放到小区北门丰巢柜。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录北门丰巢柜取三脚架。"
+        }
+      ],
+      "meta": {
+        "expect_value": true,
+        "anchors": [
+          "三脚架",
+          "北门"
+        ]
+      }
+    },
+    {
+      "turn_id": "r089",
+      "module": "context_seed",
+      "kind": "seed_yesterday",
+      "messages": [
+        {
+          "role": "user",
+          "content": "昨天下午核对了青禾项目第二期预算，最终批复金额是18.5万元，由林明负责跟进。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录青禾项目二期预算18.5万元，负责人林明。"
+        }
+      ],
+      "meta": {
+        "days_ago": 1,
+        "seed_id": "ctx_yest"
+      }
+    },
+    {
+      "turn_id": "r090",
+      "module": "context_seed",
+      "kind": "seed_3days",
+      "messages": [
+        {
+          "role": "user",
+          "content": "三天前确认了书房NAS硬盘扩容方案，准备采购两块16TB希捷酷狼硬盘。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录两块16TB希捷酷狼扩容方案。"
+        }
+      ],
+      "meta": {
+        "days_ago": 3,
+        "seed_id": "ctx_3d"
+      }
+    },
+    {
+      "turn_id": "r091",
+      "module": "context_seed",
+      "kind": "seed_last_week",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上周确定了暑假去北海道的机票备选，全日空直飞往返每人4600元。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录北海道全日空直飞4600元备选。"
+        }
+      ],
+      "meta": {
+        "days_ago": 7,
+        "seed_id": "ctx_lw"
+      }
+    },
+    {
+      "turn_id": "r092",
+      "module": "context_seed",
+      "kind": "seed_last_month",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上个月体检报告显示总胆固醇5.8偏高，需要三个月后复查血脂。"
+        },
+        {
+          "role": "assistant",
+          "content": "已记录总胆固醇5.8及复查提醒。"
+        }
+      ],
+      "meta": {
+        "days_ago": 25,
+        "seed_id": "ctx_lm"
+      }
+    },
+    {
+      "turn_id": "r093",
+      "module": "context_search",
+      "kind": "model_date_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "昨天下午说的青禾项目预算多少钱？"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_yest"
+      }
+    },
+    {
+      "turn_id": "r094",
+      "module": "context_search",
+      "kind": "model_3days_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "三天前聊的NAS硬盘扩容准备买哪款？"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_3d"
+      }
+    },
+    {
+      "turn_id": "r095",
+      "module": "context_search",
+      "kind": "model_nodate_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "之前说的总胆固醇指标是多少？"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_lm"
+      }
+    },
+    {
+      "turn_id": "r096",
+      "module": "context_search",
+      "kind": "model_period_only",
+      "messages": [
+        {
+          "role": "user",
+          "content": "上周我们都聊了些什么？"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expected_turn_id": "ctx_lw"
+      }
+    },
+    {
+      "turn_id": "r097",
+      "module": "context_search",
+      "kind": "fallback_date_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "昨天核对的青禾项目负责人是谁？"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_turn_id": "ctx_yest"
+      }
+    },
+    {
+      "turn_id": "r098",
+      "module": "context_search",
+      "kind": "fallback_3days_kw",
+      "messages": [
+        {
+          "role": "user",
+          "content": "三天前说的希捷酷狼硬盘容量多大？"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "bypass_model": true,
+        "expected_turn_id": "ctx_3d"
+      }
+    },
+    {
+      "turn_id": "r099",
+      "module": "context_search",
+      "kind": "skip_camera",
+      "messages": [
+        {
+          "role": "user",
+          "content": "回放昨天的客厅摄像头录像"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    },
+    {
+      "turn_id": "r100",
+      "module": "context_search",
+      "kind": "skip_trivia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "光合作用的化学反应式是什么？"
+        },
+        {
+          "role": "assistant",
+          "content": ""
+        }
+      ],
+      "meta": {
+        "expect_skip": true
+      }
+    }
+  ]
+}

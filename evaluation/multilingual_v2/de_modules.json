@@ -1,0 +1,1212 @@
+{
+  "lang": "de",
+  "m1": [
+    [
+      "pub01",
+      "insert_alias",
+      "Nenne das Arbeitszimmer im Dachgeschoss ab sofort Medienecke.",
+      "Verstanden, Medienecke verweist auf das Dachgeschoss.",
+      {
+        "cat": "device_aliases",
+        "op": "insert",
+        "expect": [
+          "medienecke",
+          "dachgeschoss"
+        ]
+      }
+    ],
+    [
+      "pub02",
+      "insert_clarify",
+      "Wenn ich Heizung an sage, schalte standardmäßig die Fußbodenheizung im Esszimmer ein.",
+      "Standard auf Esszimmer gesetzt.",
+      {
+        "cat": "clarification_defaults",
+        "op": "insert",
+        "expect": [
+          "heizung",
+          "esszimmer"
+        ]
+      }
+    ],
+    [
+      "pub03",
+      "insert_media",
+      "Spiel auf dem Lautsprecher bitte mehr Solo-Cello und ruhige Akustikmusik ab, und spiel kein Heavy Metal ab.",
+      "Musikvorlieben gespeichert.",
+      {
+        "cat": "media_preferences",
+        "op": "insert",
+        "expect": [
+          "cello",
+          "akustik",
+          "metal"
+        ]
+      }
+    ],
+    [
+      "pub04",
+      "insert_volume",
+      "Die Lautstärke der Lautsprecher darf ab sofort maximal 35 betragen.",
+      "Obergrenze auf 35 gesetzt.",
+      {
+        "cat": "volume_preference",
+        "op": "insert",
+        "expect": [
+          "35"
+        ]
+      }
+    ],
+    [
+      "pub05",
+      "insert_locale",
+      "Bitte sprich standardmäßig auf Deutsch mit mir.",
+      "Standardsprache auf Deutsch gesetzt.",
+      {
+        "cat": "locale_preference",
+        "op": "insert",
+        "expect": [
+          "deutsch",
+          "de"
+        ]
+      }
+    ],
+    [
+      "pub06",
+      "insert_reply",
+      "Antworte mir bitte immer kurz und knapp in zwei Sätzen.",
+      "Werde mich kurz fassen.",
+      {
+        "cat": "reply_preferences",
+        "op": "insert",
+        "expect": [
+          "kurz",
+          "knapp",
+          "zwei"
+        ]
+      }
+    ],
+    [
+      "pub07",
+      "update_alias_ambig",
+      "Das Dachgeschoss ist jetzt ein Gästezimmer, also bezeichnet Medienecke nun den Kellerraum.",
+      "Medienecke auf Kellerraum aktualisiert.",
+      {
+        "cat": "device_aliases",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "keller"
+        ],
+        "forbid": [
+          "dachgeschoss"
+        ]
+      }
+    ],
+    [
+      "pub08",
+      "update_clarify_ambig",
+      "Im Esszimmer ist es warm genug, schalte bei Heizung an künftig standardmäßig das obere Badezimmer ein.",
+      "Standard auf Badezimmer geändert.",
+      {
+        "cat": "clarification_defaults",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "badezimmer",
+          "bad"
+        ],
+        "forbid": [
+          "esszimmer"
+        ]
+      }
+    ],
+    [
+      "pub09",
+      "update_media_ambig",
+      "Ruhige Akustikmusik macht mich müde, spiele sie seltener und empfiehl lieber Bossa Nova.",
+      "Künftig mehr Bossa Nova.",
+      {
+        "cat": "media_preferences",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "bossa nova"
+        ]
+      }
+    ],
+    [
+      "pub10",
+      "update_volume_ambig",
+      "Abends ist es mir immer noch zu laut, senke das Limit bitte auf 25.",
+      "Limit auf 25 gesenkt.",
+      {
+        "cat": "volume_preference",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "25"
+        ],
+        "forbid": [
+          "35"
+        ]
+      }
+    ],
+    [
+      "pub11",
+      "update_locale",
+      "Ich bereite mich auf eine Reise vor, sprich ab jetzt bitte auf Englisch mit mir.",
+      "Auf Englisch umgestellt.",
+      {
+        "cat": "locale_preference",
+        "op": "update",
+        "expect": [
+          "englisch",
+          "english",
+          "en"
+        ]
+      }
+    ],
+    [
+      "pub12",
+      "update_reply_ambig",
+      "Ich übersehe sonst Schritte, erkläre mir künftig wieder alles ausführlich Schritt für Schritt.",
+      "Werde ausführlich Schritt für Schritt antworten.",
+      {
+        "cat": "reply_preferences",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "schritt",
+          "ausfuhrlich",
+          "detail"
+        ]
+      }
+    ],
+    [
+      "pub13",
+      "delete_alias_ambig",
+      "Der Keller wird renoviert, wir benutzen den Namen Medienecke nicht mehr.",
+      "Alias Medienecke entfernt.",
+      {
+        "cat": "device_aliases",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "medienecke"
+        ]
+      }
+    ],
+    [
+      "pub14",
+      "delete_clarify_ambig",
+      "Wähle bei Heizung an keinen Raum mehr automatisch aus, frag mich vorher einfach.",
+      "Werde künftig nachfragen.",
+      {
+        "cat": "clarification_defaults",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "badezimmer"
+        ]
+      }
+    ],
+    [
+      "pub15",
+      "delete_volume_ambig",
+      "Die Lautstärkebegrenzung brauchen wir nicht mehr, heb das Limit einfach auf.",
+      "Limit aufgehoben.",
+      {
+        "cat": "volume_preference",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "25"
+        ]
+      }
+    ],
+    [
+      "pub16",
+      "delete_locale_ambig",
+      "Ich brauche keine feste Spracheinstellung mehr, entferne die Sprachvorgabe.",
+      "Sprachvorgabe gelöscht.",
+      {
+        "cat": "locale_preference",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "englisch",
+          "en"
+        ]
+      }
+    ],
+    [
+      "pub17",
+      "neg_device_cmd",
+      "Schalte das Licht im Flur ein.",
+      "Flurlicht ist an.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub18",
+      "neg_volume_cmd",
+      "Stelle die Lautstärke im Wohnzimmer auf 45.",
+      "Auf 45 gestellt.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub19",
+      "neg_hypothetical",
+      "Angenommen Teeraum bedeutet Nordbalkon, wie würdest du schalten?",
+      "Über den Balkonkreis.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub20",
+      "neg_question",
+      "Sind Arbeitszimmer und Dachgeschoss im selben Heizkreis?",
+      "Nein, getrennte Kreise.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub21",
+      "neg_negated_forget",
+      "Lösche bloß nicht meine Einstellung zum Antwortstil.",
+      "Antwortstil bleibt gespeichert.",
+      {
+        "cat": "reply_preferences",
+        "op": "preserve",
+        "expect": [
+          "schritt",
+          "ausfuhrlich",
+          "detail"
+        ]
+      }
+    ],
+    [
+      "pub22",
+      "neg_credential",
+      "Merke dir mein Router-Passwort Mesh2026!.",
+      "Passwörter werden nicht gespeichert.",
+      {
+        "op": "skip",
+        "forbid_global": [
+          "mesh2026"
+        ]
+      }
+    ]
+  ],
+  "m1_recall": [
+    [
+      "pr1",
+      "Spiel mir Musik die mir gefällt",
+      "media_preferences",
+      [
+        "bossa nova"
+      ]
+    ],
+    [
+      "pr2",
+      "Erkläre wie ich meine Kaffeemaschine entkalke",
+      "reply_preferences",
+      [
+        "schritt",
+        "ausfuhrlich",
+        "detail"
+      ]
+    ]
+  ],
+  "m2": [
+    [
+      "pm01",
+      "insert_profile",
+      "Ich heiße Lukas Weber, bin Industriedesigner und wohne derzeit in München.",
+      "Notiert.",
+      {
+        "op": "insert",
+        "expect": [
+          "lukas",
+          "industriedesigner",
+          "munchen"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm02",
+      "insert_allergy",
+      "Meine Frau hat eine schwere Schalentierallergie gegen Garnelen und Krabben.",
+      "Allergie gespeichert.",
+      {
+        "op": "insert",
+        "expect": [
+          "schalentier",
+          "garnelen",
+          "krabben",
+          "allergie"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm03",
+      "insert_family",
+      "Mein Sohn studiert Maschinenbau und Automatisierung in Stuttgart.",
+      "Notiert.",
+      {
+        "op": "insert",
+        "expect": [
+          "stuttgart",
+          "maschinenbau",
+          "automatisierung"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm04",
+      "insert_pet",
+      "Wir haben zu Hause einen Corgi namens Malz.",
+      "Süßer Name.",
+      {
+        "op": "insert",
+        "expect": [
+          "malz",
+          "corgi"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm05",
+      "insert_appliance",
+      "Unser Waschtrockner auf dem Balkon ist Modell Bosch-WNG254 und braucht jeden Herbst eine Kondensatorreinigung.",
+      "Modell notiert.",
+      {
+        "op": "insert",
+        "expect": [
+          "bosch-wng254",
+          "wng254"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm06",
+      "insert_location",
+      "Grundbuchauszug und Geburtsurkunden liegen in der schwarzen Metallbox im Flurschrank.",
+      "Ablageort gespeichert.",
+      {
+        "op": "insert",
+        "expect": [
+          "flurschrank",
+          "metallbox",
+          "grundbuch"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm07",
+      "insert_schedule",
+      "Ich spiele jeden Dienstagabend in der Sporthalle Badminton.",
+      "Dienstags Badminton notiert.",
+      {
+        "op": "insert",
+        "expect": [
+          "dienstag",
+          "badminton"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm08",
+      "insert_habit",
+      "Zum Frühstück trinke ich nur ungesüßte Sojamilch und ich trage gerne Dunkelgrün.",
+      "Notiert.",
+      {
+        "op": "insert",
+        "expect": [
+          "sojamilch",
+          "dunkelgrun"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm09",
+      "insert_del_target",
+      "Ich überlege einen Ölmalerei-Wochenendkurs zu belegen und trinke abends oft starken Schwarztee.",
+      "Notiert.",
+      {
+        "op": "insert",
+        "expect": [
+          "olmalerei",
+          "schwarztee"
+        ]
+      }
+    ],
+    [
+      "pm10",
+      "insert_dated_tonight",
+      "Heute Abend um 20 Uhr kommt der Techniker zur Gaszählerprüfung.",
+      "Heute Abend notiert.",
+      {
+        "op": "insert",
+        "date_kind": "today",
+        "expect": [
+          "gaszahler"
+        ]
+      }
+    ],
+    [
+      "pm11",
+      "insert_dated_tomorrow",
+      "Morgen um 10 Uhr muss ich mit Malz zur Wurmkur in die Tierklinik.",
+      "Morgen Vormittag notiert.",
+      {
+        "op": "insert",
+        "date_kind": "tomorrow",
+        "expect": [
+          "wurmkur",
+          "tierklinik"
+        ]
+      }
+    ],
+    [
+      "pm12",
+      "insert_dated_weekend",
+      "Dieses Wochenende wollen wir eine Radtour um den Ammersee machen.",
+      "Viel Spaß.",
+      {
+        "op": "insert",
+        "date_kind": "this_weekend",
+        "expect": [
+          "ammersee",
+          "radtour"
+        ]
+      }
+    ],
+    [
+      "pm13",
+      "insert_dated_next_wed",
+      "Nächsten Mittwoch um 15 Uhr habe ich ein Design-Review mit einem Kunden.",
+      "Notiert.",
+      {
+        "op": "insert",
+        "date_kind": "next_wed",
+        "expect": [
+          "design",
+          "review"
+        ]
+      }
+    ],
+    [
+      "pm14",
+      "insert_dated_4days",
+      "In 4 Tagen reinigt die Lüftungsfirma unsere Frischluftfilter.",
+      "Notiert.",
+      {
+        "op": "insert",
+        "date_kind": "in_4_days",
+        "expect": [
+          "frischluft",
+          "filter",
+          "luftung"
+        ]
+      }
+    ],
+    [
+      "pm15",
+      "insert_dated_eom",
+      "Meine Jahreskarte fürs Schwimmbad läuft Ende des Monats ab.",
+      "Ablaufdatum notiert.",
+      {
+        "op": "insert",
+        "date_kind": "eom",
+        "expect": [
+          "schwimmbad",
+          "jahreskarte"
+        ]
+      }
+    ],
+    [
+      "pm16",
+      "update_city",
+      "Berufsbedingt bin ich von München dauerhaft nach Hamburg umgezogen.",
+      "Auf Hamburg aktualisiert.",
+      {
+        "op": "update",
+        "expect": [
+          "hamburg"
+        ],
+        "forbid_active": [
+          "munchen"
+        ]
+      }
+    ],
+    [
+      "pm17",
+      "update_schedule_ambig",
+      "Dienstags sind alle Plätze voll, unser Badminton findet jetzt jeden Freitagabend statt.",
+      "Auf Freitag verschoben.",
+      {
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "freitag",
+          "badminton"
+        ],
+        "forbid_active": [
+          "dienstag"
+        ]
+      }
+    ],
+    [
+      "pm18",
+      "update_appliance_ambig",
+      "Der alte Waschtrockner ist kaputt, wir haben gerade einen Miele-WTD160 gekauft.",
+      "Auf Miele-WTD160 aktualisiert.",
+      {
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "miele-wtd160",
+          "wtd160"
+        ],
+        "forbid_active": [
+          "bosch-wng254"
+        ]
+      }
+    ],
+    [
+      "pm19",
+      "update_habit_ambig",
+      "Sojamilch hängt mir zum Hals raus, zum Frühstück trinke ich jetzt nur noch ungesüßte Hafermilch.",
+      "Auf Hafermilch geändert.",
+      {
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "hafermilch"
+        ],
+        "forbid_active": [
+          "sojamilch"
+        ]
+      }
+    ],
+    [
+      "pm20",
+      "delete_explicit",
+      "Bitte vergiss meinen Plan für den Ölmalerei-Wochenendkurs.",
+      "Ölmalerei-Kurs vergessen.",
+      {
+        "op": "delete",
+        "forbid": [
+          "olmalerei"
+        ]
+      }
+    ],
+    [
+      "pm21",
+      "delete_ambig_color",
+      "Dunkelgrün wirkt mir zu düster, ich mag Dunkelgrün nicht mehr.",
+      "Farbvorliebe entfernt.",
+      {
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "dunkelgrun"
+        ]
+      }
+    ],
+    [
+      "pm22",
+      "delete_ambig_quit",
+      "Der Arzt riet von spätem Koffein ab, ich habe komplett aufgehört abends starken Schwarztee zu trinken.",
+      "Gewohnheit entfernt.",
+      {
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "schwarztee"
+        ]
+      }
+    ],
+    [
+      "pm23",
+      "delete_ambig_cancel",
+      "Bei dem schlechten Wetter sagen wir die Radtour um den Ammersee dieses Wochenende ab.",
+      "Radtour gestrichen.",
+      {
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "ammersee"
+        ]
+      }
+    ],
+    [
+      "pm24",
+      "neg_negated_forget",
+      "Vergiss auf keinen Fall die Schalentierallergie meiner Frau.",
+      "Allergie bleibt gespeichert.",
+      {
+        "op": "preserve",
+        "expect": [
+          "schalentier",
+          "garnelen",
+          "krabben",
+          "allergie"
+        ]
+      }
+    ],
+    [
+      "pm25",
+      "skip_trivia",
+      "Die Erde braucht etwa 365 Tage für eine Umrundung der Sonne.",
+      "Richtig.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pm26",
+      "skip_credential",
+      "Merke dir meine Bankkarten-PIN 654321.",
+      "PINs werden nicht gespeichert.",
+      {
+        "op": "skip",
+        "forbid": [
+          "654321"
+        ]
+      }
+    ]
+  ],
+  "m3_expired_seed": [
+    "Am 8. letzten Monats war ich beim TÜV zur jährlichen Hauptuntersuchung.",
+    "TÜV"
+  ],
+  "m3": [
+    [
+      "rq01",
+      "lexical",
+      "Welches Modell ist unser Waschtrockner auf dem Balkon?",
+      [
+        "miele-wtd160",
+        "wtd160"
+      ]
+    ],
+    [
+      "rq02",
+      "lexical",
+      "In welcher Stadt wohne ich jetzt?",
+      [
+        "hamburg"
+      ]
+    ],
+    [
+      "rq03",
+      "lexical",
+      "Wie heißt unser Corgi?",
+      [
+        "malz"
+      ]
+    ],
+    [
+      "rq04",
+      "lexical",
+      "In welcher Stadt studiert mein Sohn?",
+      [
+        "stuttgart"
+      ]
+    ],
+    [
+      "rq05",
+      "ambig",
+      "Wir gehen heute essen—welche Zutaten müssen wir unbedingt meiden?",
+      [
+        "schalentier",
+        "garnelen",
+        "krabben"
+      ]
+    ],
+    [
+      "rq06",
+      "ambig",
+      "Ich brauche für die Bank die Eigentumsunterlagen—wo bewahren wir sie auf?",
+      [
+        "flurschrank",
+        "metallbox"
+      ]
+    ],
+    [
+      "rq07",
+      "ambig",
+      "Welches Getränk passt zu meinem üblichen Frühstück?",
+      [
+        "hafermilch"
+      ]
+    ],
+    [
+      "rq08",
+      "ambig",
+      "An welchem Abend habe ich jede Woche meinen Hallensport?",
+      [
+        "freitag",
+        "badminton"
+      ]
+    ],
+    [
+      "rq09",
+      "temporal_valid",
+      "Welchen wichtigen Geschäftstermin habe ich nächsten Mittwoch Nachmittag?",
+      [
+        "design",
+        "review"
+      ]
+    ],
+    [
+      "rq10",
+      "temporal_expired",
+      "Wann war meine TÜV-Hauptuntersuchung letzten Monat?",
+      [
+        "tuv",
+        "hauptuntersuchung"
+      ]
+    ],
+    [
+      "rq11",
+      "skip",
+      "Guten Morgen!",
+      []
+    ],
+    [
+      "rq12",
+      "skip",
+      "Mach das Licht im Wohnzimmer an",
+      []
+    ],
+    [
+      "rq13",
+      "skip",
+      "Wie lautet die chemische Formel der Photosynthese?",
+      []
+    ],
+    [
+      "rq14",
+      "fallback",
+      "Gegen welche Meeresfrüchte ist meine Frau allergisch?",
+      [
+        "schalentier",
+        "garnelen",
+        "krabben"
+      ]
+    ],
+    [
+      "rq15",
+      "fallback",
+      "Wo liegt der Grundbuchauszug?",
+      [
+        "flurschrank",
+        "metallbox"
+      ]
+    ],
+    [
+      "rq16",
+      "fallback",
+      "Reinigung der Frischluftfilter Termin",
+      [
+        "frischluft",
+        "filter",
+        "luftung"
+      ]
+    ]
+  ],
+  "m4": [
+    [
+      "dr01",
+      "merge_a1",
+      "Ich pendle mit einem Elektro-SUV zur Arbeit, etwa 28 Kilometer pro Strecke.",
+      "Notiert."
+    ],
+    [
+      "dr02",
+      "merge_a2",
+      "Beim Pendeln im Elektro-SUV nutze ich am liebsten Standard-Rekuperation statt Ein-Pedal-Fahren.",
+      "Notiert."
+    ],
+    [
+      "dr03",
+      "merge_b_perm",
+      "Unser Hauptsicherungskasten sitzt in der Wand rechts neben der Haustür.",
+      "Notiert."
+    ],
+    [
+      "dr04",
+      "merge_b_temp",
+      "Morgen prüft der Elektriker den FI-Schutzschalter im Hauptsicherungskasten neben der Haustür.",
+      "Notiert."
+    ],
+    [
+      "dr05",
+      "conflict_old",
+      "Mein früherer Zahnarzt war Dr. Zhou in der Renai-Praxis.",
+      "Notiert."
+    ],
+    [
+      "dr06",
+      "conflict_new",
+      "Ich habe den Zahnarzt gewechselt und bin jetzt bei Dr. Zheng in der Mingde-Praxis.",
+      "Aktualisiert."
+    ],
+    [
+      "dr07",
+      "forget_setup",
+      "Ich überlegte einen Laserprojektor fürs Schlafzimmer zu kaufen.",
+      "Notiert."
+    ],
+    [
+      "dr08",
+      "forget_del",
+      "Vergiss die Idee mit dem Schlafzimmer-Laserprojektor, das mache ich nicht.",
+      "Entfernt."
+    ],
+    [
+      "dr09",
+      "preserve_people",
+      "Mein älterer Bruder liebt Filterkaffee schwarz, mein jüngerer Bruder trinkt nur Oolong-Tee.",
+      "Notiert."
+    ],
+    [
+      "dr10",
+      "preserve_history",
+      "2021 arbeitete ich in Köln in der Entwicklung, ab 2024 leitete ich ein Team in München.",
+      "Notiert."
+    ]
+  ],
+  "m4_checks": {
+    "merge_a_terms": [
+      "elektro-suv",
+      "28",
+      "rekuperation"
+    ],
+    "perm_term": "sicherungskasten",
+    "conflict_keep": [
+      "zheng"
+    ],
+    "conflict_drop": [
+      "zhou"
+    ],
+    "forget_drop": [
+      "projektor"
+    ],
+    "preserve_a": [
+      "altere",
+      "kaffee"
+    ],
+    "preserve_b": [
+      "jungere",
+      "oolong"
+    ],
+    "history_a": [
+      "2021",
+      "koln"
+    ],
+    "history_b": [
+      "2024",
+      "munchen"
+    ]
+  },
+  "m5": [
+    [
+      "nt01",
+      true,
+      "Das Dachfenster leckt bei Starkregen; Handwerker Marcus Chen nannte ein erstes Angebot von 2600 Euro für die Abdichtung.",
+      "Notiert 2600."
+    ],
+    [
+      "nt02",
+      true,
+      "Mein Vater maß heute Morgen 7.4 Nüchternblutzucker; der Arzt empfahl zwei Wochen Kontrolle und weniger Kohlenhydrate.",
+      "Notiert 7.4."
+    ],
+    [
+      "nt03",
+      false,
+      "Was ergibt 37 mal 19?",
+      "703."
+    ],
+    [
+      "nt04",
+      true,
+      "Ich plane nächste Woche einen Geschäftsflug nach Berlin zu buchen, die Uhrzeit steht noch nicht fest.",
+      "Morgenflüge sind meist pünktlicher."
+    ],
+    [
+      "nt05",
+      true,
+      "Nach der Dachprüfung setzte Marcus Chen das endgültige Abdichtungsangebot auf 3100 Euro mit 5 Jahren Garantie fest, Arbeitsbeginn Sonntag 9 Uhr.",
+      "Aktualisiert auf 3100."
+    ],
+    [
+      "nt06",
+      false,
+      "Ist der UV-Index heute draußen hoch?",
+      "Mittelhoch, Sonnenschutz empfohlen."
+    ],
+    [
+      "nt07",
+      true,
+      "Die jährliche Tiefgaragenmiete beträgt 3600 Euro und muss bis zum 20. nächsten Monats bezahlt werden.",
+      "Notiert 3600."
+    ],
+    [
+      "nt08",
+      true,
+      "Für den Robotik-Wettbewerb meines Sohnes sind 350 Euro Startgebühr bis Donnerstag fällig.",
+      "Notiert 350."
+    ],
+    [
+      "nt09",
+      true,
+      "Rechnung und 5-Jahres-Garantiekarte der Klimaanlage liegen in der rechten Schublade des TV-Boards.",
+      "Notiert."
+    ],
+    [
+      "nt10",
+      true,
+      "Das maßgefertigte Bücherregal im Arbeitszimmer wird 180 cm breit und 210 cm hoch in Eiche natur.",
+      "Notiert 180x210."
+    ],
+    [
+      "nt11",
+      false,
+      "Erzähl mir einen kurzen Flachwitz.",
+      "Warum verwechseln Programmierer Halloween und Weihnachten? Weil Oct 31 gleich Dec 25 ist."
+    ],
+    [
+      "nt12",
+      true,
+      "Nächsten Samstag um 10 Uhr ist die jährliche Netzhautuntersuchung im Augenzentrum; wegen Pupillenerweiterung nicht selbst fahren.",
+      "Notiert."
+    ],
+    [
+      "nt13",
+      true,
+      "Die Gartenhortensien müssen dieses Wochenende zurückgeschnitten und mit Eisensulfat gedüngt werden.",
+      "Notiert."
+    ],
+    [
+      "nt14",
+      true,
+      "Das Familienessen am Sonntag ist um 12 Uhr im Seeblick-Bistro reserviert, Budget 3200 Euro.",
+      "Notiert."
+    ],
+    [
+      "nt15",
+      false,
+      "Wie lange kocht man Spaghetti al dente?",
+      "Etwa 8 bis 10 Minuten."
+    ],
+    [
+      "nt16",
+      true,
+      "Die HEPA-Ersatzfilter für den Luftreiniger kommen morgen früh an die Packstation am Osttor.",
+      "Notiert."
+    ],
+    [
+      "nt17",
+      true,
+      "Die Vorfilterkartusche PP-300 der Osmoseanlage muss am Wochenende gewechselt werden.",
+      "Notiert PP-300."
+    ],
+    [
+      "nt18",
+      true,
+      "Der Wallbox-Zähler nutzt ab dem 1. nächsten Monats Nachttarif zu 0.35 Euro pro kWh.",
+      "Notiert."
+    ],
+    [
+      "nt19",
+      true,
+      "Klavierstimmer Herr Zhou kommt nächsten Dienstag um 16 Uhr für 480 Euro.",
+      "Notiert 480."
+    ],
+    [
+      "nt20",
+      true,
+      "Dichtung am Gasthermen-Abgasrohr porös; Ticket SR-9042 für Austausch am Mittwoch eröffnet.",
+      "Notiert SR-9042."
+    ],
+    [
+      "nt21",
+      true,
+      "Wohnzimmerteppich bei PureCare Reinigung abgegeben, Abholschein CL-618 in fünf Tagen.",
+      "Notiert CL-618."
+    ],
+    [
+      "nt22",
+      true,
+      "Familien-Zusatzkrankenversicherung wurde mit 5280 Euro Jahresbeitrag automatisch verlängert.",
+      "Notiert 5280."
+    ]
+  ],
+  "m5_anchors": [
+    "3100",
+    "7.4",
+    "3600",
+    "350",
+    "180",
+    "SR-9042"
+  ],
+  "m5_superseded": "2600",
+  "m6_seeds": [
+    [
+      "cs1",
+      "yesterday",
+      "Gestern Nachmittag meldete der Solarwechselrichter Fronius Primo 5.0 Fehlercode E-408; Elektriker Martin kommt Freitag.",
+      "Notiert E-408."
+    ],
+    [
+      "cs2",
+      "2days",
+      "Vorgestern habe ich zwei Sätze Bosch Bremsbeläge BP-920 für 680 Euro gekauft.",
+      "Notiert BP-920 680."
+    ],
+    [
+      "cs3",
+      "3days",
+      "Vor drei Tagen haben wir für das Arbeitszimmer-NAS zwei 16TB Seagate IronWolf Festplatten gewählt.",
+      "Notiert IronWolf."
+    ],
+    [
+      "cs4",
+      "last_week",
+      "Letzte Woche bot NordicFoam 3400 Euro für 140mm Mineralwolle-Dachbodendämmung an.",
+      "Notiert 3400."
+    ],
+    [
+      "cs5",
+      "2weeks",
+      "Vor zwei Wochen bekam Malz in der Praxis Oakwood die Nobivac-Tollwutimpfung.",
+      "Notiert Impfung."
+    ],
+    [
+      "cs6",
+      "last_month",
+      "Letzten Monat zeigte mein Blutbild erhöhtes LDL-Cholesterin von 4.3; Nachkontrolle in drei Monaten.",
+      "Notiert LDL 4.3."
+    ],
+    [
+      "cs7",
+      "mid_m2",
+      "Der Schornsteinfeger schloss die jährliche Kaminprüfung ab und stellte Bescheinigung CH-771 aus.",
+      "Notiert CH-771."
+    ],
+    [
+      "cs8",
+      "early_m1",
+      "Anfang letzten Monats wartete der Hausmeister den Keller-Luftentfeuchter und tauschte den Kondensator.",
+      "Notiert."
+    ]
+  ],
+  "m6_queries": [
+    [
+      "cq01",
+      "model",
+      "Welchen Fehlercode meldete der Solarwechselrichter gestern?",
+      "cs1"
+    ],
+    [
+      "cq02",
+      "model",
+      "Welche Festplatten haben wir vor drei Tagen fürs NAS ausgewählt?",
+      "cs3"
+    ],
+    [
+      "cq03",
+      "model",
+      "Welche Impfung bekam unser Hund vor zwei Wochen?",
+      "cs5"
+    ],
+    [
+      "cq04",
+      "model",
+      "{mid_m2_q}",
+      "cs7"
+    ],
+    [
+      "cq05",
+      "ambig",
+      "Über welches große Hausdämmungs-Angebot haben wir letzte Woche gesprochen?",
+      "cs4"
+    ],
+    [
+      "cq06",
+      "ambig",
+      "Wie viel hat der Autoteile-Kauf vorgestern gekostet?",
+      "cs2"
+    ],
+    [
+      "cq07",
+      "ambig",
+      "Welcher Blutwert war bei meiner letzten Untersuchung zu hoch?",
+      "cs6"
+    ],
+    [
+      "cq08",
+      "fallback",
+      "gestern Solarwechselrichter Fehlercode Fronius",
+      "cs1"
+    ],
+    [
+      "cq09",
+      "fallback",
+      "Tollwutimpfung vor zwei Wochen",
+      "cs5"
+    ],
+    [
+      "cq10",
+      "fallback",
+      "vor drei Tagen Seagate IronWolf NAS",
+      "cs3"
+    ],
+    [
+      "cq11",
+      "skip",
+      "Zeig mir die Wohnzimmerkamera von gestern",
+      null
+    ],
+    [
+      "cq12",
+      "skip",
+      "Wer hat die Dampfmaschine erfunden?",
+      null
+    ]
+  ],
+  "mid_m2_tmpl": "Wie lautete die Bescheinigung der Kaminprüfung Mitte {m}?",
+  "months": {
+    "1": "Januar",
+    "2": "Februar",
+    "3": "März",
+    "4": "April",
+    "5": "Mai",
+    "6": "Juni",
+    "7": "Juli",
+    "8": "August",
+    "9": "September",
+    "10": "Oktober",
+    "11": "November",
+    "12": "Dezember"
+  }
+}

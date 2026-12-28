@@ -34,7 +34,6 @@ fn snapshot(text: &str, shared: Vec<SharedCategory>) -> JobSnapshot {
                     role: Role::User,
                     content: text.into(),
                     lang: "zh-Hans".into(),
-                    final_message: false,
                 },
                 created_at_ms: 1,
             }],

@@ -1,4 +1,3 @@
-//! Explicit opt-in NAS evaluation. No external calls in the default test suite.
 use agent_session_service::{
     contract::*,
     lifecycle::{Maintenance, MaintenanceConfig},
@@ -47,6 +46,9 @@ fn item(id: &str, text: &str) -> MemoryEntry {
         evidence: text.into(),
         recall_triggers: vec![],
         usage: Default::default(),
+        namespace: String::new(),
+        memory_key: String::new(),
+        row_revision: 1,
     }
 }
 fn scope(id: &str) -> Scope {
@@ -66,7 +68,6 @@ async fn msg_with_lang(store: &Store, s: &Scope, turn: &str, role: Role, text: &
                 turn_id: turn.into(),
                 ordinal: if role == Role::User { 0 } else { 1 },
                 lang: lang.into(),
-                final_message: role == Role::Assistant,
                 role,
                 content: text.into(),
             },
@@ -258,7 +259,6 @@ async fn nas_extract_dream_recall_quality() {
         }
     }
     save(&path, &rows, true);
-    // Evaluation records observed failures without reclassifying them as infrastructure failures.
 }
 
 #[tokio::test]
@@ -299,7 +299,6 @@ async fn nas_sequential_end_to_end() {
         let turn = format!("turn-{i}");
         let started = Instant::now();
         msg(&store, &s, &turn, Role::User, text).await;
-        // Simulate a fast assistant: both events are queued before extraction starts.
         msg(&store, &s, &turn, Role::Assistant, "好的。").await;
         let mut stages = vec![];
         let mut failures = vec![];

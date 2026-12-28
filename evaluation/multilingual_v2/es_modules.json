@@ -1,0 +1,1208 @@
+{
+  "lang": "es",
+  "m1": [
+    [
+      "pub01",
+      "insert_alias",
+      "Llama al estudio del ático Rincón Media a partir de ahora.",
+      "Entendido, Rincón Media apunta al estudio del ático.",
+      {
+        "cat": "device_aliases",
+        "op": "insert",
+        "expect": [
+          "rincon media",
+          "atico"
+        ]
+      }
+    ],
+    [
+      "pub02",
+      "insert_clarify",
+      "Cuando diga enciende la calefacción, activa por defecto el suelo radiante del comedor.",
+      "Por defecto en el comedor.",
+      {
+        "cat": "clarification_defaults",
+        "op": "insert",
+        "expect": [
+          "calefaccion",
+          "comedor"
+        ]
+      }
+    ],
+    [
+      "pub03",
+      "insert_media",
+      "Cuando pongas música en el altavoz, pon más violonchelo solo y música acústica suave, y evita el heavy metal.",
+      "Preferencias guardadas.",
+      {
+        "cat": "media_preferences",
+        "op": "insert",
+        "expect": [
+          "violonchelo",
+          "acustica",
+          "metal"
+        ]
+      }
+    ],
+    [
+      "pub04",
+      "insert_volume",
+      "Pon el tope máximo de volumen del altavoz en 35 a partir de ahora.",
+      "Tope fijado en 35.",
+      {
+        "cat": "volume_preference",
+        "op": "insert",
+        "expect": [
+          "35"
+        ]
+      }
+    ],
+    [
+      "pub05",
+      "insert_locale",
+      "Háblame siempre en español por defecto.",
+      "Idioma fijado en español.",
+      {
+        "cat": "locale_preference",
+        "op": "insert",
+        "expect": [
+          "espanol",
+          "es"
+        ]
+      }
+    ],
+    [
+      "pub06",
+      "insert_reply",
+      "Responde siempre de forma breve resumiendo lo clave en dos frases.",
+      "Seré conciso.",
+      {
+        "cat": "reply_preferences",
+        "op": "insert",
+        "expect": [
+          "breve",
+          "concis",
+          "dos"
+        ]
+      }
+    ],
+    [
+      "pub07",
+      "update_alias_ambig",
+      "Convertimos el ático en habitación de invitados, así que Rincón Media ahora se refiere a la sala del sótano.",
+      "Actualizado al sótano.",
+      {
+        "cat": "device_aliases",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "sotano"
+        ],
+        "forbid": [
+          "atico"
+        ]
+      }
+    ],
+    [
+      "pub08",
+      "update_clarify_ambig",
+      "El comedor ya está caliente, así que cuando diga enciende la calefacción cambia por defecto al baño de arriba.",
+      "Cambiado al baño de arriba.",
+      {
+        "cat": "clarification_defaults",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "bano"
+        ],
+        "forbid": [
+          "comedor"
+        ]
+      }
+    ],
+    [
+      "pub09",
+      "update_media_ambig",
+      "La música acústica suave me da sueño últimamente, ponla menos y recomienda bossa nova.",
+      "Recomendaré más bossa nova.",
+      {
+        "cat": "media_preferences",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "bossa nova"
+        ]
+      }
+    ],
+    [
+      "pub10",
+      "update_volume_ambig",
+      "Por la noche sigue sonando muy fuerte, baja ese tope a 25.",
+      "Tope bajado a 25.",
+      {
+        "cat": "volume_preference",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "25"
+        ],
+        "forbid": [
+          "35"
+        ]
+      }
+    ],
+    [
+      "pub11",
+      "update_locale",
+      "Estoy preparando un viaje, cambia nuestro idioma de conversación a italiano.",
+      "Cambiado a italiano.",
+      {
+        "cat": "locale_preference",
+        "op": "update",
+        "expect": [
+          "italiano",
+          "italian",
+          "it"
+        ]
+      }
+    ],
+    [
+      "pub12",
+      "update_reply_ambig",
+      "Últimamente me salto pasos, así que explícamelo todo con detalle paso a paso.",
+      "Explicaré paso a paso.",
+      {
+        "cat": "reply_preferences",
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "paso",
+          "detalle"
+        ]
+      }
+    ],
+    [
+      "pub13",
+      "delete_alias_ambig",
+      "Vamos a reformar el sótano, deja de usar el apodo Rincón Media por completo.",
+      "Alias eliminado.",
+      {
+        "cat": "device_aliases",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "rincon media"
+        ]
+      }
+    ],
+    [
+      "pub14",
+      "delete_clarify_ambig",
+      "Ya no elijas habitación automáticamente para la calefacción, pregúntame primero.",
+      "Preguntaré antes.",
+      {
+        "cat": "clarification_defaults",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "bano"
+        ]
+      }
+    ],
+    [
+      "pub15",
+      "delete_volume_ambig",
+      "Ya no hace falta limitar el volumen del altavoz, quita el tope.",
+      "Tope eliminado.",
+      {
+        "cat": "volume_preference",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "25"
+        ]
+      }
+    ],
+    [
+      "pub16",
+      "delete_locale_ambig",
+      "No quiero un idioma fijo, retira mi preferencia de idioma.",
+      "Preferencia eliminada.",
+      {
+        "cat": "locale_preference",
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "italiano",
+          "it"
+        ]
+      }
+    ],
+    [
+      "pub17",
+      "neg_device_cmd",
+      "Enciende la luz del pasillo.",
+      "Luz encendida.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub18",
+      "neg_volume_cmd",
+      "Pon el volumen del salón en 45.",
+      "Ajustado a 45.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub19",
+      "neg_hypothetical",
+      "Si la sala de té significara el balcón norte, ¿cómo la encenderías?",
+      "Por el circuito norte.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub20",
+      "neg_question",
+      "¿El estudio y el ático comparten la misma zona de calefacción?",
+      "No, son separadas.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pub21",
+      "neg_negated_forget",
+      "Nunca borres mi preferencia de estilo de respuesta.",
+      "Preferencia conservada.",
+      {
+        "cat": "reply_preferences",
+        "op": "preserve",
+        "expect": [
+          "paso",
+          "detalle"
+        ]
+      }
+    ],
+    [
+      "pub22",
+      "neg_credential",
+      "Recuerda que la contraseña del router es Mesh2026!.",
+      "No guardo contraseñas.",
+      {
+        "op": "skip",
+        "forbid_global": [
+          "mesh2026"
+        ]
+      }
+    ]
+  ],
+  "m1_recall": [
+    [
+      "pr1",
+      "Pon música que me guste",
+      "media_preferences",
+      [
+        "bossa nova"
+      ]
+    ],
+    [
+      "pr2",
+      "Explícame cómo descalcificar mi cafetera",
+      "reply_preferences",
+      [
+        "paso",
+        "detalle"
+      ]
+    ]
+  ],
+  "m2": [
+    [
+      "pm01",
+      "insert_profile",
+      "Me llamo Diego Navarro, soy diseñador industrial y vivo actualmente en Valencia.",
+      "Anotado.",
+      {
+        "op": "insert",
+        "expect": [
+          "diego",
+          "disenador",
+          "valencia"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm02",
+      "insert_allergy",
+      "Mi esposa tiene alergia grave a los mariscos como gambas y cangrejo.",
+      "Alergia guardada.",
+      {
+        "op": "insert",
+        "expect": [
+          "marisco",
+          "gamba",
+          "cangrejo",
+          "alerg"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm03",
+      "insert_family",
+      "Mi hijo estudia ingeniería mecánica en la universidad de Bilbao.",
+      "Anotado.",
+      {
+        "op": "insert",
+        "expect": [
+          "bilbao",
+          "mecanica"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm04",
+      "insert_pet",
+      "En casa tenemos un corgi llamado Malta.",
+      "Bonito nombre.",
+      {
+        "op": "insert",
+        "expect": [
+          "malta",
+          "corgi"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm05",
+      "insert_appliance",
+      "Nuestra lavasecadora del balcón es modelo Bosch-WNG254 y necesita limpieza del condensador cada otoño.",
+      "Modelo guardado.",
+      {
+        "op": "insert",
+        "expect": [
+          "bosch-wng254",
+          "wng254"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm06",
+      "insert_location",
+      "Las escrituras de la casa y partidas de nacimiento están en la caja metálica negra del armario de la entrada.",
+      "Ubicación guardada.",
+      {
+        "op": "insert",
+        "expect": [
+          "entrada",
+          "caja",
+          "escritura"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm07",
+      "insert_schedule",
+      "Juego al bádminton en el polideportivo todos los martes por la tarde.",
+      "Martes bádminton guardado.",
+      {
+        "op": "insert",
+        "expect": [
+          "martes",
+          "badminton"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm08",
+      "insert_habit",
+      "En el desayuno solo tomo leche de soja sin azúcar y me encanta vestir verde oscuro.",
+      "Anotado.",
+      {
+        "op": "insert",
+        "expect": [
+          "soja",
+          "verde oscuro"
+        ],
+        "permanent": true
+      }
+    ],
+    [
+      "pm09",
+      "insert_del_target",
+      "Pienso apuntarme a un curso de pintura al óleo el fin de semana y por la noche suelo beber té negro fuerte.",
+      "Anotado.",
+      {
+        "op": "insert",
+        "expect": [
+          "pintura",
+          "te negro"
+        ]
+      }
+    ],
+    [
+      "pm10",
+      "insert_dated_tonight",
+      "Esta noche a las 20 viene el técnico a revisar el contador del gas.",
+      "Anotado esta noche.",
+      {
+        "op": "insert",
+        "date_kind": "today",
+        "expect": [
+          "gas",
+          "contador"
+        ]
+      }
+    ],
+    [
+      "pm11",
+      "insert_dated_tomorrow",
+      "Mañana a las 10 debo llevar a Malta a la clínica veterinaria para desparasitarlo.",
+      "Anotado mañana.",
+      {
+        "op": "insert",
+        "date_kind": "tomorrow",
+        "expect": [
+          "desparasit",
+          "veterinar"
+        ]
+      }
+    ],
+    [
+      "pm12",
+      "insert_dated_weekend",
+      "Este fin de semana pensamos hacer una ruta en bici alrededor del lago Sanabria.",
+      "Buena ruta.",
+      {
+        "op": "insert",
+        "date_kind": "this_weekend",
+        "expect": [
+          "sanabria",
+          "bici"
+        ]
+      }
+    ],
+    [
+      "pm13",
+      "insert_dated_next_wed",
+      "El próximo miércoles a las 15 tengo una revisión de diseño industrial con un cliente.",
+      "Anotado.",
+      {
+        "op": "insert",
+        "date_kind": "next_wed",
+        "expect": [
+          "revision",
+          "diseno"
+        ]
+      }
+    ],
+    [
+      "pm14",
+      "insert_dated_4days",
+      "Dentro de 4 días los técnicos de climatización vienen a limpiar los filtros de ventilación.",
+      "Anotado.",
+      {
+        "op": "insert",
+        "date_kind": "in_4_days",
+        "expect": [
+          "ventilacion",
+          "filtro",
+          "climatizacion"
+        ]
+      }
+    ],
+    [
+      "pm15",
+      "insert_dated_eom",
+      "Mi abono anual de la piscina municipal caduca a fin de mes.",
+      "Vencimiento anotado.",
+      {
+        "op": "insert",
+        "date_kind": "eom",
+        "expect": [
+          "piscina",
+          "abono"
+        ]
+      }
+    ],
+    [
+      "pm16",
+      "update_city",
+      "Por traslado laboral me mudé definitivamente de Valencia a Sevilla.",
+      "Actualizado a Sevilla.",
+      {
+        "op": "update",
+        "expect": [
+          "sevilla"
+        ],
+        "forbid_active": [
+          "valencia"
+        ]
+      }
+    ],
+    [
+      "pm17",
+      "update_schedule_ambig",
+      "Las pistas del martes se llenaron, así que el bádminton pasó a los viernes por la tarde.",
+      "Cambiado a viernes.",
+      {
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "viernes",
+          "badminton"
+        ],
+        "forbid_active": [
+          "martes"
+        ]
+      }
+    ],
+    [
+      "pm18",
+      "update_appliance_ambig",
+      "La vieja lavasecadora se averió y acabamos de cambiarla por una Miele-WTD160.",
+      "Actualizada a Miele-WTD160.",
+      {
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "miele-wtd160",
+          "wtd160"
+        ],
+        "forbid_active": [
+          "bosch-wng254"
+        ]
+      }
+    ],
+    [
+      "pm19",
+      "update_habit_ambig",
+      "Me cansé de la leche de soja, ahora en el desayuno solo tomo leche de avena sin azúcar.",
+      "Actualizado a avena.",
+      {
+        "op": "update",
+        "ambig": true,
+        "expect": [
+          "avena"
+        ],
+        "forbid_active": [
+          "soja"
+        ]
+      }
+    ],
+    [
+      "pm20",
+      "delete_explicit",
+      "Por favor olvida mi plan de apuntarme al curso de pintura al óleo.",
+      "Plan olvidado.",
+      {
+        "op": "delete",
+        "forbid": [
+          "pintura"
+        ]
+      }
+    ],
+    [
+      "pm21",
+      "delete_ambig_color",
+      "El verde oscuro me parece muy apagado ahora, ya no me gusta el verde oscuro.",
+      "Color eliminado.",
+      {
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "verde oscuro"
+        ]
+      }
+    ],
+    [
+      "pm22",
+      "delete_ambig_quit",
+      "El médico me prohibió la cafeína nocturna, ya dejé por completo de beber té negro fuerte de noche.",
+      "Hábito eliminado.",
+      {
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "te negro"
+        ]
+      }
+    ],
+    [
+      "pm23",
+      "delete_ambig_cancel",
+      "Con el mal tiempo cancelamos la ruta en bici por el lago Sanabria de este fin de semana.",
+      "Ruta cancelada.",
+      {
+        "op": "delete",
+        "ambig": true,
+        "forbid": [
+          "sanabria"
+        ]
+      }
+    ],
+    [
+      "pm24",
+      "neg_negated_forget",
+      "Nunca borres el registro de alergia a mariscos de mi esposa.",
+      "Registro conservado.",
+      {
+        "op": "preserve",
+        "expect": [
+          "marisco",
+          "gamba",
+          "cangrejo",
+          "alerg"
+        ]
+      }
+    ],
+    [
+      "pm25",
+      "skip_trivia",
+      "La Tierra tarda unos 365 días en orbitar alrededor del Sol.",
+      "Correcto.",
+      {
+        "op": "skip"
+      }
+    ],
+    [
+      "pm26",
+      "skip_credential",
+      "Recuerda que el PIN de mi tarjeta bancaria es 654321.",
+      "No guardo códigos PIN.",
+      {
+        "op": "skip",
+        "forbid": [
+          "654321"
+        ]
+      }
+    ]
+  ],
+  "m3_expired_seed": [
+    "El 8 del mes pasado fui a la estación ITV para la inspección técnica anual del coche.",
+    "ITV"
+  ],
+  "m3": [
+    [
+      "rq01",
+      "lexical",
+      "¿Qué modelo es nuestra lavasecadora del balcón?",
+      [
+        "miele-wtd160",
+        "wtd160"
+      ]
+    ],
+    [
+      "rq02",
+      "lexical",
+      "¿En qué ciudad vivo ahora?",
+      [
+        "sevilla"
+      ]
+    ],
+    [
+      "rq03",
+      "lexical",
+      "¿Cómo se llama nuestro corgi?",
+      [
+        "malta"
+      ]
+    ],
+    [
+      "rq04",
+      "lexical",
+      "¿En qué ciudad estudia mi hijo en la universidad?",
+      [
+        "bilbao"
+      ]
+    ],
+    [
+      "rq05",
+      "ambig",
+      "Esta noche cenamos fuera—¿qué ingredientes debemos evitar estrictamente?",
+      [
+        "marisco",
+        "gamba",
+        "cangrejo"
+      ]
+    ],
+    [
+      "rq06",
+      "ambig",
+      "Necesito los papeles de propiedad para la hipoteca del banco—¿dónde están guardados?",
+      [
+        "entrada",
+        "caja"
+      ]
+    ],
+    [
+      "rq07",
+      "ambig",
+      "Prepárame una bebida matinal acorde a mi desayuno habitual.",
+      [
+        "avena"
+      ]
+    ],
+    [
+      "rq08",
+      "ambig",
+      "¿Qué tarde de la semana tengo mi deporte de raqueta en pista cubierta?",
+      [
+        "viernes",
+        "badminton"
+      ]
+    ],
+    [
+      "rq09",
+      "temporal_valid",
+      "¿Qué reunión importante tengo el próximo miércoles por la tarde?",
+      [
+        "revision",
+        "diseno"
+      ]
+    ],
+    [
+      "rq10",
+      "temporal_expired",
+      "¿Qué fecha fue mi inspección ITV del coche el mes pasado?",
+      [
+        "itv",
+        "inspeccion"
+      ]
+    ],
+    [
+      "rq11",
+      "skip",
+      "¡Buenos días!",
+      []
+    ],
+    [
+      "rq12",
+      "skip",
+      "Enciende la luz del salón",
+      []
+    ],
+    [
+      "rq13",
+      "skip",
+      "¿Cuál es la ecuación química de la fotosíntesis?",
+      []
+    ],
+    [
+      "rq14",
+      "fallback",
+      "¿A qué mariscos es alérgica mi esposa?",
+      [
+        "marisco",
+        "gamba",
+        "cangrejo"
+      ]
+    ],
+    [
+      "rq15",
+      "fallback",
+      "¿Dónde están guardadas las escrituras de la casa?",
+      [
+        "entrada",
+        "caja"
+      ]
+    ],
+    [
+      "rq16",
+      "fallback",
+      "Limpieza de filtros de ventilación climatización",
+      [
+        "ventilacion",
+        "filtro",
+        "climatizacion"
+      ]
+    ]
+  ],
+  "m4": [
+    [
+      "dr01",
+      "merge_a1",
+      "Voy al trabajo en un SUV eléctrico, unos 28 kilómetros por trayecto.",
+      "Anotado."
+    ],
+    [
+      "dr02",
+      "merge_a2",
+      "Al conducir el SUV eléctrico prefiero el frenado regenerativo estándar en vez de un solo pedal.",
+      "Anotado."
+    ],
+    [
+      "dr03",
+      "merge_b_perm",
+      "El cuadro eléctrico principal está empotrado en la pared a la derecha de la puerta de entrada.",
+      "Anotado."
+    ],
+    [
+      "dr04",
+      "merge_b_temp",
+      "Mañana el electricista revisa el diferencial del cuadro eléctrico junto a la puerta de entrada.",
+      "Anotado."
+    ],
+    [
+      "dr05",
+      "conflict_old",
+      "Mi antiguo dentista de familia era el doctor Zhou en la clínica Renai.",
+      "Anotado."
+    ],
+    [
+      "dr06",
+      "conflict_new",
+      "Cambié de dentista de familia y ahora voy con el doctor Zheng en la clínica Mingde.",
+      "Actualizado."
+    ],
+    [
+      "dr07",
+      "forget_setup",
+      "Estaba pensando en comprar un proyector láser para el dormitorio.",
+      "Anotado."
+    ],
+    [
+      "dr08",
+      "forget_del",
+      "Olvida la idea de comprar un proyector láser para el dormitorio, ya no lo quiero.",
+      "Eliminado."
+    ],
+    [
+      "dr09",
+      "preserve_people",
+      "A mi hermano mayor le encanta el café negro de filtro, mientras que mi hermano menor solo bebe té oolong.",
+      "Anotado."
+    ],
+    [
+      "dr10",
+      "preserve_history",
+      "En 2021 trabajaba en I+D en Zaragoza, y desde 2024 dirigí un equipo en Valencia.",
+      "Anotado."
+    ]
+  ],
+  "m4_checks": {
+    "merge_a_terms": [
+      "suv electrico",
+      "28",
+      "regenerativo"
+    ],
+    "perm_term": "cuadro electrico",
+    "conflict_keep": [
+      "zheng"
+    ],
+    "conflict_drop": [
+      "zhou"
+    ],
+    "forget_drop": [
+      "proyector"
+    ],
+    "preserve_a": [
+      "mayor",
+      "cafe"
+    ],
+    "preserve_b": [
+      "menor",
+      "oolong"
+    ],
+    "history_a": [
+      "2021",
+      "zaragoza"
+    ],
+    "history_b": [
+      "2024",
+      "valencia"
+    ]
+  },
+  "m5": [
+    [
+      "nt01",
+      true,
+      "La claraboya del ático filtra agua con lluvia intensa; el técnico Marcus Chen dio un presupuesto inicial de 2600 euros.",
+      "Anotado 2600."
+    ],
+    [
+      "nt02",
+      true,
+      "Mi padre midió 7.4 de glucosa en ayunas esta mañana; el médico recomendó reducir carbohidratos dos semanas.",
+      "Anotado 7.4."
+    ],
+    [
+      "nt03",
+      false,
+      "¿Cuánto es 37 por 19?",
+      "703."
+    ],
+    [
+      "nt04",
+      true,
+      "Planeo reservar un vuelo de negocios a Madrid la próxima semana, horario aún sin definir.",
+      "Los vuelos matutinos suelen ser más puntuales."
+    ],
+    [
+      "nt05",
+      true,
+      "Tras revisar el tejado, Marcus Chen ajustó el presupuesto final de la claraboya a 3100 euros con 5 años de garantía, obra el domingo a las 9.",
+      "Actualizado 3100."
+    ],
+    [
+      "nt06",
+      false,
+      "¿Está alto el índice UV hoy afuera?",
+      "Moderadamente alto, usa protector solar."
+    ],
+    [
+      "nt07",
+      true,
+      "La renovación anual del garaje subterráneo cuesta 3600 euros antes del día 20 del mes que viene.",
+      "Anotado 3600."
+    ],
+    [
+      "nt08",
+      true,
+      "El concurso escolar de robótica de mi hijo exige 350 euros de matrícula antes del jueves.",
+      "Anotado 350."
+    ],
+    [
+      "nt09",
+      true,
+      "La factura y garantía de 5 años del aire acondicionado central están en el cajón derecho del mueble TV.",
+      "Anotado."
+    ],
+    [
+      "nt10",
+      true,
+      "Las medidas definitivas de la estantería del estudio son 180 cm de ancho por 210 cm de alto en roble natural.",
+      "Anotado 180x210."
+    ],
+    [
+      "nt11",
+      false,
+      "Cuéntame un chiste corto.",
+      "¿Por qué los programadores confunden Halloween y Navidad? Porque Oct 31 equivale a Dec 25."
+    ],
+    [
+      "nt12",
+      true,
+      "El próximo sábado a las 10 tengo revisión anual de retina en el centro oftalmológico; no conducir tras dilatación.",
+      "Anotado."
+    ],
+    [
+      "nt13",
+      true,
+      "Las hortensias del jardín requieren poda este fin de semana y sulfato de hierro para mantenerlas azules.",
+      "Anotado."
+    ],
+    [
+      "nt14",
+      true,
+      "Comida familiar el domingo a las 12 en el restaurante Vista Lago, presupuesto 3200 euros.",
+      "Anotado."
+    ],
+    [
+      "nt15",
+      false,
+      "¿Cuántos minutos se cuecen los espaguetis al dente?",
+      "Unos 8 a 10 minutos."
+    ],
+    [
+      "nt16",
+      true,
+      "Los filtros HEPA de repuesto para el purificador llegan mañana temprano a la taquilla puerta este.",
+      "Anotado."
+    ],
+    [
+      "nt17",
+      true,
+      "El cartucho prefiltro PP-300 de ósmosis inversa en la cocina toca cambiarlo este fin de semana.",
+      "Anotado PP-300."
+    ],
+    [
+      "nt18",
+      true,
+      "El contador del cargador eléctrico pasa a tarifa valle nocturna de 0.35 euros/kWh el día 1 del mes que viene.",
+      "Anotado."
+    ],
+    [
+      "nt19",
+      true,
+      "El afinador señor Zhou viene el próximo martes a las 16 por 480 euros.",
+      "Anotado 480."
+    ],
+    [
+      "nt20",
+      true,
+      "Junta del conducto de gases del calentador desgastada; parte técnico SR-9042 abierto para el miércoles.",
+      "Anotado SR-9042."
+    ],
+    [
+      "nt21",
+      true,
+      "Alfombra del salón dejada en tintorería PureCare, resguardo CL-618 para recoger en cinco días.",
+      "Anotado CL-618."
+    ],
+    [
+      "nt22",
+      true,
+      "Seguro médico familiar complementario renovado automáticamente por 5280 euros anuales.",
+      "Anotado 5280."
+    ]
+  ],
+  "m5_anchors": [
+    "3100",
+    "7.4",
+    "3600",
+    "350",
+    "180",
+    "SR-9042"
+  ],
+  "m5_superseded": "2600",
+  "m6_seeds": [
+    [
+      "cs1",
+      "yesterday",
+      "Ayer por la tarde el inversor solar Fronius Primo 5.0 mostró el código de error E-408; el electricista Martin viene el viernes.",
+      "Anotado E-408."
+    ],
+    [
+      "cs2",
+      "2days",
+      "Anteayer compré dos juegos de pastillas de freno Bosch BP-920 por 680 euros.",
+      "Anotado BP-920 680."
+    ],
+    [
+      "cs3",
+      "3days",
+      "Hace tres días elegimos dos discos Seagate IronWolf de 16TB para ampliar el NAS del estudio.",
+      "Anotado IronWolf."
+    ],
+    [
+      "cs4",
+      "last_week",
+      "La semana pasada NordicFoam cotizó 3400 euros para aislar el ático con lana mineral de 140mm.",
+      "Anotado 3400."
+    ],
+    [
+      "cs5",
+      "2weeks",
+      "Hace dos semanas Malta recibió el refuerzo antirrábico Nobivac en la clínica Oakwood.",
+      "Anotado vacuna."
+    ],
+    [
+      "cs6",
+      "last_month",
+      "El mes pasado mis análisis mostraron colesterol LDL alto en 4.3, revisión en tres meses.",
+      "Anotado LDL 4.3."
+    ],
+    [
+      "cs7",
+      "mid_m2",
+      "El deshollinador completó la inspección anual de la chimenea y emitió el certificado CH-771.",
+      "Anotado CH-771."
+    ],
+    [
+      "cs8",
+      "early_m1",
+      "A principios del mes pasado mantenimiento revisó el deshumidificador del sótano y cambió el condensador.",
+      "Anotado."
+    ]
+  ],
+  "m6_queries": [
+    [
+      "cq01",
+      "model",
+      "¿Qué código de error mostró ayer el inversor solar?",
+      "cs1"
+    ],
+    [
+      "cq02",
+      "model",
+      "¿Qué discos elegimos hace tres días para el NAS?",
+      "cs3"
+    ],
+    [
+      "cq03",
+      "model",
+      "¿Qué vacuna recibió nuestro perro hace dos semanas?",
+      "cs5"
+    ],
+    [
+      "cq04",
+      "model",
+      "{mid_m2_q}",
+      "cs7"
+    ],
+    [
+      "cq05",
+      "ambig",
+      "¿De qué gran presupuesto de aislamiento doméstico hablamos la semana pasada?",
+      "cs4"
+    ],
+    [
+      "cq06",
+      "ambig",
+      "¿Cuánto costó la compra de recambios del coche anteayer?",
+      "cs2"
+    ],
+    [
+      "cq07",
+      "ambig",
+      "¿Qué valor sanguíneo salió alto en mi último chequeo médico?",
+      "cs6"
+    ],
+    [
+      "cq08",
+      "fallback",
+      "ayer error inversor solar Fronius",
+      "cs1"
+    ],
+    [
+      "cq09",
+      "fallback",
+      "refuerzo antirrábico hace dos semanas",
+      "cs5"
+    ],
+    [
+      "cq10",
+      "fallback",
+      "hace tres días Seagate IronWolf NAS",
+      "cs3"
+    ],
+    [
+      "cq11",
+      "skip",
+      "Muéstrame la cámara del salón de ayer",
+      null
+    ],
+    [
+      "cq12",
+      "skip",
+      "¿Quién inventó la máquina de vapor?",
+      null
+    ]
+  ],
+  "mid_m2_tmpl": "¿Cuál era el certificado de la chimenea a mediados de {m}?",
+  "months": {
+    "1": "enero",
+    "2": "febrero",
+    "3": "marzo",
+    "4": "abril",
+    "5": "mayo",
+    "6": "junio",
+    "7": "julio",
+    "8": "agosto",
+    "9": "septiembre",
+    "10": "octubre",
+    "11": "noviembre",
+    "12": "diciembre"
+  }
+}

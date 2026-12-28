@@ -32,7 +32,14 @@ fn scope(agent_id: &str) -> Scope {
     }
 }
 
-fn msg(id: &str, turn: &str, ordinal: u32, role: Role, content: &str, final_message: bool) -> MessageInput {
+fn msg(
+    id: &str,
+    turn: &str,
+    ordinal: u32,
+    role: Role,
+    content: &str,
+    _final_message: bool,
+) -> MessageInput {
     MessageInput {
         message_id: id.into(),
         turn_id: turn.into(),
@@ -40,7 +47,6 @@ fn msg(id: &str, turn: &str, ordinal: u32, role: Role, content: &str, final_mess
         role,
         content: content.into(),
         lang: "zh-Hans".into(),
-        final_message,
     }
 }
 
@@ -50,7 +56,6 @@ async fn shared_category_can_be_reinserted_after_deleting_last_item_without_revi
     let s = scope(DEFAULT_PUBLIC_AGENT);
     let policy = Policy::defaults().unwrap();
 
-    // 1. Insert the only item in volume_preference (revision 0 -> 1).
     store
         .append(s.clone(), msg("u1", "t1", 0, Role::User, "以后默认音量不超过35", false))
         .await
@@ -65,7 +70,6 @@ async fn shared_category_can_be_reinserted_after_deleting_last_item_without_revi
     store.finish_job(job1, update1).await.unwrap();
     assert_eq!(store.shared(s.clone()).await.unwrap().len(), 1);
 
-    // 2. Delete that only item (revision 1 -> 2, shared_memories is now empty for volume_preference).
     store
         .append(s.clone(), msg("u2", "t2", 0, Role::User, "忘记默认音量设置", false))
         .await
@@ -78,10 +82,8 @@ async fn shared_category_can_be_reinserted_after_deleting_last_item_without_revi
     )
     .unwrap();
     store.finish_job(job2, update2).await.unwrap();
-    // External readers still see no phantom empty category.
     assert!(store.shared(s.clone()).await.unwrap().is_empty());
 
-    // 3. Re-insert into the emptied category: snapshot must carry revision=2 and commit cleanly.
     store
         .append(s.clone(), msg("u3", "t3", 0, Role::User, "以后默认音量不超过28", false))
         .await
@@ -126,7 +128,6 @@ async fn public_delete_ignores_non_empty_value_when_id_exists() {
         .await
         .unwrap();
     let job2 = store.claim_job_kind("memory").await.unwrap().unwrap();
-    // Model supplies non-empty value on delete; must be ignored as long as id exists.
     let update2 = admit_extraction(
         &job2,
         json!({"shared":[{"category":"device_aliases","operation":"delete","id":"c0","value":{"alias":"宝宝房","map":"次卧"},"evidence":"以后不要再记住宝宝房别名了"}]}),
@@ -143,7 +144,6 @@ async fn private_extraction_relaxes_evidence_user_check_text_length_delete_text_
     let s = scope("uclaw");
     let policy = Policy::defaults().unwrap();
 
-    // Turn 1: non-verbatim evidence, >4096B long text, invalid validity_date -> ""
     store
         .append(s.clone(), msg("u1", "t1", 0, Role::User, "记住我的长篇旅行清单与注意事项", false))
         .await
@@ -163,16 +163,20 @@ async fn private_extraction_relaxes_evidence_user_check_text_length_delete_text_
         &policy,
     )
     .unwrap();
-    assert!(update1.memory_extracted);
+    assert!(update1.private.is_some());
     let entry1 = &update1.private.as_ref().unwrap().entries[0];
     assert_eq!(entry1.validity_date, "");
     assert_eq!(entry1.text, long_text);
     let saved_id = entry1.id.clone();
     store.finish_job(job1, update1).await.unwrap();
 
-    // Turn 2: assistant-only evidence updating an existing entry (no private_update_requires_user_evidence)
     store
         .append(s.clone(), msg("a1", "t1", 1, Role::Assistant, "已为你补充记录雨伞和急救包", true))
+        .await
+        .unwrap();
+    assert!(store.claim_job_kind("memory").await.unwrap().is_none());
+    store
+        .append(s.clone(), msg("u1b", "t1b", 0, Role::User, "旅行清单加上雨伞和急救包", false))
         .await
         .unwrap();
     let job2 = store.claim_job_kind("memory").await.unwrap().unwrap();
@@ -182,7 +186,7 @@ async fn private_extraction_relaxes_evidence_user_check_text_length_delete_text_
             "operation":"update",
             "target_ids":[saved_id.clone()],
             "text": "用户旅行清单已更新：含雨伞和急救包",
-            "evidence": "已为你补充记录雨伞和急救包"
+            "evidence": "旅行清单加上雨伞和急救包"
         }]}),
         &policy,
     )
@@ -190,7 +194,6 @@ async fn private_extraction_relaxes_evidence_user_check_text_length_delete_text_
     assert_eq!(update2.private.as_ref().unwrap().entries[0].text, "用户旅行清单已更新：含雨伞和急救包");
     store.finish_job(job2, update2).await.unwrap();
 
-    // Turn 3: delete with non-empty `text` still succeeds as long as target_ids exist
     store
         .append(s.clone(), msg("u2", "t2", 0, Role::User, "忘记我的旅行清单", false))
         .await
@@ -217,7 +220,6 @@ async fn dream_skips_non_concise_merge_invalid_delete_and_advances_cursor_on_exh
     let store = Store::open(":memory:").await.unwrap();
     let s = scope("uclaw");
 
-    // Seed 5 changes so dream gets queued.
     for i in 0..DREAM_CHANGE_THRESHOLD {
         let turn = format!("t{i}");
         store
@@ -225,13 +227,7 @@ async fn dream_skips_non_concise_merge_invalid_delete_and_advances_cursor_on_exh
             .await
             .unwrap();
         let u_job = store.claim_job_kind("memory").await.unwrap().unwrap();
-        store.finish_job(u_job, MaintenanceUpdate::default()).await.unwrap();
-        store
-            .append(s.clone(), msg(&format!("a{i}"), &turn, 1, Role::Assistant, "好的", true))
-            .await
-            .unwrap();
-        let a_job = store.claim_job_kind("memory").await.unwrap().unwrap();
-        let mut snap = a_job.private.clone();
+        let mut snap = u_job.private.clone();
         snap.entries.push(MemoryEntry {
             id: format!("m_{i}"),
             text: format!("事实{i}"),
@@ -242,27 +238,32 @@ async fn dream_skips_non_concise_merge_invalid_delete_and_advances_cursor_on_exh
             updated_at_ms: 1000,
             last_accessed_at_ms: 1000,
             source_thread_id: s.thread_id.clone(),
-            source_turn_id: turn,
+            source_turn_id: turn.clone(),
             user_asserted: true,
             evidence: format!("记住事实编号{i}"),
             recall_triggers: vec![],
             usage: MemoryUsage::default(),
+            namespace: String::new(),
+            memory_key: String::new(),
+            row_revision: 1,
         });
         snap.changes_since_review += 1;
         store
             .finish_job(
-                a_job,
+                u_job,
                 MaintenanceUpdate {
                     private: Some(snap),
-                    memory_extracted: true,
                     ..Default::default()
                 },
             )
             .await
             .unwrap();
+        store
+            .append(s.clone(), msg(&format!("a{i}"), &turn, 1, Role::Assistant, "好的", true))
+            .await
+            .unwrap();
     }
 
-    // Claim the queued dream job and verify dream::apply skips non-concise merge & invalid deletes.
     let dream_job = store.claim_job_kind("dream").await.unwrap().unwrap();
     let applied = dream::apply(
         &dream_job,
@@ -283,7 +284,6 @@ async fn dream_skips_non_concise_merge_invalid_delete_and_advances_cursor_on_exh
     .unwrap();
     assert_eq!(applied.entries.len(), DREAM_CHANGE_THRESHOLD as usize);
 
-    // Exhaust the dream job 3 times -> skipped cleanly (no dead) AND dream_cursor advances + changes reset to 0!
     store.fail_job(dream_job.job, "invalid_model_output").await.unwrap();
     for attempt in 2..=3 {
         tokio::time::sleep(Duration::from_millis(1000 * (attempt - 1) + 50)).await;
@@ -319,13 +319,7 @@ async fn dream_config_toggle_disables_enqueue_and_claiming() {
             .await
             .unwrap();
         let u_job = store.claim_job_kind("memory").await.unwrap().unwrap();
-        store.finish_job(u_job, MaintenanceUpdate::default()).await.unwrap();
-        store
-            .append(s.clone(), msg(&format!("a{i}"), &turn, 1, Role::Assistant, "好", true))
-            .await
-            .unwrap();
-        let a_job = store.claim_job_kind("memory").await.unwrap().unwrap();
-        let mut snap = a_job.private.clone();
+        let mut snap = u_job.private.clone();
         snap.entries.push(MemoryEntry {
             id: format!("m_{i}"),
             text: format!("条目{i}"),
@@ -336,26 +330,31 @@ async fn dream_config_toggle_disables_enqueue_and_claiming() {
             updated_at_ms: 1000,
             last_accessed_at_ms: 1000,
             source_thread_id: s.thread_id.clone(),
-            source_turn_id: turn,
+            source_turn_id: turn.clone(),
             user_asserted: true,
             evidence: format!("记住条目{i}"),
             recall_triggers: vec![],
             usage: MemoryUsage::default(),
+            namespace: String::new(),
+            memory_key: String::new(),
+            row_revision: 1,
         });
         snap.changes_since_review += 1;
         store
             .finish_job(
-                a_job,
+                u_job,
                 MaintenanceUpdate {
                     private: Some(snap),
-                    memory_extracted: true,
                     ..Default::default()
                 },
             )
             .await
             .unwrap();
+        store
+            .append(s.clone(), msg(&format!("a{i}"), &turn, 1, Role::Assistant, "好", true))
+            .await
+            .unwrap();
     }
-    // No dream job should be enqueued or claimed when dream_enabled = false.
     assert!(store.claim_job_kind("dream").await.unwrap().is_none());
     assert!(store.claim_job().await.unwrap().is_none());
 }
@@ -396,6 +395,7 @@ async fn graceful_shutdown_releases_running_job_without_consuming_attempts() {
             poll_ms: 50,
             workers: 1,
             dream_enabled: true,
+            ..Default::default()
         },
         wake: Arc::new(Notify::new()),
     });
@@ -405,7 +405,6 @@ async fn graceful_shutdown_releases_running_job_without_consuming_attempts() {
     cancel.cancel();
     handle.await.unwrap();
 
-    // Job must be back in pending with attempts reset so next claim sees attempts == 1 (not 2).
     let reclaimed = store.claim_job_kind("memory").await.unwrap().unwrap();
     assert_eq!(reclaimed.job.attempts, 1);
 }
@@ -452,6 +451,9 @@ async fn model_semantic_retry_preserves_feedback_and_uses_semantic_prompt() {
         token_limits: TokenLimits::default(),
         slots: SlotRouting::default(),
         background_concurrency: None,
+        prompt_language: Default::default(),
+        prompt_version: Default::default(),
+        max_context_tokens: 4096,
     })
     .unwrap();
 
@@ -507,11 +509,9 @@ async fn wal_reader_pool_allows_concurrent_reads_while_writer_holds_transaction(
         .await
         .unwrap();
 
-    // Hold an exclusive SQLite write transaction externally (simulating a long writer lock).
     let ext = rusqlite::Connection::open(&path).unwrap();
     ext.execute_batch("BEGIN IMMEDIATE;").unwrap();
 
-    // All read operations on the WAL reader pool must complete immediately without blocking on the write lock!
     let (r1, r2, r3, r4) = tokio::join!(
         tokio::time::timeout(Duration::from_millis(500), store.readiness()),
         tokio::time::timeout(Duration::from_millis(500), store.recent(s.clone(), false, 5)),
@@ -532,4 +532,324 @@ async fn wal_reader_pool_allows_concurrent_reads_while_writer_holds_transaction(
     );
 
     ext.execute_batch("ROLLBACK;").unwrap();
+}
+
+#[test]
+fn public_missing_clarify_update_without_id_infers_id_and_downgrades_to_delete() {
+    use agent_session_service::shared::Operation;
+    let mut state = JobSnapshot {
+        job: Job {
+            id: 1,
+            scope: scope(DEFAULT_PUBLIC_AGENT),
+            turn_id: "t1".into(),
+            kind: "memory".into(),
+            message_seq: 1,
+            generation: 0,
+            attempts: 1,
+        },
+        turn: Turn {
+            turn_id: "t1".into(),
+            messages: vec![Message {
+                seq: 1,
+                created_at_ms: 1000,
+                memory_extracted: false,
+                input: MessageInput {
+                    message_id: "m1".into(),
+                    turn_id: "t1".into(),
+                    ordinal: 0,
+                    role: Role::User,
+                    content: "Désormais demande-moi d'abord avant d'allumer la lumière.".into(),
+                    lang: "fr".into(),
+                },
+            }],
+            completed_at_ms: 1000,
+        },
+        recent_turns: vec![],
+        shared: vec![SharedCategory {
+            category: "clarification_defaults".into(),
+            value: json!([{"id":"c0","command":"allume la lumière","clarify":"lampe du salon"}]),
+            revision: 1,
+            updated_at_ms: 500,
+        }],
+        private: MemorySnapshot::default(),
+        summary: Summary::default(),
+        dream: DreamDialoguePage::default(),
+    };
+    let policy = Policy::defaults().unwrap();
+    let update = agent_session_service::lifecycle::admit_extraction(
+        &state,
+        json!({"shared":[{"operation":"update","category":"clarification_defaults","id":"","value":{"command":"allume la lumière"},"evidence":"Désormais demande-moi d'abord avant d'allumer la lumière."}]}),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(update.shared.len(), 1);
+    assert_eq!(update.shared[0].operation, Operation::Delete);
+    assert_eq!(update.shared[0].id, "c0");
+
+    state.shared[0].category = "device_aliases".into();
+    state.shared[0].value = json!([{"id":"c0","alias":"veranda","map":"porch lamp"}]);
+    state.turn.messages[0].input.content = "Stop calling the porch lamp veranda.".into();
+    let del_alias = agent_session_service::lifecycle::admit_extraction(
+        &state,
+        json!({"shared":[{"operation":"update","category":"device_aliases","id":"","value":{"alias":"veranda"},"evidence":"Stop calling the porch lamp veranda."}]}),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(del_alias.shared.len(), 1);
+    assert_eq!(del_alias.shared[0].operation, Operation::Delete);
+    assert_eq!(del_alias.shared[0].id, "c0");
+}
+
+#[tokio::test]
+async fn dream_clips_excess_triggers_diagnoses_seq_and_salvages_final_attempt() {
+    let mut state = JobSnapshot {
+        job: Job {
+            id: 2,
+            scope: scope("uclaw"),
+            turn_id: "t2".into(),
+            kind: "dream".into(),
+            message_seq: 0,
+            generation: 0,
+            attempts: 1,
+        },
+        turn: Turn {
+            turn_id: "t2".into(),
+            messages: vec![],
+            completed_at_ms: 2000,
+        },
+        recent_turns: vec![],
+        shared: vec![],
+        private: MemorySnapshot {
+            entries: vec![
+                MemoryEntry {
+                    id: "m0".into(),
+                    text: "User trims fruit trees at the orchard".into(),
+                    kind: MemoryKind::Memory,
+                    created_at_ms: 1000,
+                    create_time: "2026/12/01".into(),
+                    validity_date: String::new(),
+                    updated_at_ms: 1000,
+                    last_accessed_at_ms: 1000,
+                    usage: MemoryUsage::default(),
+                    source_thread_id: "th".into(),
+                    source_turn_id: "t0".into(),
+                    evidence: "I trim fruit trees at the orchard".into(),
+                    user_asserted: true,
+                    recall_triggers: vec![],
+                    namespace: String::new(),
+                    memory_key: String::new(),
+                    row_revision: 1,
+                },
+                MemoryEntry {
+                    id: "m1".into(),
+                    text: "User brings own ladder to the orchard".into(),
+                    kind: MemoryKind::Memory,
+                    created_at_ms: 1100,
+                    create_time: "2026/12/01".into(),
+                    validity_date: String::new(),
+                    updated_at_ms: 1100,
+                    last_accessed_at_ms: 1100,
+                    usage: MemoryUsage::default(),
+                    source_thread_id: "th".into(),
+                    source_turn_id: "t1".into(),
+                    evidence: "I bring my own ladder to the orchard".into(),
+                    user_asserted: true,
+                    recall_triggers: vec![],
+                    namespace: String::new(),
+                    memory_key: String::new(),
+                    row_revision: 1,
+                },
+            ],
+            changes_since_review: 5,
+            revision: 1,
+            ..Default::default()
+        },
+        summary: Summary::default(),
+        dream: DreamDialoguePage {
+            after_seq: 0,
+            end_seq: 14,
+            through_seq: 14,
+            last_dream_at_ms: 0,
+            messages: vec![DreamDialogueMessage {
+                seq: 14,
+                thread_id: "th".into(),
+                turn_id: "t2".into(),
+                role: Role::User,
+                content: "I always bring my ladder when pruning orchard trees".into(),
+                created_at_ms: 1200,
+            }],
+        },
+    };
+    let clipped = agent_session_service::memory_stages::dream::apply(
+        &state,
+        json!({
+            "triggers":[{"id":"c0","recall_triggers":["用户","信息","t1","t2","t3","t4","t5","t6","t7","t8","t9"]}],
+            "merges":[],
+            "deletes":[]
+        }),
+        2000,
+    )
+    .unwrap();
+    assert_eq!(clipped.entries[0].recall_triggers.len(), RECALL_TRIGGER_ITEMS);
+    assert!(clipped.entries[0].recall_triggers.contains(&"用户".to_owned()));
+
+    struct SeqErrorModel {
+        inputs: Mutex<Vec<Value>>,
+    }
+    #[async_trait]
+    impl Model for SeqErrorModel {
+        async fn complete(&self, _task: &str, input: Value, _budget: Duration) -> Result<Value> {
+            let mut guard = self.inputs.lock().unwrap();
+            let call_idx = guard.len();
+            guard.push(input);
+            if call_idx == 0 {
+                Ok(json!({
+                    "triggers":[],
+                    "merges":[{"source_ids":["c0","14"],"text":"User trims orchard trees with own ladder","recall_triggers":["gardening"]}],
+                    "deletes":[]
+                }))
+            } else {
+                Ok(json!({
+                    "triggers":[{"id":"c0","recall_triggers":["gardening"]}],
+                    "merges":[{"source_ids":["c0","c1"],"text":"User trims orchard trees with own ladder","recall_triggers":["gardening"]}],
+                    "deletes":[]
+                }))
+            }
+        }
+    }
+    let model = SeqErrorModel {
+        inputs: Mutex::new(Vec::new()),
+    };
+    let updated = agent_session_service::memory_stages::dream::maintain_with_role(
+        &model,
+        &state,
+        tokio::time::Instant::now() + Duration::from_secs(5),
+        false,
+    )
+    .await
+    .unwrap();
+    let calls = model.inputs.lock().unwrap();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(
+        calls[1]["latest_rejection"]["error_code"],
+        "dialogue_seq_used_as_memory_id"
+    );
+    assert_eq!(calls[1]["latest_rejection"]["location"], "merges[0].source_ids[1]");
+    assert_eq!(updated.private.unwrap().entries.len(), 1);
+    state.dream.through_seq = 14;
+}
+
+#[tokio::test]
+async fn retry_bumps_temperature_and_strips_duplicate_original_output_on_wire() {
+    use http_body_util::{BodyExt, Full};
+    use hyper::{body::Bytes, server::conn::http1, service::service_fn, Request, Response};
+    use hyper_util::rt::TokioIo;
+    use tokio::net::UnixListener;
+
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("retry_temp.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let captured: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+    let captured_srv = captured.clone();
+
+    let server = tokio::spawn(async move {
+        for _ in 0..3 {
+            let (stream, _) = listener.accept().await.unwrap();
+            let io = TokioIo::new(stream);
+            let captured_req = captured_srv.clone();
+            let svc = service_fn(move |req: Request<hyper::body::Incoming>| {
+                let captured_req = captured_req.clone();
+                async move {
+                    let bytes = req.into_body().collect().await.unwrap().to_bytes();
+                    let parsed: Value = serde_json::from_slice(&bytes).unwrap();
+                    captured_req.lock().unwrap().push(parsed);
+                    let resp = json!({
+                        "choices": [{"message": {"content": "{\"private\":[]}"}, "finish_reason": "stop"}]
+                    });
+                    Ok::<_, hyper::Error>(Response::new(Full::new(Bytes::from(
+                        serde_json::to_vec(&resp).unwrap(),
+                    ))))
+                }
+            });
+            let _ = http1::Builder::new().serve_connection(io, svc).await;
+        }
+    });
+
+    let model = QwenModel::new(ModelConfig {
+        socket_path: socket,
+        endpoint: "/v1/chat/completions".into(),
+        model: "test-model".into(),
+        app_id: None,
+        openid_env: None,
+        max_response_bytes: 65536,
+        json_repair_retries: 0,
+        token_limits: TokenLimits::default(),
+        slots: SlotRouting::default(),
+        background_concurrency: None,
+        prompt_language: Default::default(),
+        prompt_version: agent_session_service::model::PromptVersion::V2,
+        max_context_tokens: 4096,
+    })
+    .unwrap();
+
+    let _ = model
+        .complete(
+            "extract_private_memory",
+            json!({"lang":"en"}),
+            Duration::from_secs(5),
+        )
+        .await
+        .unwrap();
+
+    let retry1 = json!({
+        "lang": "en",
+        "latest_rejection": {"original_error": "invalid_model_output", "original_output": {"private":[{"target_ids":["c99"]}]}, "attempt": 0},
+        "correction": "fix target_ids",
+        "_retry_messages": [
+            {"role": "user", "content": "{\"lang\":\"en\"}"},
+            {"role": "assistant", "content": "{\"private\":[{\"target_ids\":[\"c99\"]}]}"},
+            {"role": "user", "content": "{\"type\":\"model_output_correction\",\"diagnostic\":{\"original_error\":\"invalid_model_output\"}}"}
+        ]
+    });
+    let _ = model
+        .complete("extract_private_memory", retry1, Duration::from_secs(5))
+        .await
+        .unwrap();
+
+    let retry2 = json!({
+        "lang": "en",
+        "latest_rejection": {"original_error": "invalid_model_output", "original_output": {"private":[{"target_ids":["c88"]}]}, "attempt": 1},
+        "correction": "fix target_ids again",
+        "_retry_messages": [
+            {"role": "user", "content": "{\"lang\":\"en\"}"},
+            {"role": "assistant", "content": "{\"private\":[{\"target_ids\":[\"c99\"]}]}"},
+            {"role": "user", "content": "{\"type\":\"model_output_correction\"}"},
+            {"role": "assistant", "content": "{\"private\":[{\"target_ids\":[\"c88\"]}]}"},
+            {"role": "user", "content": "{\"type\":\"model_output_correction\"}"}
+        ]
+    });
+    let _ = model
+        .complete("extract_private_memory", retry2, Duration::from_secs(5))
+        .await
+        .unwrap();
+    server.await.unwrap();
+
+    let bodies = captured.lock().unwrap();
+    assert_eq!(bodies.len(), 3);
+    assert_eq!(bodies[0]["temperature"], json!(0));
+    assert_eq!(bodies[1]["temperature"], json!(0.15));
+    assert_eq!(bodies[2]["temperature"], json!(0.30));
+
+    let retry1_last: Value = serde_json::from_str(
+        bodies[1]["messages"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()["content"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(retry1_last["latest_rejection"].get("original_output").is_none());
+    assert!(retry1_last.get("diagnostic").is_none());
 }

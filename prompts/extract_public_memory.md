@@ -23,7 +23,7 @@
 | `clarification_defaults` | `{"command":"用户指令","clarify":"默认澄清结果"}` |
 | `media_preferences` | `{"music_like":[],"music_dislike":[],"video_like":[],"video_dislike":[]}` |
 | `volume_preference` | `{"defaultVolumeCap":"0到100的十进制字符串"}` |
-| `locale_preference` | `{"locale":"zh-Hans"或"en"或"de"}` |
+| `locale_preference` | `{"locale":"zh-Hans"或"en"或"de"或"it"或"fr"或"es"}` |
 | `reply_preferences` | `{"text":"用户明确提出的回复偏好"}` |
 
 ## Responsibilities
@@ -105,10 +105,20 @@
 
 ### 音乐、影视多条媒体偏好
 
+1. 新增
 消息：`以后歌曲推荐民谣，不要摇滚。`
 
 ```json
 {"shared":[{"operation":"insert","category":"media_preferences","value":{"music_like":["民谣"],"music_dislike":["摇滚"],"video_like":[],"video_dislike":[]},"id":"","evidence":"以后歌曲推荐民谣，不要摇滚"}]}
+```
+
+2. 修改
+已有：`[{"id":"c0","category":"media_preferences","value":{"music_like":["周杰伦"],"music_dislike":[],"video_like":[],"video_dislike":[]}}]`
+
+消息：`以后不要播放周杰伦的歌了`
+
+```json
+{"shared":[{"operation":"update","category":"media_preferences","value":{"music_like":[],"music_dislike":["周杰伦"],"video_like":[],"video_dislike":[]},"id":"c0","evidence":"以后不要播放周杰伦的歌了"}]}
 ```
 
 ### 音量偏好
@@ -129,10 +139,20 @@
 
 ### 回复文本偏好
 
+1. 新增
 消息：`以后回复我的内容需要简洁明了`
 
 ```json
 {"shared":[{"operation":"insert","category":"reply_preferences","value":{"text":"以后回复用户的内容需要简洁明了"},"id":"","evidence":"以后回复我的内容需要简洁明了"}]}
+```
+
+1. 修改
+已有：`[{"id":"c0","category":"reply_preferences","value":{"text":"以后回复用户的内容需要简洁明了"}}]`
+
+消息：`以后回复我的内容丰富具体一点`
+
+```json
+{"shared":[{"operation":"update","category":"reply_preferences","value":{"text":"以后回复用户的内容丰富具体一点"},"id":"","evidence":"以后回复我的内容丰富具体一点"}]}
 ```
 
 ### 不属于6类类别记忆或用户无明确要求 跳过

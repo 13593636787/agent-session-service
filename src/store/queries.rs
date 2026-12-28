@@ -5,7 +5,7 @@ pub(super) fn row_message(r: &rusqlite::Row<'_>) -> rusqlite::Result<Message> {
     let role: String = r.get(4)?;
     Ok(Message {
         seq: r.get(0)?,
-        memory_extracted: r.get(9)?,
+        memory_extracted: r.get(8)?,
         input: MessageInput {
             message_id: r.get(1)?,
             turn_id: r.get(2)?,
@@ -19,41 +19,37 @@ pub(super) fn row_message(r: &rusqlite::Row<'_>) -> rusqlite::Result<Message> {
             },
             content: r.get(5)?,
             lang: r.get(6)?,
-            final_message: r.get(7)?,
         },
-        created_at_ms: r.get(8)?,
+        created_at_ms: r.get(7)?,
     })
 }
-/// Assemble a turn ending at `tail_seq` (an assistant message), starting from the
-/// most recent preceding user message in the same `(owner, home, thread, agent)` scope.
-pub(super) fn turn_by_tail(c: &Connection, s: &Scope, tail_seq: i64) -> Result<Turn> {
-    let tail = c
+pub(super) fn turn_by_id(c: &Connection, s: &Scope, turn_id: &str) -> Result<Turn> {
+    turn_by_id_upto(c, s, turn_id, i64::MAX)
+}
+
+pub(super) fn turn_by_id_upto(
+    c: &Connection,
+    s: &Scope,
+    turn_id: &str,
+    max_seq: i64,
+) -> Result<Turn> {
+    let (completed_at_ms, last_final_seq): (i64, i64) = c
         .query_row(
-            "SELECT seq,message_id,turn_id,ordinal,role,content,lang,final_message,created_at_ms,memory_extracted
-             FROM private_messages
-             WHERE seq=?1 AND owner_id=?2 AND home_id=?3 AND thread_id=?4 AND agent_id=?5",
-            params![tail_seq, s.owner_id, s.home_id, s.thread_id, s.agent_id],
-            row_message,
+            "SELECT completed_at_ms, last_seq FROM turns
+             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
+               AND turn_id=?5 AND completed_at_ms IS NOT NULL",
+            params![s.owner_id, s.home_id, s.thread_id, s.agent_id, turn_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?
         .ok_or(Error::NotFound)?;
-    let head_seq: i64 = c
-        .query_row(
-            "SELECT seq FROM private_messages
-             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
-               AND seq<?5 AND role='user'
-             ORDER BY seq DESC LIMIT 1",
-            params![s.owner_id, s.home_id, s.thread_id, s.agent_id, tail_seq],
-            |r| r.get(0),
-        )
-        .optional()?
-        .unwrap_or(tail_seq);
+    let ceiling = max_seq.min(last_final_seq);
     let mut stmt = c.prepare(
-        "SELECT seq,message_id,turn_id,ordinal,role,content,lang,final_message,created_at_ms,memory_extracted
+        "SELECT seq,message_id,turn_id,ordinal,role,content,lang,created_at_ms,memory_extracted
          FROM private_messages
          WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
-           AND seq>=?5 AND seq<=?6
-         ORDER BY seq ASC",
+           AND turn_id=?5 AND seq<=?6
+         ORDER BY ordinal ASC, seq ASC",
     )?;
     let messages = stmt
         .query_map(
@@ -62,81 +58,25 @@ pub(super) fn turn_by_tail(c: &Connection, s: &Scope, tail_seq: i64) -> Result<T
                 s.home_id,
                 s.thread_id,
                 s.agent_id,
-                head_seq,
-                tail_seq
+                turn_id,
+                ceiling
             ],
             row_message,
         )?
         .collect::<std::result::Result<Vec<_>, _>>()?;
+    if messages.is_empty() {
+        return Err(Error::NotFound);
+    }
+    let effective_completed = if max_seq < last_final_seq {
+        messages.last().map_or(completed_at_ms, |m| m.created_at_ms)
+    } else {
+        completed_at_ms
+    };
     Ok(Turn {
-        turn_id: tail.input.turn_id,
-        completed_at_ms: tail.created_at_ms,
+        turn_id: turn_id.to_owned(),
+        completed_at_ms: effective_completed,
         messages,
     })
-}
-
-/// Resolve any message `(msg_seq, role)` to its completed `user -> [tool...] -> assistant`
-/// turn span `(head_seq, tail_seq, tail_created_at_ms)`, or `None` if no assistant reply exists yet.
-fn completed_turn_span_for_message(
-    c: &Connection,
-    s: &Scope,
-    msg_seq: i64,
-    role: &str,
-) -> Result<Option<(i64, i64, i64)>> {
-    let head_seq = if role == "user" {
-        Some(msg_seq)
-    } else {
-        c.query_row(
-            "SELECT seq FROM private_messages
-             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
-               AND seq<?5 AND role='user'
-             ORDER BY seq DESC LIMIT 1",
-            params![s.owner_id, s.home_id, s.thread_id, s.agent_id, msg_seq],
-            |r| r.get::<_, i64>(0),
-        )
-        .optional()?
-    };
-    let Some(head_seq) = head_seq else {
-        if role == "assistant" {
-            let created_at_ms: i64 = c.query_row(
-                "SELECT created_at_ms FROM private_messages WHERE seq=?1",
-                [msg_seq],
-                |r| r.get(0),
-            )?;
-            return Ok(Some((msg_seq, msg_seq, created_at_ms)));
-        }
-        return Ok(None);
-    };
-    let next_user_seq: Option<i64> = c
-        .query_row(
-            "SELECT seq FROM private_messages
-             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
-               AND seq>?5 AND role='user'
-             ORDER BY seq ASC LIMIT 1",
-            params![s.owner_id, s.home_id, s.thread_id, s.agent_id, head_seq],
-            |r| r.get(0),
-        )
-        .optional()?;
-    let tail: Option<(i64, i64)> = c
-        .query_row(
-            "SELECT seq, created_at_ms FROM private_messages
-             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
-               AND seq>?5 AND (?6 IS NULL OR seq<?6) AND role='assistant'
-             ORDER BY seq DESC LIMIT 1",
-            params![
-                s.owner_id,
-                s.home_id,
-                s.thread_id,
-                s.agent_id,
-                head_seq,
-                next_user_seq
-            ],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    Ok(tail
-        .filter(|(tail_seq, _)| msg_seq <= *tail_seq)
-        .map(|(tail_seq, created_at_ms)| (head_seq, tail_seq, created_at_ms)))
 }
 
 pub(super) fn recent(c: &Connection, s: &Scope, public: bool, limit: usize) -> Result<Vec<Turn>> {
@@ -152,44 +92,61 @@ pub(super) fn recent_before(
     if public {
         return public_recent(c, s, limit, before_seq);
     }
-    let mut stmt = c.prepare(
-        "SELECT seq FROM private_messages
-         WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
-           AND role='assistant' AND seq<?5
-         ORDER BY created_at_ms DESC, seq DESC",
-    )?;
-    let mut rows = stmt.query(params![
-        s.owner_id,
-        s.home_id,
-        s.thread_id,
-        s.agent_id,
-        before_seq
-    ])?;
-    let mut seen_heads = std::collections::BTreeSet::new();
-    let mut selected_tails = Vec::with_capacity(limit);
-    while let Some(row) = rows.next()? {
-        let tail_seq: i64 = row.get(0)?;
-        let head_seq: i64 = c
-            .query_row(
-                "SELECT seq FROM private_messages
-                 WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
-                   AND seq<?5 AND role='user'
-                 ORDER BY seq DESC LIMIT 1",
-                params![s.owner_id, s.home_id, s.thread_id, s.agent_id, tail_seq],
-                |r| r.get(0),
-            )
-            .optional()?
-            .unwrap_or(tail_seq);
-        if seen_heads.insert(head_seq) {
-            selected_tails.push(tail_seq);
-            if selected_tails.len() >= limit {
-                break;
+    if before_seq < i64::MAX {
+        let mut stmt = c.prepare(
+            "SELECT seq, turn_id FROM private_messages
+             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
+               AND role='assistant' AND +seq<?5
+             ORDER BY seq DESC",
+        )?;
+        let mut rows = stmt.query(params![
+            s.owner_id,
+            s.home_id,
+            s.thread_id,
+            s.agent_id,
+            before_seq
+        ])?;
+        let mut seen_turns = std::collections::HashSet::new();
+        let mut selected = Vec::with_capacity(limit);
+        while let Some(row) = rows.next()? {
+            let final_seq: i64 = row.get(0)?;
+            let turn_id: String = row.get(1)?;
+            if seen_turns.insert(turn_id.clone()) {
+                selected.push((turn_id, final_seq));
+                if selected.len() >= limit {
+                    break;
+                }
             }
         }
+        let mut turns = Vec::with_capacity(selected.len());
+        for (turn_id, final_seq) in selected.into_iter().rev() {
+            turns.push(turn_by_id_upto(c, s, &turn_id, final_seq)?);
+        }
+        return Ok(turns);
     }
-    let mut turns = Vec::with_capacity(selected_tails.len());
-    for tail_seq in selected_tails.into_iter().rev() {
-        turns.push(turn_by_tail(c, s, tail_seq)?);
+    let mut stmt = c.prepare(
+        "SELECT turn_id FROM turns
+         WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
+           AND completed_at_ms IS NOT NULL AND +last_seq<?5
+         ORDER BY last_seq DESC
+         LIMIT ?6",
+    )?;
+    let ids = stmt
+        .query_map(
+            params![
+                s.owner_id,
+                s.home_id,
+                s.thread_id,
+                s.agent_id,
+                before_seq,
+                limit as i64
+            ],
+            |r| r.get::<_, String>(0),
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut turns = Vec::with_capacity(ids.len());
+    for turn_id in ids.into_iter().rev() {
+        turns.push(turn_by_id(c, s, &turn_id)?);
     }
     Ok(turns)
 }
@@ -197,80 +154,96 @@ pub(super) fn recent_before(
 fn public_recent(c: &Connection, s: &Scope, limit: usize, before_seq: i64) -> Result<Vec<Turn>> {
     let mut stmt = c.prepare(
         "SELECT seq, turn_id, created_at_ms FROM public_messages
-         WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND role='assistant' AND +seq<?4
-         ORDER BY created_at_ms DESC, seq DESC",
+         WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3
+           AND role='assistant' AND +seq<?4
+         ORDER BY seq DESC",
     )?;
     let mut rows = stmt.query(params![s.owner_id, s.home_id, s.thread_id, before_seq])?;
-    let mut seen_heads = std::collections::BTreeSet::new();
+    let mut seen_turns = std::collections::HashSet::new();
     let mut selected = Vec::with_capacity(limit);
     while let Some(row) = rows.next()? {
-        let tail_seq: i64 = row.get(0)?;
+        let final_seq: i64 = row.get(0)?;
         let turn_id: String = row.get(1)?;
-        let created_at_ms: i64 = row.get(2)?;
-        let head_seq: i64 = c
-            .query_row(
-                "SELECT seq FROM public_messages
-                 WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND seq<?4 AND role='user'
-                 ORDER BY seq DESC LIMIT 1",
-                params![s.owner_id, s.home_id, s.thread_id, tail_seq],
-                |r| r.get(0),
-            )
-            .optional()?
-            .unwrap_or(tail_seq);
-        if seen_heads.insert(head_seq) {
-            selected.push((head_seq, tail_seq, turn_id, created_at_ms));
+        let completed_at_ms: i64 = row.get(2)?;
+        if seen_turns.insert(turn_id.clone()) {
+            selected.push((turn_id, final_seq, completed_at_ms));
             if selected.len() >= limit {
                 break;
             }
         }
     }
     let mut turns = Vec::with_capacity(selected.len());
-    for (head_seq, tail_seq, turn_id, completed_at_ms) in selected.into_iter().rev() {
+    for (turn_id, final_seq, completed_at_ms) in selected.into_iter().rev() {
         let mut msg_stmt = c.prepare(
-            "SELECT seq,message_id,turn_id,ordinal,role,content,lang,final_message,created_at_ms,0
+            "SELECT seq,message_id,turn_id,ordinal,role,content,lang,created_at_ms,0
              FROM public_messages
-             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND seq>=?4 AND seq<=?5
-             ORDER BY seq ASC",
+             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3
+               AND turn_id=?4 AND seq<=?5
+             ORDER BY ordinal ASC, seq ASC",
         )?;
         let messages = msg_stmt
             .query_map(
-                params![s.owner_id, s.home_id, s.thread_id, head_seq, tail_seq],
+                params![s.owner_id, s.home_id, s.thread_id, turn_id, final_seq],
                 row_message,
             )?
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        turns.push(Turn {
-            turn_id,
-            completed_at_ms,
-            messages,
-        });
+        if !messages.is_empty() {
+            turns.push(Turn {
+                turn_id,
+                completed_at_ms,
+                messages,
+            });
+        }
     }
     Ok(turns)
 }
 pub(super) fn summary(c: &Connection, s: &Scope) -> Result<Summary> {
     Ok(c.query_row("SELECT text,through_seq,revision,updated_at_ms,document_json FROM summaries WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",params![s.owner_id,s.home_id,s.thread_id],|r|Ok(Summary{text:r.get(0)?,through_seq:r.get(1)?,revision:r.get(2)?,updated_at_ms:r.get(3)?,document:serde_json::from_str(&r.get::<_,String>(4)?).map_err(|e|rusqlite::Error::FromSqlConversionFailure(4,rusqlite::types::Type::Text,Box::new(e)))?})).optional()?.unwrap_or_default())
 }
-pub(super) fn shared(c: &Connection, s: &Scope) -> Result<Vec<SharedCategory>> {
-    shared_inner(c, s, false)
+pub(super) fn shared_for_tier(
+    c: &Connection,
+    s: &Scope,
+    tier: SecurityTier,
+) -> Result<Vec<SharedCategory>> {
+    shared_inner(c, s, false, tier)
 }
 pub(super) fn shared_snapshot(c: &Connection, s: &Scope) -> Result<Vec<SharedCategory>> {
-    shared_inner(c, s, true)
+    shared_inner(c, s, true, SecurityTier::Verified)
 }
-fn shared_inner(c: &Connection, s: &Scope, include_empty: bool) -> Result<Vec<SharedCategory>> {
+fn shared_inner(
+    c: &Connection,
+    s: &Scope,
+    include_empty: bool,
+    tier: SecurityTier,
+) -> Result<Vec<SharedCategory>> {
+    let allow_user = i32::from(tier.allows_user_memories());
     let sql = if include_empty {
         "SELECT m.id,s.category,m.value_json,m.create_time,s.revision,s.updated_at_ms
          FROM shared_category_state s LEFT JOIN shared_memories m
-         ON m.owner_id=s.owner_id AND m.home_id=s.home_id AND m.category=s.category
-         WHERE s.owner_id=?1 AND s.home_id=?2 ORDER BY s.category,m.id"
+         ON m.owner_id=s.owner_id AND m.home_id=s.home_id AND m.category=s.category AND m.deleted_at_ms IS NULL
+         WHERE s.home_id=?2 AND (
+           (s.owner_id=?3 AND s.category IN ('device_aliases','clarification_defaults'))
+           OR (?4=1 AND s.owner_id=?1 AND s.category IN ('media_preferences','volume_preference','locale_preference','reply_preferences'))
+         )
+         ORDER BY s.category, m.create_time ASC, m.updated_at_ms ASC,
+                  CASE WHEN m.id GLOB 'c[0-9]*' THEN CAST(substr(m.id,2) AS INTEGER) ELSE 0 END ASC,
+                  m.id ASC"
     } else {
         "SELECT m.id,m.category,m.value_json,m.create_time,s.revision,s.updated_at_ms
          FROM shared_memories m JOIN shared_category_state s
          ON s.owner_id=m.owner_id AND s.home_id=m.home_id AND s.category=m.category
-         WHERE m.owner_id=?1 AND m.home_id=?2 ORDER BY m.category,m.id"
+         WHERE m.home_id=?2 AND m.deleted_at_ms IS NULL AND (
+           (m.owner_id=?3 AND m.scope_type='home' AND m.category IN ('device_aliases','clarification_defaults'))
+           OR (?4=1 AND m.owner_id=?1 AND m.scope_type='user' AND m.category IN ('media_preferences','volume_preference','locale_preference','reply_preferences'))
+         )
+         ORDER BY m.category, m.create_time ASC, m.updated_at_ms ASC,
+                  CASE WHEN m.id GLOB 'c[0-9]*' THEN CAST(substr(m.id,2) AS INTEGER) ELSE 0 END ASC,
+                  m.id ASC"
     };
     let mut stmt = c.prepare(sql)?;
     let mut grouped: std::collections::BTreeMap<String, (Vec<Value>, i64, i64)> =
         std::collections::BTreeMap::new();
-    let rows = stmt.query_map(params![s.owner_id, s.home_id], |r| {
+    let rows = stmt.query_map(params![s.owner_id, s.home_id, HOME_SHARED_OWNER, allow_user], |r| {
         Ok((
             r.get::<_, Option<String>>(0)?,
             r.get::<_, String>(1)?,
@@ -306,45 +279,348 @@ fn shared_inner(c: &Connection, s: &Scope, include_empty: bool) -> Result<Vec<Sh
         })
         .collect()
 }
-pub(super) fn private(c: &Connection, s: &Scope) -> Result<MemorySnapshot> {
-    let (revision,changes)=c.query_row("SELECT revision,changes FROM private_state WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",params![s.owner_id,s.home_id,s.agent_id],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,u32>(1)?))).optional()?.unwrap_or((0,0));
-    let mut stmt=c.prepare("SELECT id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 ORDER BY id")?;
-    let entries = stmt
+pub(super) fn private_revision(c: &Connection, s: &Scope) -> Result<i64> {
+    Ok(c.query_row(
+        "SELECT revision FROM private_state WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
+        params![s.owner_id, s.home_id, s.agent_id],
+        |r| r.get(0),
+    )
+    .optional()?
+    .unwrap_or(0))
+}
+pub(super) const PRIVATE_FULL_LOAD_THRESHOLD: usize = 256;
+const PRIVATE_SELECT_COLS: &str = "id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json,namespace,memory_key,row_revision";
+
+fn row_private_entry_at(r: &rusqlite::Row<'_>, offset: usize) -> rusqlite::Result<MemoryEntry> {
+    Ok(MemoryEntry {
+        id: r.get(offset)?,
+        text: r.get(offset + 1)?,
+        kind: MemoryKind::Memory,
+        created_at_ms: r.get(offset + 3)?,
+        create_time: r.get(offset + 4)?,
+        validity_date: r.get(offset + 5)?,
+        updated_at_ms: r.get(offset + 6)?,
+        last_accessed_at_ms: r.get(offset + 7)?,
+        source_thread_id: r.get(offset + 8)?,
+        source_turn_id: r.get(offset + 9)?,
+        user_asserted: r.get(offset + 10)?,
+        evidence: r.get(offset + 11)?,
+        recall_triggers: serde_json::from_str(&r.get::<_, String>(offset + 12)?).map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(
+                offset + 12,
+                rusqlite::types::Type::Text,
+                Box::new(e),
+            )
+        })?,
+        usage: serde_json::from_str(&r.get::<_, String>(offset + 13)?).map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(
+                offset + 13,
+                rusqlite::types::Type::Text,
+                Box::new(e),
+            )
+        })?,
+        namespace: r.get(offset + 14)?,
+        memory_key: r.get(offset + 15)?,
+        row_revision: r.get(offset + 16)?,
+    })
+}
+
+pub(super) fn private_state_meta(c: &Connection, s: &Scope) -> Result<(i64, u32)> {
+    Ok(c.query_row(
+        "SELECT revision,changes FROM private_state WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
+        params![s.owner_id, s.home_id, s.agent_id],
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, u32>(1)?)),
+    )
+    .optional()?
+    .unwrap_or((0, 0)))
+}
+
+pub(super) fn private_count(c: &Connection, s: &Scope) -> Result<usize> {
+    let cnt: i64 = c.query_row(
+        "SELECT count(*) FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
+        params![s.owner_id, s.home_id, s.agent_id],
+        |r| r.get(0),
+    )?;
+    Ok(cnt.max(0) as usize)
+}
+
+pub(super) type PrivateRowsWithMeta = (i64, u32, Vec<(i64, MemoryEntry)>);
+
+pub(super) fn private_with_rowids(c: &Connection, s: &Scope) -> Result<PrivateRowsWithMeta> {
+    let (revision, changes) = private_state_meta(c, s)?;
+    let sql = format!(
+        "SELECT rowid,{PRIVATE_SELECT_COLS} FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 ORDER BY id"
+    );
+    let mut stmt = c.prepare(&sql)?;
+    let rows = stmt
         .query_map(params![s.owner_id, s.home_id, s.agent_id], |r| {
-            Ok(MemoryEntry {
-                id: r.get(0)?,
-                text: r.get(1)?,
-                kind: MemoryKind::Memory,
-                created_at_ms: r.get(3)?,
-                create_time: r.get(4)?,
-                validity_date: r.get(5)?,
-                updated_at_ms: r.get(6)?,
-                last_accessed_at_ms: r.get(7)?,
-                source_thread_id: r.get(8)?,
-                source_turn_id: r.get(9)?,
-                user_asserted: r.get(10)?,
-                evidence: r.get(11)?,
-                recall_triggers: serde_json::from_str(&r.get::<_, String>(12)?).map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        12,
-                        rusqlite::types::Type::Text,
-                        Box::new(e),
-                    )
-                })?,
-                usage: serde_json::from_str(&r.get::<_, String>(13)?).map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        13,
-                        rusqlite::types::Type::Text,
-                        Box::new(e),
-                    )
-                })?,
-            })
+            Ok((r.get::<_, i64>(0)?, row_private_entry_at(r, 1)?))
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok((revision, changes, rows))
+}
+
+pub(super) fn private_by_ids(c: &Connection, s: &Scope, ids: &[&str]) -> Result<Vec<(i64, MemoryEntry)>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::with_capacity(ids.len());
+    for chunk in ids.chunks(200) {
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 4))
+            .collect::<Vec<_>>()
+            .join(",");
+        let sql = format!(
+            "SELECT rowid,{PRIVATE_SELECT_COLS} FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND id IN ({placeholders})"
+        );
+        let mut values: Vec<rusqlite::types::Value> = Vec::with_capacity(chunk.len() + 3);
+        values.push(s.owner_id.clone().into());
+        values.push(s.home_id.clone().into());
+        values.push(s.agent_id.clone().into());
+        for id in chunk {
+            values.push((*id).to_owned().into());
+        }
+        let mut stmt = c.prepare(&sql)?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(values), |r| {
+                Ok((r.get::<_, i64>(0)?, row_private_entry_at(r, 1)?))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        out.extend(rows);
+    }
+    Ok(out)
+}
+
+pub(super) fn private(c: &Connection, s: &Scope) -> Result<MemorySnapshot> {
+    let (revision, changes) = private_state_meta(c, s)?;
+    let sql = format!(
+        "SELECT {PRIVATE_SELECT_COLS} FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 ORDER BY id"
+    );
+    let mut stmt = c.prepare(&sql)?;
+    let entries = stmt
+        .query_map(params![s.owner_id, s.home_id, s.agent_id], |r| {
+            row_private_entry_at(r, 0)
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let total_entries = entries.len();
     Ok(MemorySnapshot {
         revision,
         changes_since_review: changes,
         entries,
+        partial: false,
+        total_entries,
+    })
+}
+
+fn push_unique_entries(
+    dest: &mut Vec<MemoryEntry>,
+    seen: &mut std::collections::HashSet<String>,
+    items: Vec<MemoryEntry>,
+) {
+    for item in items {
+        if seen.insert(item.id.clone()) {
+            dest.push(item);
+        }
+    }
+}
+
+fn query_private_fts(
+    c: &Connection,
+    s: &Scope,
+    today_ymd: &str,
+    queries: &[&str],
+    lang: Option<crate::lang::Lang>,
+    limit: usize,
+) -> Result<Vec<MemoryEntry>> {
+    let Some(match_expr) =
+        fts::build_private_memory_match_query(&s.owner_id, &s.home_id, &s.agent_id, queries, lang)
+    else {
+        return Ok(Vec::new());
+    };
+    let sql = "SELECT pm.id,pm.text,pm.kind,pm.created_at_ms,pm.create_time,pm.validity_date,pm.updated_at_ms,pm.last_accessed_at_ms,pm.source_thread_id,pm.source_turn_id,pm.user_asserted,pm.evidence,pm.recall_triggers_json,pm.usage_json,pm.namespace,pm.memory_key,pm.row_revision
+         FROM private_memories_fts
+         JOIN private_memories pm ON pm.rowid = private_memories_fts.rowid
+         WHERE private_memories_fts MATCH ?1
+           AND pm.owner_id=?2 AND pm.home_id=?3 AND pm.agent_id=?4
+           AND (pm.validity_date = '' OR pm.validity_date >= ?5)
+         ORDER BY bm25(private_memories_fts, 0.0, 0.75, 0.45, 0.45) ASC, pm.last_accessed_at_ms DESC
+         LIMIT ?6";
+    let mut stmt = c.prepare(sql)?;
+    let rows = stmt
+        .query_map(
+            params![match_expr, s.owner_id, s.home_id, s.agent_id, today_ymd, limit as i64],
+            |r| row_private_entry_at(r, 0),
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+fn query_private_ordered(
+    c: &Connection,
+    s: &Scope,
+    today_ymd: &str,
+    order_sql: &str,
+    extra_where: &str,
+    limit: usize,
+) -> Result<Vec<MemoryEntry>> {
+    let sql = format!(
+        "SELECT {PRIVATE_SELECT_COLS} FROM private_memories
+         WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3
+           AND (validity_date = '' OR validity_date >= ?4){extra_where}
+         ORDER BY {order_sql}
+         LIMIT ?5"
+    );
+    let mut stmt = c.prepare(&sql)?;
+    let rows = stmt
+        .query_map(
+            params![s.owner_id, s.home_id, s.agent_id, today_ymd, limit as i64],
+            |r| row_private_entry_at(r, 0),
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+pub(super) fn private_recall_candidates(
+    c: &Connection,
+    s: &Scope,
+    today_ymd: &str,
+    queries: &[&str],
+    lang: Option<crate::lang::Lang>,
+) -> Result<MemorySnapshot> {
+    let total = private_count(c, s)?;
+    if total <= PRIVATE_FULL_LOAD_THRESHOLD {
+        return private(c, s);
+    }
+    let (revision, changes) = private_state_meta(c, s)?;
+    let mut entries = Vec::with_capacity(320);
+    let mut seen = std::collections::HashSet::with_capacity(320);
+    push_unique_entries(&mut entries, &mut seen, query_private_fts(c, s, today_ymd, queries, lang, 256)?);
+    push_unique_entries(
+        &mut entries,
+        &mut seen,
+        query_private_ordered(c, s, today_ymd, "last_accessed_at_ms DESC, id ASC", "", 32)?,
+    );
+    push_unique_entries(
+        &mut entries,
+        &mut seen,
+        query_private_ordered(c, s, today_ymd, "updated_at_ms DESC, id ASC", "", 32)?,
+    );
+    entries.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(MemorySnapshot {
+        revision,
+        changes_since_review: changes,
+        entries,
+        partial: true,
+        total_entries: total,
+    })
+}
+
+pub(super) fn private_candidates_for_extract(
+    c: &Connection,
+    s: &Scope,
+    today_ymd: &str,
+    user_texts: &[&str],
+    lang: Option<crate::lang::Lang>,
+) -> Result<MemorySnapshot> {
+    let total = private_count(c, s)?;
+    if total <= PRIVATE_FULL_LOAD_THRESHOLD {
+        return private(c, s);
+    }
+    let (revision, changes) = private_state_meta(c, s)?;
+    let mut entries = Vec::with_capacity(256);
+    let mut seen = std::collections::HashSet::with_capacity(256);
+    push_unique_entries(&mut entries, &mut seen, query_private_fts(c, s, today_ymd, user_texts, lang, 180)?);
+    push_unique_entries(
+        &mut entries,
+        &mut seen,
+        query_private_ordered(c, s, today_ymd, "updated_at_ms DESC, id ASC", "", 32)?,
+    );
+    push_unique_entries(
+        &mut entries,
+        &mut seen,
+        query_private_ordered(c, s, today_ymd, "last_accessed_at_ms DESC, id ASC", "", 32)?,
+    );
+    entries.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(MemorySnapshot {
+        revision,
+        changes_since_review: changes,
+        entries,
+        partial: true,
+        total_entries: total,
+    })
+}
+
+pub(super) fn private_candidates_for_dream(
+    c: &Connection,
+    s: &Scope,
+    today_ymd: &str,
+    dialogue_texts: &[&str],
+    last_dream_at_ms: i64,
+    lang: Option<crate::lang::Lang>,
+) -> Result<MemorySnapshot> {
+    let total = private_count(c, s)?;
+    if total <= PRIVATE_FULL_LOAD_THRESHOLD {
+        return private(c, s);
+    }
+    let (revision, changes) = private_state_meta(c, s)?;
+    let mut entries = Vec::with_capacity(264);
+    let mut seen = std::collections::HashSet::with_capacity(264);
+    let changed = if last_dream_at_ms > 0 {
+        let sql = format!(
+            "SELECT {PRIVATE_SELECT_COLS} FROM private_memories
+             WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3
+               AND (validity_date = '' OR validity_date >= ?4)
+               AND updated_at_ms > ?5
+             ORDER BY updated_at_ms DESC, id ASC
+             LIMIT 40"
+        );
+        let mut stmt = c.prepare(&sql)?;
+        let out = stmt
+            .query_map(
+                params![s.owner_id, s.home_id, s.agent_id, today_ymd, last_dream_at_ms],
+                |r| row_private_entry_at(r, 0),
+            )?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if out.is_empty() {
+            query_private_ordered(c, s, today_ymd, "updated_at_ms DESC, id ASC", "", 40)?
+        } else {
+            out
+        }
+    } else {
+        query_private_ordered(c, s, today_ymd, "updated_at_ms DESC, id ASC", "", 40)?
+    };
+    let mut query_buf: Vec<String> = Vec::with_capacity(changed.len() * 2 + dialogue_texts.len());
+    for item in &changed {
+        query_buf.push(item.text.clone());
+        if !item.recall_triggers.is_empty() {
+            query_buf.push(item.recall_triggers.join(" "));
+        }
+    }
+    for text in dialogue_texts {
+        if !text.trim().is_empty() {
+            query_buf.push((*text).to_owned());
+        }
+    }
+    push_unique_entries(&mut entries, &mut seen, changed);
+    let qrefs: Vec<&str> = query_buf.iter().map(String::as_str).collect();
+    push_unique_entries(&mut entries, &mut seen, query_private_fts(c, s, today_ymd, &qrefs, lang, 160)?);
+    push_unique_entries(
+        &mut entries,
+        &mut seen,
+        query_private_ordered(c, s, today_ymd, "updated_at_ms ASC, id ASC", "", 40)?,
+    );
+    push_unique_entries(
+        &mut entries,
+        &mut seen,
+        query_private_ordered(c, s, today_ymd, "updated_at_ms DESC, id ASC", " AND recall_triggers_json = '[]'", 24)?,
+    );
+    entries.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(MemorySnapshot {
+        revision,
+        changes_since_review: changes,
+        entries,
+        partial: true,
+        total_entries: total,
     })
 }
 pub(super) fn search(
@@ -354,14 +630,16 @@ pub(super) fn search(
     until: Option<i64>,
     keywords: &[String],
     limit: usize,
+    lang: Option<crate::lang::Lang>,
 ) -> Result<Vec<Message>> {
     let groups = keywords.iter().map(|k| vec![k.clone()]).collect::<Vec<_>>();
-    let fts_match = fts::build_match_query(s, &groups);
+    let fts_match = fts::build_match_query(s, &groups, lang);
+    let used_fts = fts_match.is_some();
     let mut sql = String::new();
     let mut values: Vec<rusqlite::types::Value> = Vec::new();
     if let Some(match_expr) = fts_match {
         sql.push_str(
-            "SELECT m.seq,m.message_id,m.turn_id,m.ordinal,m.role,m.content,m.lang,m.final_message,m.created_at_ms,m.memory_extracted
+            "SELECT m.seq,m.message_id,m.turn_id,m.ordinal,m.role,m.content,m.lang,m.created_at_ms,m.memory_extracted
              FROM private_messages_fts f
              CROSS JOIN private_messages m ON m.seq=f.rowid
              WHERE private_messages_fts MATCH ? AND m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=?",
@@ -369,7 +647,7 @@ pub(super) fn search(
         values.push(match_expr.into());
     } else {
         sql.push_str(
-            "SELECT m.seq,m.message_id,m.turn_id,m.ordinal,m.role,m.content,m.lang,m.final_message,m.created_at_ms,m.memory_extracted
+            "SELECT m.seq,m.message_id,m.turn_id,m.ordinal,m.role,m.content,m.lang,m.created_at_ms,m.memory_extracted
              FROM private_messages m
              WHERE m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=?",
         );
@@ -386,14 +664,16 @@ pub(super) fn search(
         sql.push_str(" AND m.created_at_ms<?");
         values.push(end.into());
     }
-    if !keywords.is_empty() {
+    if !keywords.is_empty()
+        && (!used_fts || keywords.iter().all(|k| crate::text_norm::contains_cjk(k)))
+    {
         sql.push_str(" AND (");
         for (i, key) in keywords.iter().enumerate() {
             if i > 0 {
                 sql.push_str(" OR ");
             }
             sql.push_str("instr(m.content_folded,?)>0");
-            values.push(key.to_lowercase().into());
+            values.push(crate::text_norm::fold_for_search(key).into());
         }
         sql.push(')');
     }
@@ -440,28 +720,32 @@ pub(super) fn search_turns(
     ranges: &[(Option<i64>, Option<i64>)],
     keywords: &[Vec<String>],
     limit: usize,
+    lang: Option<crate::lang::Lang>,
 ) -> Result<Vec<Turn>> {
     if keywords.is_empty() && ranges.iter().any(|(a, b)| a.is_none() && b.is_none()) {
         let mut turns = recent_before(c, s, false, limit, i64::MAX)?;
         turns.reverse();
         return Ok(turns);
     }
-    let fts_match = fts::build_match_query(s, keywords);
+    let fts_match = fts::build_match_query(s, keywords, lang);
+    let used_fts = fts_match.is_some();
     let mut sql = String::new();
     let mut values: Vec<rusqlite::types::Value> = Vec::new();
     if let Some(match_expr) = fts_match {
         sql.push_str(
-            "SELECT m.seq, m.role
+            "SELECT m.turn_id, t.completed_at_ms, t.last_seq
              FROM private_messages_fts f
              CROSS JOIN private_messages m ON m.seq=f.rowid
-             WHERE private_messages_fts MATCH ? AND m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND (",
+             JOIN turns t ON (t.owner_id=m.owner_id AND t.home_id=m.home_id AND t.thread_id=m.thread_id AND t.agent_id=m.agent_id AND t.turn_id=m.turn_id)
+             WHERE private_messages_fts MATCH ? AND m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND t.completed_at_ms IS NOT NULL AND m.seq<=t.last_seq AND (",
         );
         values.push(match_expr.into());
     } else {
         sql.push_str(
-            "SELECT m.seq, m.role
+            "SELECT m.turn_id, t.completed_at_ms, t.last_seq
              FROM private_messages m
-             WHERE m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND (",
+             JOIN turns t ON (t.owner_id=m.owner_id AND t.home_id=m.home_id AND t.thread_id=m.thread_id AND t.agent_id=m.agent_id AND t.turn_id=m.turn_id)
+             WHERE m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND t.completed_at_ms IS NOT NULL AND m.seq<=t.last_seq AND (",
         );
     }
     values.push(s.owner_id.clone().into());
@@ -470,19 +754,60 @@ pub(super) fn search_turns(
     values.push(s.agent_id.clone().into());
     append_range_filter(&mut sql, &mut values, ranges);
     sql.push(')');
-    if !keywords.is_empty() {
+    let apply_instr = !keywords.is_empty()
+        && (!used_fts
+            || keywords
+                .iter()
+                .all(|group| group.iter().any(|term| crate::text_norm::contains_cjk(term))));
+    if apply_instr {
         sql.push_str(" AND (");
         for (i, k) in keywords.iter().enumerate() {
             if i > 0 {
                 sql.push_str(" OR ");
             }
             sql.push('(');
-            for (index, term) in k.iter().enumerate() {
-                if index > 0 {
+            let mut emitted = 0usize;
+            for term in k {
+                if used_fts {
+                    if !crate::text_norm::contains_cjk(term) {
+                        continue;
+                    }
+                    let folded = crate::text_norm::fold_for_search(term);
+                    let mut cjk_runs: Vec<String> = Vec::new();
+                    let mut run = String::new();
+                    for ch in folded.chars() {
+                        if crate::text_norm::is_cjk_char(ch) {
+                            run.push(ch);
+                        } else if !run.is_empty() {
+                            if run.chars().count() >= 2 {
+                                cjk_runs.push(std::mem::take(&mut run));
+                            } else {
+                                run.clear();
+                            }
+                        }
+                    }
+                    if run.chars().count() >= 2 {
+                        cjk_runs.push(run);
+                    }
+                    for sub in cjk_runs {
+                        if emitted > 0 {
+                            sql.push_str(" AND ");
+                        }
+                        sql.push_str("instr(m.content_folded,?)>0");
+                        values.push(sub.into());
+                        emitted += 1;
+                    }
+                    continue;
+                }
+                if emitted > 0 {
                     sql.push_str(" AND ");
                 }
                 sql.push_str("instr(m.content_folded,?)>0");
-                values.push(term.to_lowercase().into());
+                values.push(crate::text_norm::fold_for_search(term).into());
+                emitted += 1;
+            }
+            if emitted == 0 {
+                sql.push_str("1=1");
             }
             sql.push(')');
         }
@@ -491,59 +816,61 @@ pub(super) fn search_turns(
     let candidate_limit = limit.saturating_mul(16).clamp(256, 1024) as i64;
     sql.push_str(" ORDER BY m.created_at_ms DESC,m.seq DESC LIMIT ?");
     values.push(candidate_limit.into());
-    let mut stmt = c.prepare(&sql)?;
+    collect_turns_from_sql(c, s, &sql, values, limit)
+}
+
+fn collect_turns_from_sql(
+    c: &Connection,
+    s: &Scope,
+    sql: &str,
+    values: Vec<rusqlite::types::Value>,
+    limit: usize,
+) -> Result<Vec<Turn>> {
+    let mut stmt = c.prepare(sql)?;
     let mut rows = stmt.query(rusqlite::params_from_iter(values))?;
-    let mut seen_tails = std::collections::BTreeMap::<i64, i64>::new();
-    let mut seen_spans = Vec::<(i64, i64)>::with_capacity(limit);
+    let mut seen_turns = std::collections::BTreeMap::<String, (i64, i64)>::new();
     while let Some(row) = rows.next()? {
-        let msg_seq: i64 = row.get(0)?;
-        if seen_spans
-            .iter()
-            .any(|&(head, tail)| msg_seq >= head && msg_seq <= tail)
-        {
+        let turn_id: String = row.get(0)?;
+        if seen_turns.contains_key(&turn_id) {
             continue;
         }
-        let role: String = row.get(1)?;
-        if let Some((head_seq, tail_seq, tail_created_at_ms)) =
-            completed_turn_span_for_message(c, s, msg_seq, &role)?
-        {
-            if seen_tails.insert(tail_seq, tail_created_at_ms).is_none() {
-                seen_spans.push((head_seq, tail_seq));
-                if seen_tails.len() >= limit {
-                    break;
-                }
-            }
+        let completed_at_ms: i64 = row.get(1)?;
+        let last_seq: i64 = row.get(2)?;
+        seen_turns.insert(turn_id, (completed_at_ms, last_seq));
+        if seen_turns.len() >= limit {
+            break;
         }
     }
     drop(rows);
     drop(stmt);
-    let mut ordered = seen_tails.into_iter().collect::<Vec<_>>();
-    ordered.sort_by(|(seq_a, ts_a), (seq_b, ts_b)| ts_b.cmp(ts_a).then_with(|| seq_b.cmp(seq_a)));
+    let mut ordered = seen_turns.into_iter().collect::<Vec<_>>();
+    ordered.sort_by(|(_, (ts_a, seq_a)), (_, (ts_b, seq_b))| {
+        ts_b.cmp(ts_a).then_with(|| seq_b.cmp(seq_a))
+    });
     ordered
         .into_iter()
         .take(limit)
-        .map(|(tail_seq, _)| turn_by_tail(c, s, tail_seq))
+        .map(|(turn_id, _)| turn_by_id(c, s, &turn_id))
         .collect()
 }
 
-/// Fallback private-context search using SQLite FTS5 + built-in `bm25()` ranking
-/// over query bigrams within optional absolute time ranges, returning completed
-/// `user -> [tool...] -> assistant` turns ordered by BM25 relevance (best first).
 pub(super) fn search_turns_fts_bm25(
     c: &Connection,
     s: &Scope,
     ranges: &[(Option<i64>, Option<i64>)],
     terms: &[String],
     limit: usize,
+    lang: Option<crate::lang::Lang>,
 ) -> Result<Vec<Turn>> {
     let has_date_bounds = ranges.iter().any(|(a, b)| a.is_some() || b.is_some());
-    if let Some(match_expr) = fts::build_fallback_match_query(s, terms) {
+    if let Some(match_expr) = fts::build_fallback_match_query(s, terms, lang) {
         let candidate_limit = limit.saturating_mul(8).clamp(256, 1024) as i64;
         let mut sql = String::from(
-            "SELECT m.seq, m.role, bm25(private_messages_fts, 0.0, 1.0) AS rank_score
+            "SELECT m.turn_id, t.completed_at_ms, t.last_seq, bm25(private_messages_fts, 0.0, 1.0) AS rank_score
              FROM private_messages_fts
              CROSS JOIN private_messages m ON m.seq=private_messages_fts.rowid
-             WHERE private_messages_fts MATCH ? AND m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND (",
+             JOIN turns t ON (t.owner_id=m.owner_id AND t.home_id=m.home_id AND t.thread_id=m.thread_id AND t.agent_id=m.agent_id AND t.turn_id=m.turn_id)
+             WHERE private_messages_fts MATCH ? AND m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND t.completed_at_ms IS NOT NULL AND m.seq<=t.last_seq AND (",
         );
         let mut values: Vec<rusqlite::types::Value> = vec![
             match_expr.into(),
@@ -557,54 +884,44 @@ pub(super) fn search_turns_fts_bm25(
         values.push(candidate_limit.into());
         let mut stmt = c.prepare(&sql)?;
         let mut rows = stmt.query(rusqlite::params_from_iter(values))?;
-        // Rows arrive best-BM25-first, so the first message seen for a turn carries its best score.
-        let mut best_by_tail = std::collections::BTreeMap::<i64, (f64, i64)>::new();
-        let mut seen_spans = Vec::<(i64, i64)>::with_capacity(limit);
+        let mut best_by_turn = std::collections::BTreeMap::<String, (f64, i64, i64)>::new();
         while let Some(row) = rows.next()? {
-            let msg_seq: i64 = row.get(0)?;
-            if seen_spans
-                .iter()
-                .any(|&(head, tail)| msg_seq >= head && msg_seq <= tail)
-            {
+            let turn_id: String = row.get(0)?;
+            if best_by_turn.contains_key(&turn_id) {
                 continue;
             }
-            let role: String = row.get(1)?;
-            let rank_score: f64 = row.get(2)?;
-            if let Some((head_seq, tail_seq, tail_created_at_ms)) =
-                completed_turn_span_for_message(c, s, msg_seq, &role)?
-            {
-                if best_by_tail
-                    .insert(tail_seq, (rank_score, tail_created_at_ms))
-                    .is_none()
-                {
-                    seen_spans.push((head_seq, tail_seq));
-                    if best_by_tail.len() >= limit {
-                        break;
-                    }
-                }
+            let completed_at_ms: i64 = row.get(1)?;
+            let last_seq: i64 = row.get(2)?;
+            let rank_score: f64 = row.get(3)?;
+            best_by_turn.insert(turn_id, (rank_score, completed_at_ms, last_seq));
+            if best_by_turn.len() >= limit {
+                break;
             }
         }
         drop(rows);
         drop(stmt);
-        let mut ranked = best_by_tail.into_iter().collect::<Vec<_>>();
-        ranked.sort_by(|(seq_a, (score_a, ts_a)), (seq_b, (score_b, ts_b))| {
-            score_a
-                .total_cmp(score_b)
-                .then_with(|| ts_b.cmp(ts_a))
-                .then_with(|| seq_b.cmp(seq_a))
-        });
+        let mut ranked = best_by_turn.into_iter().collect::<Vec<_>>();
+        ranked.sort_by(
+            |(_, (score_a, ts_a, seq_a)), (_, (score_b, ts_b, seq_b))| {
+                score_a
+                    .total_cmp(score_b)
+                    .then_with(|| ts_b.cmp(ts_a))
+                    .then_with(|| seq_b.cmp(seq_a))
+            },
+        );
         return ranked
             .into_iter()
             .take(limit)
-            .map(|(tail_seq, _)| turn_by_tail(c, s, tail_seq))
+            .map(|(turn_id, _)| turn_by_id(c, s, &turn_id))
             .collect();
     }
-    if !terms.is_empty() {
+    if !terms.is_empty() || has_date_bounds {
         let candidate_limit = limit.saturating_mul(16).clamp(256, 1024) as i64;
         let mut sql = String::from(
-            "SELECT m.seq, m.role
+            "SELECT m.turn_id, t.completed_at_ms, t.last_seq
              FROM private_messages m
-             WHERE m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND (",
+             JOIN turns t ON (t.owner_id=m.owner_id AND t.home_id=m.home_id AND t.thread_id=m.thread_id AND t.agent_id=m.agent_id AND t.turn_id=m.turn_id)
+             WHERE m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND t.completed_at_ms IS NOT NULL AND m.seq<=t.last_seq AND (",
         );
         let mut values: Vec<rusqlite::types::Value> = vec![
             s.owner_id.clone().into(),
@@ -613,103 +930,55 @@ pub(super) fn search_turns_fts_bm25(
             s.agent_id.clone().into(),
         ];
         append_range_filter(&mut sql, &mut values, ranges);
-        sql.push_str(") AND (");
-        for (i, term) in terms.iter().enumerate() {
-            if i > 0 {
-                sql.push_str(" OR ");
+        if !terms.is_empty() {
+            sql.push_str(") AND (");
+            for (i, term) in terms.iter().enumerate() {
+                if i > 0 {
+                    sql.push_str(" OR ");
+                }
+                sql.push_str("instr(m.content_folded,?)>0");
+                values.push(crate::text_norm::fold_for_search(term).into());
             }
-            sql.push_str("instr(m.content_folded,?)>0");
-            values.push(term.to_lowercase().into());
         }
         sql.push_str(") ORDER BY m.created_at_ms DESC, m.seq DESC LIMIT ?");
         values.push(candidate_limit.into());
-        let mut stmt = c.prepare(&sql)?;
-        let mut rows = stmt.query(rusqlite::params_from_iter(values))?;
-        let mut seen = std::collections::BTreeMap::<i64, i64>::new();
-        let mut seen_spans = Vec::<(i64, i64)>::with_capacity(limit);
-        while let Some(row) = rows.next()? {
-            let msg_seq: i64 = row.get(0)?;
-            if seen_spans
-                .iter()
-                .any(|&(head, tail)| msg_seq >= head && msg_seq <= tail)
-            {
-                continue;
-            }
-            let role: String = row.get(1)?;
-            if let Some((head_seq, tail_seq, tail_created_at_ms)) =
-                completed_turn_span_for_message(c, s, msg_seq, &role)?
-            {
-                if seen.insert(tail_seq, tail_created_at_ms).is_none() {
-                    seen_spans.push((head_seq, tail_seq));
-                    if seen.len() >= limit {
-                        break;
-                    }
-                }
-            }
-        }
-        drop(rows);
-        drop(stmt);
-        let mut ordered = seen.into_iter().collect::<Vec<_>>();
-        ordered
-            .sort_by(|(seq_a, ts_a), (seq_b, ts_b)| ts_b.cmp(ts_a).then_with(|| seq_b.cmp(seq_a)));
-        return ordered
-            .into_iter()
-            .take(limit)
-            .map(|(tail_seq, _)| turn_by_tail(c, s, tail_seq))
-            .collect();
-    }
-    if has_date_bounds {
-        let candidate_limit = limit.saturating_mul(16).clamp(256, 1024) as i64;
-        let mut sql = String::from(
-            "SELECT m.seq, m.role
-             FROM private_messages m
-             WHERE m.owner_id=? AND m.home_id=? AND m.thread_id=? AND m.agent_id=? AND (",
-        );
-        let mut values: Vec<rusqlite::types::Value> = vec![
-            s.owner_id.clone().into(),
-            s.home_id.clone().into(),
-            s.thread_id.clone().into(),
-            s.agent_id.clone().into(),
-        ];
-        append_range_filter(&mut sql, &mut values, ranges);
-        sql.push_str(") ORDER BY m.created_at_ms DESC, m.seq DESC LIMIT ?");
-        values.push(candidate_limit.into());
-        let mut stmt = c.prepare(&sql)?;
-        let mut rows = stmt.query(rusqlite::params_from_iter(values))?;
-        let mut seen = std::collections::BTreeMap::<i64, i64>::new();
-        let mut seen_spans = Vec::<(i64, i64)>::with_capacity(limit);
-        while let Some(row) = rows.next()? {
-            let msg_seq: i64 = row.get(0)?;
-            if seen_spans
-                .iter()
-                .any(|&(head, tail)| msg_seq >= head && msg_seq <= tail)
-            {
-                continue;
-            }
-            let role: String = row.get(1)?;
-            if let Some((head_seq, tail_seq, tail_created_at_ms)) =
-                completed_turn_span_for_message(c, s, msg_seq, &role)?
-            {
-                if seen.insert(tail_seq, tail_created_at_ms).is_none() {
-                    seen_spans.push((head_seq, tail_seq));
-                    if seen.len() >= limit {
-                        break;
-                    }
-                }
-            }
-        }
-        drop(rows);
-        drop(stmt);
-        let mut ordered = seen.into_iter().collect::<Vec<_>>();
-        ordered
-            .sort_by(|(seq_a, ts_a), (seq_b, ts_b)| ts_b.cmp(ts_a).then_with(|| seq_b.cmp(seq_a)));
-        return ordered
-            .into_iter()
-            .take(limit)
-            .map(|(tail_seq, _)| turn_by_tail(c, s, tail_seq))
-            .collect();
+        return collect_turns_from_sql(c, s, &sql, values, limit);
     }
     Ok(Vec::new())
+}
+
+pub(super) fn completed_turn_count(c: &Connection, s: &Scope) -> Result<usize> {
+    let count: i64 = c.query_row(
+        "SELECT COUNT(*) FROM turns WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4 AND completed_at_ms IS NOT NULL",
+        params![s.owner_id, s.home_id, s.thread_id, s.agent_id],
+        |r| r.get(0),
+    )?;
+    Ok(count.max(0) as usize)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn search_turns_fallback_dual(
+    c: &Connection,
+    s: &Scope,
+    ranges: &[(Option<i64>, Option<i64>)],
+    cur_terms: &[String],
+    ctx_terms: &[String],
+    cur_limit: usize,
+    ctx_limit: usize,
+    lang: Option<crate::lang::Lang>,
+) -> Result<(Vec<Turn>, Vec<Turn>, usize)> {
+    let total_turns = completed_turn_count(c, s)?;
+    let cur_turns = if cur_terms.is_empty() || cur_limit == 0 {
+        Vec::new()
+    } else {
+        search_turns_fts_bm25(c, s, ranges, cur_terms, cur_limit, lang)?
+    };
+    let ctx_turns = if ctx_terms.is_empty() || ctx_limit == 0 {
+        Vec::new()
+    } else {
+        search_turns_fts_bm25(c, s, ranges, ctx_terms, ctx_limit, lang)?
+    };
+    Ok((cur_turns, ctx_turns, total_turns))
 }
 
 fn append_range_filter(

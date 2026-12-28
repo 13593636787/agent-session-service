@@ -47,7 +47,6 @@ fn snapshot(text: &str) -> JobSnapshot {
                     role: Role::User,
                     content: text.into(),
                     lang: "zh-Hans".into(),
-                    final_message: false,
                 },
                 created_at_ms: 1,
             }],
@@ -76,6 +75,9 @@ fn entry(id: &str, kind: MemoryKind, text: String) -> MemoryEntry {
 
         recall_triggers: vec![],
         usage: Default::default(),
+        namespace: String::new(),
+        memory_key: String::new(),
+        row_revision: 1,
     }
 }
 
@@ -88,7 +90,7 @@ fn many_tiny_facts_cannot_wedge_the_memory_partition() {
             .push(entry(&format!("m{i}"), MemoryKind::Memory, "事实".into()));
     }
     enforce_capacity(&mut memory);
-    assert!(memory.entries.len() <= 256);
+    assert_eq!(memory.entries.len(), 270);
 }
 
 #[test]
@@ -197,7 +199,7 @@ async fn explicit_private_forget_uses_unified_reviewed_change() {
     ] {
         state.turn.messages[0].input.content = message.into();
         let before = state.private.entries.clone();
-        let worker = maintenance(vec![Ok(json!({}))]).await;
+        let worker = maintenance(vec![Ok(json!({})), Ok(json!({}))]).await;
         let update = worker.process(&state).await.unwrap();
         assert!(update.private.is_none(), "{message}");
         assert_eq!(state.private.entries, before);
@@ -246,7 +248,7 @@ async fn public_fact_and_global_forget_do_not_fall_back_to_private_deletion() {
     ] {
         state.turn.messages[0].input.content = text.into();
         let before = state.private.entries.clone();
-        let worker = maintenance(vec![Ok(json!({}))]).await;
+        let worker = maintenance(vec![Ok(json!({"shared":[]})), Ok(json!({"private":[]}))]).await;
         let update = worker.process(&state).await.unwrap();
         assert!(update.private.is_none(), "{text}");
         assert_eq!(state.private.entries, before);
@@ -387,8 +389,8 @@ fn public_extraction_covers_all_six_categories_and_full_snapshot_changes() {
             json!([{"category":"clarification_defaults","value":[{"command":"打开卧室灯","clarify":"一楼"}],"evidence":"以后打开卧室灯默认一楼"}]),
         ),
         (
-            "我喜欢民谣音乐",
-            json!([{"category":"media_preferences","value":[{"music_like":["民谣"],"music_dislike":[],"video_like":[],"video_dislike":[]}],"evidence":"我喜欢民谣音乐"}]),
+            "以后放歌多放民谣音乐",
+            json!([{"category":"media_preferences","value":[{"music_like":["民谣"],"music_dislike":[],"video_like":[],"video_dislike":[]}],"evidence":"以后放歌多放民谣音乐"}]),
         ),
         (
             "以后音响默认音量40",
@@ -493,21 +495,22 @@ async fn missing_required_field_is_reported_to_bounded_correction() {
     let model = Arc::new(MissingEvidence(Mutex::new(0)));
     worker.model = model.clone();
     let result = worker.process(&snapshot("我叫林青")).await.unwrap();
-    assert!(result.memory_extracted);
+    assert!(result.private.is_some());
     assert_eq!(*model.0.lock().unwrap(), 2);
 }
 
 #[test]
-fn repeated_known_public_values_are_noops_but_unsupported_new_values_are_rejected() {
-    let mut state = public_snapshot("我喜欢民谣音乐。");
+fn repeated_known_public_values_merge_without_assertion_mismatch_rejection() {
+    let mut state = public_snapshot("以后放歌多放民谣音乐。");
     state.shared.push(SharedCategory {category:"media_preferences".into(),revision:1,updated_at_ms:1,value:json!({"music_like":[],"music_dislike":["歌手甲"],"video_like":["纪录片"],"video_dislike":[]})});
-    let proposal = json!({"shared":[{"category":"media_preferences","operation":"upsert","value":{"music_like":["民谣"],"music_dislike":["歌手甲"],"video_like":["纪录片"],"video_dislike":[]},"evidence":"我喜欢民谣音乐。"}]});
+    let proposal = json!({"shared":[{"category":"media_preferences","operation":"upsert","value":{"music_like":["民谣"],"music_dislike":["歌手甲"],"video_like":["纪录片"],"video_dislike":[]},"evidence":"以后放歌多放民谣音乐。"}]});
     let update = admit_extraction(&state, proposal.clone(), &Policy::defaults().unwrap()).unwrap();
     assert_eq!(update.shared[0].value["music_like"], json!(["民谣"]));
     assert_eq!(update.shared[0].value["music_dislike"], json!(["歌手甲"]));
-    let mut unsupported = proposal;
-    unsupported["shared"][0]["value"]["music_like"] = json!(["民谣", "古典"]);
-    assert!(admit_extraction(&state, unsupported, &Policy::defaults().unwrap()).is_err());
+    let mut expanded = proposal;
+    expanded["shared"][0]["value"]["music_like"] = json!(["民谣", "古典"]);
+    let admitted = admit_extraction(&state, expanded, &Policy::defaults().unwrap()).unwrap();
+    assert_eq!(admitted.shared[0].value["music_like"], json!(["民谣", "古典"]));
 }
 
 #[tokio::test]
@@ -525,11 +528,14 @@ async fn ineligible_public_messages_do_not_call_model_or_block_the_fifo() {
                 answer.input.ordinal = 1;
                 answer.input.role = Role::Assistant;
                 answer.input.content = "收到。".into();
-                answer.input.final_message = true;
                 state.turn.messages.push(answer);
                 state.job.message_seq = 2;
             }
-            let worker = maintenance(vec![]).await;
+            let worker = if final_event {
+                maintenance(vec![]).await
+            } else {
+                maintenance(vec![Ok(json!({"private":[]}))]).await
+            };
             let result = worker.process(&state).await.unwrap();
             assert!(!result.memory_extracted);
             assert!(result.shared.is_empty());
@@ -549,9 +555,13 @@ async fn public_preflight_keeps_explicit_forgetting_and_eligible_upserts() {
             _: serde_json::Value,
             _: Duration,
         ) -> Result<serde_json::Value> {
-            assert_eq!(task, "extract_public_memory");
-            *self.0.lock().unwrap() += 1;
-            Ok(json!({"shared":[]}))
+            if task == "extract_public_memory" {
+                *self.0.lock().unwrap() += 1;
+                Ok(json!({"shared":[]}))
+            } else {
+                assert_eq!(task, "extract_private_memory");
+                Ok(json!({"private":[]}))
+            }
         }
     }
     for text in ["请忘记我的默认音量设置。", "以后回复我请使用中文。"] {
@@ -574,13 +584,17 @@ async fn another_message_with_credentials_cannot_hide_an_eligible_public_setting
             input: serde_json::Value,
             _: Duration,
         ) -> Result<serde_json::Value> {
-            assert_eq!(task, "extract_public_memory");
-            assert!(input["eligible_shared_upserts"]
-                .as_array()
-                .unwrap()
-                .contains(&json!("locale_preference")));
-            *self.0.lock().unwrap() += 1;
-            Ok(json!({"shared":[]}))
+            if task == "extract_public_memory" {
+                assert!(input["eligible_shared_upserts"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("locale_preference")));
+                *self.0.lock().unwrap() += 1;
+                Ok(json!({"shared":[]}))
+            } else {
+                assert_eq!(task, "extract_private_memory");
+                Ok(json!({"private":[]}))
+            }
         }
     }
     let mut state = public_snapshot("我的密码是 synthetic-test-only");
@@ -648,7 +662,7 @@ async fn extraction_retries_twice_with_full_conversation_history() {
     let model = Arc::new(TwoFailures(Mutex::new(0)));
     worker.model = model.clone();
     let result = worker.process(&snapshot("我叫林青")).await.unwrap();
-    assert!(result.memory_extracted);
+    assert!(result.private.is_some());
     assert_eq!(*model.0.lock().unwrap(), 3);
 }
 

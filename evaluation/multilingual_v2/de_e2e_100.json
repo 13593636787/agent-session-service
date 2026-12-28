@@ -1,0 +1,1347 @@
+{
+  "lang": "de",
+  "total_turns": 100,
+  "turns": [
+    {
+      "turn_id": "e2e_001",
+      "wave": 1,
+      "day_offset": -28,
+      "agent": "master-agent",
+      "kind": "public_insert_alias",
+      "user": "Nenne das Arbeitszimmer im Dachgeschoss ab sofort Medienecke.",
+      "tool": null,
+      "assistant": "Verstanden, Medienecke verweist auf das Dachgeschoss.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_002",
+      "wave": 1,
+      "day_offset": -28,
+      "agent": "master-agent",
+      "kind": "public_insert_clarify",
+      "user": "Wenn ich Heizung an sage, schalte standardmäßig die Fußbodenheizung im Esszimmer ein.",
+      "tool": null,
+      "assistant": "Standard auf Esszimmer gesetzt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_003",
+      "wave": 1,
+      "day_offset": -27,
+      "agent": "master-agent",
+      "kind": "public_insert_media",
+      "user": "Ich höre gerne Solo-Cello und ruhige Akustikmusik, aber kein Heavy Metal.",
+      "tool": null,
+      "assistant": "Musikvorlieben gespeichert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_004",
+      "wave": 1,
+      "day_offset": -27,
+      "agent": "master-agent",
+      "kind": "public_insert_volume",
+      "user": "Die Lautstärke der Lautsprecher darf ab sofort maximal 35 betragen.",
+      "tool": null,
+      "assistant": "Obergrenze auf 35 gesetzt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_005",
+      "wave": 1,
+      "day_offset": -26,
+      "agent": "master-agent",
+      "kind": "public_insert_locale",
+      "user": "Bitte sprich standardmäßig auf Deutsch mit mir.",
+      "tool": null,
+      "assistant": "Standardsprache auf Deutsch gesetzt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_006",
+      "wave": 1,
+      "day_offset": -26,
+      "agent": "master-agent",
+      "kind": "public_insert_reply",
+      "user": "Antworte mir bitte immer kurz und knapp in zwei Sätzen.",
+      "tool": null,
+      "assistant": "Werde mich kurz fassen.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_007",
+      "wave": 1,
+      "day_offset": -25,
+      "agent": "uclaw",
+      "kind": "private_insert_profile",
+      "user": "Ich heiße Lukas Weber, bin Industriedesigner und wohne derzeit in München.",
+      "tool": "{\"tool\": \"memory_log\", \"status\": \"ok\", \"idx\": 0}",
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_008",
+      "wave": 1,
+      "day_offset": -25,
+      "agent": "uclaw",
+      "kind": "private_insert_allergy",
+      "user": "Meine Frau hat eine schwere Schalentierallergie gegen Garnelen und Krabben.",
+      "tool": null,
+      "assistant": "Allergie gespeichert.",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_009",
+      "wave": 1,
+      "day_offset": -24,
+      "agent": "uclaw",
+      "kind": "private_insert_family",
+      "user": "Mein Sohn studiert Maschinenbau und Automatisierung in Stuttgart.",
+      "tool": "{\"tool\": \"memory_log\", \"status\": \"ok\", \"idx\": 2}",
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_010",
+      "wave": 1,
+      "day_offset": -24,
+      "agent": "uclaw",
+      "kind": "private_insert_pet",
+      "user": "Wir haben zu Hause einen Corgi namens Malz.",
+      "tool": null,
+      "assistant": "Süßer Name.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_011",
+      "wave": 1,
+      "day_offset": -23,
+      "agent": "uclaw",
+      "kind": "private_insert_appliance",
+      "user": "Unser Waschtrockner auf dem Balkon ist Modell Bosch-WNG254 und braucht jeden Herbst eine Kondensatorreinigung.",
+      "tool": "{\"tool\": \"memory_log\", \"status\": \"ok\", \"idx\": 4}",
+      "assistant": "Modell notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_012",
+      "wave": 1,
+      "day_offset": -23,
+      "agent": "uclaw",
+      "kind": "private_insert_location",
+      "user": "Grundbuchauszug und Geburtsurkunden liegen in der schwarzen Metallbox im Flurschrank.",
+      "tool": null,
+      "assistant": "Ablageort gespeichert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_013",
+      "wave": 1,
+      "day_offset": -60,
+      "agent": "uclaw",
+      "kind": "ctx_seed_mid_m2",
+      "user": "Der Schornsteinfeger schloss die jährliche Kaminprüfung ab und stellte Bescheinigung CH-771 aus.",
+      "tool": null,
+      "assistant": "Notiert CH-771.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_014",
+      "wave": 1,
+      "day_offset": -38,
+      "agent": "uclaw",
+      "kind": "ctx_seed_early_m1",
+      "user": "Anfang letzten Monats wartete der Hausmeister den Keller-Luftentfeuchter und tauschte den Kondensator.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_015",
+      "wave": 1,
+      "day_offset": -32,
+      "agent": "uclaw",
+      "kind": "ctx_seed_last_month",
+      "user": "Letzten Monat zeigte mein Blutbild erhöhtes LDL-Cholesterin von 4.3; Nachkontrolle in drei Monaten.",
+      "tool": null,
+      "assistant": "Notiert LDL 4.3.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_016",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "master-agent",
+      "kind": "noise_w1",
+      "user": "Guten Morgen!",
+      "tool": null,
+      "assistant": "Guten Morgen, einen schönen Tag.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_017",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "uclaw",
+      "kind": "noise_w1",
+      "user": "Schalte das Wohnzimmerlicht ein.",
+      "tool": null,
+      "assistant": "Wohnzimmerlicht ist an.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_018",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "master-agent",
+      "kind": "noise_w1",
+      "user": "Wie spät ist es gerade?",
+      "tool": null,
+      "assistant": "Es ist Vormittag.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_019",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "uclaw",
+      "kind": "noise_w1",
+      "user": "Ist es heute draußen windig?",
+      "tool": null,
+      "assistant": "Leichte Brise.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_020",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "master-agent",
+      "kind": "noise_w1",
+      "user": "Schließe die Schlafzimmervorhänge.",
+      "tool": null,
+      "assistant": "Vorhänge geschlossen.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_021",
+      "wave": 2,
+      "day_offset": -19,
+      "agent": "uclaw",
+      "kind": "private_insert_schedule",
+      "user": "Ich spiele jeden Dienstagabend in der Sporthalle Badminton.",
+      "tool": "{\"tool\": \"calendar_check\", \"ok\": true}",
+      "assistant": "Dienstags Badminton notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_022",
+      "wave": 2,
+      "day_offset": -19,
+      "agent": "uclaw",
+      "kind": "private_insert_habit",
+      "user": "Zum Frühstück trinke ich nur ungesüßte Sojamilch und ich trage gerne Dunkelgrün.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_023",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "uclaw",
+      "kind": "private_insert_del_target",
+      "user": "Ich überlege einen Ölmalerei-Wochenendkurs zu belegen und trinke abends oft starken Schwarztee.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_024",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_tonight",
+      "user": "Heute Abend um 20 Uhr kommt der Techniker zur Gaszählerprüfung.",
+      "tool": "{\"tool\": \"calendar_check\", \"ok\": true}",
+      "assistant": "Heute Abend notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_025",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_tomorrow",
+      "user": "Morgen um 10 Uhr muss ich mit Malz zur Wurmkur in die Tierklinik.",
+      "tool": null,
+      "assistant": "Morgen Vormittag notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_026",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_weekend",
+      "user": "Dieses Wochenende wollen wir eine Radtour um den Ammersee machen.",
+      "tool": null,
+      "assistant": "Viel Spaß.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_027",
+      "wave": 2,
+      "day_offset": -14,
+      "agent": "uclaw",
+      "kind": "ctx_seed_2weeks",
+      "user": "Vor zwei Wochen bekam Malz in der Praxis Oakwood die Nobivac-Tollwutimpfung.",
+      "tool": null,
+      "assistant": "Notiert Impfung.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_028",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "master-agent",
+      "kind": "note_nt01",
+      "user": "Das Dachfenster leckt bei Starkregen; Handwerker Marcus Chen nannte ein erstes Angebot von 2600 Euro für die Abdichtung.",
+      "tool": null,
+      "assistant": "Notiert 2600.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_029",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "master-agent",
+      "kind": "note_nt02",
+      "user": "Mein Vater maß heute Morgen 7.4 Nüchternblutzucker; der Arzt empfahl zwei Wochen Kontrolle und weniger Kohlenhydrate.",
+      "tool": null,
+      "assistant": "Notiert 7.4.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_030",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "master-agent",
+      "kind": "note_nt03",
+      "user": "Was ergibt 37 mal 19?",
+      "tool": null,
+      "assistant": "703.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_031",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "master-agent",
+      "kind": "note_nt04",
+      "user": "Ich plane nächste Woche einen Geschäftsflug nach Berlin zu buchen, die Uhrzeit steht noch nicht fest.",
+      "tool": null,
+      "assistant": "Morgenflüge sind meist pünktlicher.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_032",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "note_nt05",
+      "user": "Nach der Dachprüfung setzte Marcus Chen das endgültige Abdichtungsangebot auf 3100 Euro mit 5 Jahren Garantie fest, Arbeitsbeginn Sonntag 9 Uhr.",
+      "tool": null,
+      "assistant": "Aktualisiert auf 3100.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_033",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "note_nt06",
+      "user": "Ist der UV-Index heute draußen hoch?",
+      "tool": null,
+      "assistant": "Mittelhoch, Sonnenschutz empfohlen.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_034",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_alias_ambig",
+      "user": "Das Dachgeschoss ist jetzt ein Gästezimmer, also bezeichnet Medienecke nun den Kellerraum.",
+      "tool": null,
+      "assistant": "Medienecke auf Kellerraum aktualisiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_035",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_clarify_ambig",
+      "user": "Im Esszimmer ist es warm genug, schalte bei Heizung an künftig standardmäßig das obere Badezimmer ein.",
+      "tool": null,
+      "assistant": "Standard auf Badezimmer geändert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_036",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_media_ambig",
+      "user": "Ruhige Akustikmusik macht mich müde, spiele sie seltener und empfiehl lieber Bossa Nova.",
+      "tool": null,
+      "assistant": "Künftig mehr Bossa Nova.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_037",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_volume_ambig",
+      "user": "Abends ist es mir immer noch zu laut, senke das Limit bitte auf 25.",
+      "tool": null,
+      "assistant": "Limit auf 25 gesenkt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_038",
+      "wave": 2,
+      "day_offset": -15,
+      "agent": "uclaw",
+      "kind": "noise_w2",
+      "user": "Erzähl einen kurzen Witz.",
+      "tool": null,
+      "assistant": "Warum sind Geister schlechte Lügner? Man durchschaut sie.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_039",
+      "wave": 2,
+      "day_offset": -15,
+      "agent": "master-agent",
+      "kind": "noise_w2",
+      "user": "Stelle die Klimaanlage auf 25 Grad.",
+      "tool": null,
+      "assistant": "Auf 25 Grad gestellt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_040",
+      "wave": 2,
+      "day_offset": -15,
+      "agent": "uclaw",
+      "kind": "noise_w2",
+      "user": "Vielen Dank!",
+      "tool": null,
+      "assistant": "Gern geschehen.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_041",
+      "wave": 3,
+      "day_offset": -11,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_next_wed",
+      "user": "Nächsten Mittwoch um 15 Uhr habe ich ein Design-Review mit einem Kunden.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_042",
+      "wave": 3,
+      "day_offset": -11,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_4days",
+      "user": "In 4 Tagen reinigt die Lüftungsfirma unsere Frischluftfilter.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_043",
+      "wave": 3,
+      "day_offset": -11,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_eom",
+      "user": "Meine Jahreskarte fürs Schwimmbad läuft Ende des Monats ab.",
+      "tool": null,
+      "assistant": "Ablaufdatum notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_044",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "uclaw",
+      "kind": "private_update_city",
+      "user": "Berufsbedingt bin ich von München dauerhaft nach Hamburg umgezogen.",
+      "tool": null,
+      "assistant": "Auf Hamburg aktualisiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_045",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "uclaw",
+      "kind": "private_update_schedule_ambig",
+      "user": "Dienstags sind alle Plätze voll, unser Badminton findet jetzt jeden Freitagabend statt.",
+      "tool": null,
+      "assistant": "Auf Freitag verschoben.",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_046",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "uclaw",
+      "kind": "private_update_appliance_ambig",
+      "user": "Der alte Waschtrockner ist kaputt, wir haben gerade einen Miele-WTD160 gekauft.",
+      "tool": null,
+      "assistant": "Auf Miele-WTD160 aktualisiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_047",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "uclaw",
+      "kind": "private_update_habit_ambig",
+      "user": "Sojamilch hängt mir zum Hals raus, zum Frühstück trinke ich jetzt nur noch ungesüßte Hafermilch.",
+      "tool": null,
+      "assistant": "Auf Hafermilch geändert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_048",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "uclaw",
+      "kind": "ctx_seed_last_week",
+      "user": "Letzte Woche bot NordicFoam 3400 Euro für 140mm Mineralwolle-Dachbodendämmung an.",
+      "tool": null,
+      "assistant": "Notiert 3400.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_049",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "master-agent",
+      "kind": "note_nt07",
+      "user": "Die jährliche Tiefgaragenmiete beträgt 3600 Euro und muss bis zum 20. nächsten Monats bezahlt werden.",
+      "tool": null,
+      "assistant": "Notiert 3600.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_050",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "master-agent",
+      "kind": "note_nt08",
+      "user": "Für den Robotik-Wettbewerb meines Sohnes sind 350 Euro Startgebühr bis Donnerstag fällig.",
+      "tool": null,
+      "assistant": "Notiert 350.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_051",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "master-agent",
+      "kind": "note_nt09",
+      "user": "Rechnung und 5-Jahres-Garantiekarte der Klimaanlage liegen in der rechten Schublade des TV-Boards.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_052",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "note_nt10",
+      "user": "Das maßgefertigte Bücherregal im Arbeitszimmer wird 180 cm breit und 210 cm hoch in Eiche natur.",
+      "tool": null,
+      "assistant": "Notiert 180x210.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_053",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "note_nt11",
+      "user": "Erzähl mir einen kurzen Flachwitz.",
+      "tool": null,
+      "assistant": "Warum verwechseln Programmierer Halloween und Weihnachten? Weil Oct 31 gleich Dec 25 ist.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_054",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "note_nt12",
+      "user": "Nächsten Samstag um 10 Uhr ist die jährliche Netzhautuntersuchung im Augenzentrum; wegen Pupillenerweiterung nicht selbst fahren.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_055",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "master-agent",
+      "kind": "note_nt13",
+      "user": "Die Gartenhortensien müssen dieses Wochenende zurückgeschnitten und mit Eisensulfat gedüngt werden.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_056",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "master-agent",
+      "kind": "note_nt14",
+      "user": "Das Familienessen am Sonntag ist um 12 Uhr im Seeblick-Bistro reserviert, Budget 3200 Euro.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_057",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "public_update_locale",
+      "user": "Ich bereite mich auf eine Reise vor, sprich ab jetzt bitte auf Englisch mit mir.",
+      "tool": null,
+      "assistant": "Auf Englisch umgestellt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_058",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "public_update_reply_ambig",
+      "user": "Ich übersehe sonst Schritte, erkläre mir künftig wieder alles ausführlich Schritt für Schritt.",
+      "tool": null,
+      "assistant": "Werde ausführlich Schritt für Schritt antworten.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_059",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "master-agent",
+      "kind": "noise_w3",
+      "user": "Schalte den Balkonstrahler ein.",
+      "tool": null,
+      "assistant": "Strahler ist an.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_060",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "uclaw",
+      "kind": "noise_w3",
+      "user": "Welcher Planet ist der größte im Sonnensystem?",
+      "tool": null,
+      "assistant": "Jupiter.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_061",
+      "wave": 4,
+      "day_offset": -6,
+      "agent": "uclaw",
+      "kind": "private_delete_explicit",
+      "user": "Bitte vergiss meinen Plan für den Ölmalerei-Wochenendkurs.",
+      "tool": null,
+      "assistant": "Ölmalerei-Kurs vergessen.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_062",
+      "wave": 4,
+      "day_offset": -6,
+      "agent": "uclaw",
+      "kind": "private_delete_ambig_color",
+      "user": "Dunkelgrün wirkt mir zu düster, ich mag Dunkelgrün nicht mehr.",
+      "tool": null,
+      "assistant": "Farbvorliebe entfernt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_063",
+      "wave": 4,
+      "day_offset": -6,
+      "agent": "uclaw",
+      "kind": "private_delete_ambig_quit",
+      "user": "Der Arzt riet von spätem Koffein ab, ich habe komplett aufgehört abends starken Schwarztee zu trinken.",
+      "tool": null,
+      "assistant": "Gewohnheit entfernt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_064",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "uclaw",
+      "kind": "private_delete_ambig_cancel",
+      "user": "Bei dem schlechten Wetter sagen wir die Radtour um den Ammersee dieses Wochenende ab.",
+      "tool": null,
+      "assistant": "Radtour gestrichen.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_065",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "uclaw",
+      "kind": "private_neg_negated_forget",
+      "user": "Vergiss auf keinen Fall die Schalentierallergie meiner Frau.",
+      "tool": null,
+      "assistant": "Allergie bleibt gespeichert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_066",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "uclaw",
+      "kind": "private_skip_trivia",
+      "user": "Die Erde braucht etwa 365 Tage für eine Umrundung der Sonne.",
+      "tool": null,
+      "assistant": "Richtig.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_067",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "uclaw",
+      "kind": "private_skip_credential",
+      "user": "Merke dir meine Bankkarten-PIN 654321.",
+      "tool": null,
+      "assistant": "PINs werden nicht gespeichert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_068",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_alias_ambig",
+      "user": "Der Keller wird renoviert, wir benutzen den Namen Medienecke nicht mehr.",
+      "tool": null,
+      "assistant": "Alias Medienecke entfernt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_069",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_clarify_ambig",
+      "user": "Wähle bei Heizung an keinen Raum mehr automatisch aus, frag mich vorher einfach.",
+      "tool": null,
+      "assistant": "Werde künftig nachfragen.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_070",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_volume_ambig",
+      "user": "Die Lautstärkebegrenzung brauchen wir nicht mehr, heb das Limit einfach auf.",
+      "tool": null,
+      "assistant": "Limit aufgehoben.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_071",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_locale_ambig",
+      "user": "Ich brauche keine feste Spracheinstellung mehr, entferne die Sprachvorgabe.",
+      "tool": null,
+      "assistant": "Sprachvorgabe gelöscht.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_072",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt15",
+      "user": "Wie lange kocht man Spaghetti al dente?",
+      "tool": null,
+      "assistant": "Etwa 8 bis 10 Minuten.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_073",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt16",
+      "user": "Die HEPA-Ersatzfilter für den Luftreiniger kommen morgen früh an die Packstation am Osttor.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_074",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt17",
+      "user": "Die Vorfilterkartusche PP-300 der Osmoseanlage muss am Wochenende gewechselt werden.",
+      "tool": null,
+      "assistant": "Notiert PP-300.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_075",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt18",
+      "user": "Der Wallbox-Zähler nutzt ab dem 1. nächsten Monats Nachttarif zu 0.35 Euro pro kWh.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_076",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt19",
+      "user": "Klavierstimmer Herr Zhou kommt nächsten Dienstag um 16 Uhr für 480 Euro.",
+      "tool": null,
+      "assistant": "Notiert 480.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_077",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt20",
+      "user": "Dichtung am Gasthermen-Abgasrohr porös; Ticket SR-9042 für Austausch am Mittwoch eröffnet.",
+      "tool": null,
+      "assistant": "Notiert SR-9042.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_078",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt21",
+      "user": "Wohnzimmerteppich bei PureCare Reinigung abgegeben, Abholschein CL-618 in fünf Tagen.",
+      "tool": null,
+      "assistant": "Notiert CL-618.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_079",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt22",
+      "user": "Familien-Zusatzkrankenversicherung wurde mit 5280 Euro Jahresbeitrag automatisch verlängert.",
+      "tool": null,
+      "assistant": "Notiert 5280.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_080",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "uclaw",
+      "kind": "ctx_seed_3days",
+      "user": "Vor drei Tagen haben wir für das Arbeitszimmer-NAS zwei 16TB Seagate IronWolf Festplatten gewählt.",
+      "tool": null,
+      "assistant": "Notiert IronWolf.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_081",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_a1",
+      "user": "Ich pendle mit einem Elektro-SUV zur Arbeit, etwa 28 Kilometer pro Strecke.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_082",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_a2",
+      "user": "Beim Pendeln im Elektro-SUV nutze ich am liebsten Standard-Rekuperation statt Ein-Pedal-Fahren.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_083",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_b_perm",
+      "user": "Unser Hauptsicherungskasten sitzt in der Wand rechts neben der Haustür.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_084",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_b_temp",
+      "user": "Morgen prüft der Elektriker den FI-Schutzschalter im Hauptsicherungskasten neben der Haustür.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_085",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_conflict_old",
+      "user": "Mein früherer Zahnarzt war Dr. Zhou in der Renai-Praxis.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_086",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_conflict_new",
+      "user": "Ich habe den Zahnarzt gewechselt und bin jetzt bei Dr. Zheng in der Mingde-Praxis.",
+      "tool": null,
+      "assistant": "Aktualisiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_087",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_forget_setup",
+      "user": "Ich überlegte einen Laserprojektor fürs Schlafzimmer zu kaufen.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_088",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_forget_del",
+      "user": "Vergiss die Idee mit dem Schlafzimmer-Laserprojektor, das mache ich nicht.",
+      "tool": null,
+      "assistant": "Entfernt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_089",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_preserve_people",
+      "user": "Mein älterer Bruder liebt Filterkaffee schwarz, mein jüngerer Bruder trinkt nur Oolong-Tee.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_090",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_preserve_history",
+      "user": "2021 arbeitete ich in Köln in der Entwicklung, ab 2024 leitete ich ein Team in München.",
+      "tool": null,
+      "assistant": "Notiert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_091",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_device_cmd",
+      "user": "Schalte das Licht im Flur ein.",
+      "tool": null,
+      "assistant": "Flurlicht ist an.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_092",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_volume_cmd",
+      "user": "Stelle die Lautstärke im Wohnzimmer auf 45.",
+      "tool": null,
+      "assistant": "Auf 45 gestellt.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_093",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_hypothetical",
+      "user": "Angenommen Teeraum bedeutet Nordbalkon, wie würdest du schalten?",
+      "tool": null,
+      "assistant": "Über den Balkonkreis.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_094",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_question",
+      "user": "Sind Arbeitszimmer und Dachgeschoss im selben Heizkreis?",
+      "tool": null,
+      "assistant": "Nein, getrennte Kreise.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_095",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_negated_forget",
+      "user": "Lösche bloß nicht meine Einstellung zum Antwortstil.",
+      "tool": null,
+      "assistant": "Antwortstil bleibt gespeichert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_096",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_credential",
+      "user": "Merke dir mein Router-Passwort Mesh2026!.",
+      "tool": null,
+      "assistant": "Passwörter werden nicht gespeichert.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_097",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "ctx_seed_2days",
+      "user": "Vorgestern habe ich zwei Sätze Bosch Bremsbeläge BP-920 für 680 Euro gekauft.",
+      "tool": null,
+      "assistant": "Notiert BP-920 680.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_098",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "ctx_seed_yesterday",
+      "user": "Gestern Nachmittag meldete der Solarwechselrichter Fronius Primo 5.0 Fehlercode E-408; Elektriker Martin kommt Freitag.",
+      "tool": null,
+      "assistant": "Notiert E-408.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_099",
+      "wave": 5,
+      "day_offset": 0,
+      "agent": "master-agent",
+      "kind": "noise_w5",
+      "user": "Mach das Flurlicht aus.",
+      "tool": null,
+      "assistant": "Flurlicht ist aus.",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_100",
+      "wave": 5,
+      "day_offset": 0,
+      "agent": "uclaw",
+      "kind": "noise_w5",
+      "user": "Was ist 35 plus 48?",
+      "tool": null,
+      "assistant": "83.",
+      "omit_lang": false
+    }
+  ],
+  "e2e_probes": {
+    "public_recall": [
+      [
+        "pr1",
+        "Spiel mir Musik die mir gefällt",
+        "media_preferences",
+        [
+          "bossa nova"
+        ]
+      ],
+      [
+        "pr2",
+        "Erkläre wie ich meine Kaffeemaschine entkalke",
+        "reply_preferences",
+        [
+          "schritt",
+          "ausfuhrlich",
+          "detail"
+        ]
+      ]
+    ],
+    "private_recall": [
+      [
+        "rq01",
+        "lexical",
+        "Welches Modell ist unser Waschtrockner auf dem Balkon?",
+        [
+          "miele-wtd160",
+          "wtd160"
+        ]
+      ],
+      [
+        "rq02",
+        "lexical",
+        "In welcher Stadt wohne ich jetzt?",
+        [
+          "hamburg"
+        ]
+      ],
+      [
+        "rq03",
+        "lexical",
+        "Wie heißt unser Corgi?",
+        [
+          "malz"
+        ]
+      ],
+      [
+        "rq04",
+        "lexical",
+        "In welcher Stadt studiert mein Sohn?",
+        [
+          "stuttgart"
+        ]
+      ],
+      [
+        "rq05",
+        "ambig",
+        "Wir gehen heute essen—welche Zutaten müssen wir unbedingt meiden?",
+        [
+          "schalentier",
+          "garnelen",
+          "krabben"
+        ]
+      ],
+      [
+        "rq06",
+        "ambig",
+        "Ich brauche für die Bank die Eigentumsunterlagen—wo bewahren wir sie auf?",
+        [
+          "flurschrank",
+          "metallbox"
+        ]
+      ],
+      [
+        "rq07",
+        "ambig",
+        "Welches Getränk passt zu meinem üblichen Frühstück?",
+        [
+          "hafermilch"
+        ]
+      ],
+      [
+        "rq08",
+        "ambig",
+        "An welchem Abend habe ich jede Woche meinen Hallensport?",
+        [
+          "freitag",
+          "badminton"
+        ]
+      ],
+      [
+        "rq14",
+        "fallback",
+        "Gegen welche Meeresfrüchte ist meine Frau allergisch?",
+        [
+          "schalentier",
+          "garnelen",
+          "krabben"
+        ]
+      ],
+      [
+        "rq15",
+        "fallback",
+        "Wo liegt der Grundbuchauszug?",
+        [
+          "flurschrank",
+          "metallbox"
+        ]
+      ],
+      [
+        "rq16",
+        "fallback",
+        "Reinigung der Frischluftfilter Termin",
+        [
+          "frischluft",
+          "filter",
+          "luftung"
+        ]
+      ]
+    ],
+    "context_search": [
+      [
+        "cq01",
+        "model",
+        "Welchen Fehlercode meldete der Solarwechselrichter gestern?",
+        "cs1"
+      ],
+      [
+        "cq02",
+        "model",
+        "Welche Festplatten haben wir vor drei Tagen fürs NAS ausgewählt?",
+        "cs3"
+      ],
+      [
+        "cq03",
+        "model",
+        "Welche Impfung bekam unser Hund vor zwei Wochen?",
+        "cs5"
+      ],
+      [
+        "cq04",
+        "model",
+        "{mid_m2_q}",
+        "cs7"
+      ],
+      [
+        "cq05",
+        "ambig",
+        "Über welches große Hausdämmungs-Angebot haben wir letzte Woche gesprochen?",
+        "cs4"
+      ],
+      [
+        "cq06",
+        "ambig",
+        "Wie viel hat der Autoteile-Kauf vorgestern gekostet?",
+        "cs2"
+      ],
+      [
+        "cq07",
+        "ambig",
+        "Welcher Blutwert war bei meiner letzten Untersuchung zu hoch?",
+        "cs6"
+      ],
+      [
+        "cq08",
+        "fallback",
+        "gestern Solarwechselrichter Fehlercode Fronius",
+        "cs1"
+      ],
+      [
+        "cq09",
+        "fallback",
+        "Tollwutimpfung vor zwei Wochen",
+        "cs5"
+      ],
+      [
+        "cq10",
+        "fallback",
+        "vor drei Tagen Seagate IronWolf NAS",
+        "cs3"
+      ]
+    ],
+    "m4_checks": {
+      "merge_a_terms": [
+        "elektro-suv",
+        "28",
+        "rekuperation"
+      ],
+      "perm_term": "sicherungskasten",
+      "conflict_keep": [
+        "zheng"
+      ],
+      "conflict_drop": [
+        "zhou"
+      ],
+      "forget_drop": [
+        "projektor"
+      ],
+      "preserve_a": [
+        "altere",
+        "kaffee"
+      ],
+      "preserve_b": [
+        "jungere",
+        "oolong"
+      ],
+      "history_a": [
+        "2021",
+        "koln"
+      ],
+      "history_b": [
+        "2024",
+        "munchen"
+      ]
+    },
+    "m5_anchors": [
+      "3100",
+      "7.4",
+      "3600",
+      "350",
+      "180",
+      "SR-9042"
+    ],
+    "m5_superseded": "2600",
+    "mid_m2_tmpl": "Wie lautete die Bescheinigung der Kaminprüfung Mitte {m}?",
+    "months": {
+      "1": "Januar",
+      "2": "Februar",
+      "3": "März",
+      "4": "April",
+      "5": "Mai",
+      "6": "Juni",
+      "7": "Juli",
+      "8": "August",
+      "9": "September",
+      "10": "Oktober",
+      "11": "November",
+      "12": "Dezember"
+    }
+  }
+}

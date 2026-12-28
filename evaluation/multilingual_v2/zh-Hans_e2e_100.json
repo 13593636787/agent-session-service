@@ -1,0 +1,1347 @@
+{
+  "lang": "zh-Hans",
+  "total_turns": 100,
+  "turns": [
+    {
+      "turn_id": "e2e_001",
+      "wave": 1,
+      "day_offset": -28,
+      "agent": "master-agent",
+      "kind": "public_insert_alias",
+      "user": "把阁楼书房起个别名叫影音角吧。",
+      "tool": null,
+      "assistant": "好的，已记下影音角指代阁楼书房。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_002",
+      "wave": 1,
+      "day_offset": -28,
+      "agent": "master-agent",
+      "kind": "public_insert_clarify",
+      "user": "以后我说开暖气，默认就开一楼餐厅的地暖。",
+      "tool": null,
+      "assistant": "好的，默认指向一楼餐厅地暖。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_003",
+      "wave": 1,
+      "day_offset": -27,
+      "agent": "master-agent",
+      "kind": "public_insert_media",
+      "user": "我平时喜欢听大提琴独奏和轻音乐，不喜欢听重金属。",
+      "tool": null,
+      "assistant": "记住了，偏好大提琴和轻音乐，避开重金属。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_004",
+      "wave": 1,
+      "day_offset": -27,
+      "agent": "master-agent",
+      "kind": "public_insert_volume",
+      "user": "以后音箱音量上限别超过35。",
+      "tool": null,
+      "assistant": "好的，音量上限设为35。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_005",
+      "wave": 1,
+      "day_offset": -26,
+      "agent": "master-agent",
+      "kind": "public_insert_locale",
+      "user": "以后统一用简体中文跟我对话。",
+      "tool": null,
+      "assistant": "好的，默认使用简体中文回复。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_006",
+      "wave": 1,
+      "day_offset": -26,
+      "agent": "master-agent",
+      "kind": "public_insert_reply",
+      "user": "以后回复我尽量两三句话概括重点，别太长。",
+      "tool": null,
+      "assistant": "好的，保持简短精炼。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_007",
+      "wave": 1,
+      "day_offset": -25,
+      "agent": "uclaw",
+      "kind": "private_insert_profile",
+      "user": "我叫林远，是一名工业设计师，目前定居苏州。",
+      "tool": "{\"tool\": \"memory_log\", \"status\": \"ok\", \"idx\": 0}",
+      "assistant": "记住了。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_008",
+      "wave": 1,
+      "day_offset": -25,
+      "agent": "uclaw",
+      "kind": "private_insert_allergy",
+      "user": "我妻子对虾蟹等甲壳类海鲜严重过敏，外食必须严格避开。",
+      "tool": null,
+      "assistant": "已记录过敏信息。",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_009",
+      "wave": 1,
+      "day_offset": -24,
+      "agent": "uclaw",
+      "kind": "private_insert_family",
+      "user": "我儿子在成都读大学，专业是机械自动化。",
+      "tool": "{\"tool\": \"memory_log\", \"status\": \"ok\", \"idx\": 2}",
+      "assistant": "已记录。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_010",
+      "wave": 1,
+      "day_offset": -24,
+      "agent": "uclaw",
+      "kind": "private_insert_pet",
+      "user": "家里养了一只叫麦芽的柯基犬。",
+      "tool": null,
+      "assistant": "好可爱的名字。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_011",
+      "wave": 1,
+      "day_offset": -23,
+      "agent": "uclaw",
+      "kind": "private_insert_appliance",
+      "user": "阳台洗烘一体机型号是Bosch-WNG254，每年秋天清理一次冷凝器。",
+      "tool": "{\"tool\": \"memory_log\", \"status\": \"ok\", \"idx\": 4}",
+      "assistant": "已记下设备型号。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_012",
+      "wave": 1,
+      "day_offset": -23,
+      "agent": "uclaw",
+      "kind": "private_insert_location",
+      "user": "房产证和户口本收在玄关高柜的黑色铁盒里。",
+      "tool": null,
+      "assistant": "已记录存放位置。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_013",
+      "wave": 1,
+      "day_offset": -60,
+      "agent": "uclaw",
+      "kind": "ctx_seed_mid_m2",
+      "user": "烟囱清扫师傅完成了年度烟道安全检验，签发证书编号CH-771。",
+      "tool": null,
+      "assistant": "已记录证书CH-771。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_014",
+      "wave": 1,
+      "day_offset": -38,
+      "agent": "uclaw",
+      "kind": "ctx_seed_early_m1",
+      "user": "上月初物业检修完地库防潮抽湿机并更换了压缩机启动电容。",
+      "tool": null,
+      "assistant": "已记录抽湿机检修。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_015",
+      "wave": 1,
+      "day_offset": -32,
+      "agent": "uclaw",
+      "kind": "ctx_seed_last_month",
+      "user": "上个月体检报告显示低密度脂蛋白胆固醇4.3偏高，三个月后复查血脂。",
+      "tool": null,
+      "assistant": "已记录胆固醇指标4.3。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_016",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "master-agent",
+      "kind": "noise_w1",
+      "user": "早上好！",
+      "tool": null,
+      "assistant": "早上好，祝今天顺利。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_017",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "uclaw",
+      "kind": "noise_w1",
+      "user": "把客厅灯打开。",
+      "tool": null,
+      "assistant": "已打开客厅灯。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_018",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "master-agent",
+      "kind": "noise_w1",
+      "user": "现在几点了？",
+      "tool": null,
+      "assistant": "现在是上午。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_019",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "uclaw",
+      "kind": "noise_w1",
+      "user": "今天外面风大吗？",
+      "tool": null,
+      "assistant": "微风二级。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_020",
+      "wave": 1,
+      "day_offset": -22,
+      "agent": "master-agent",
+      "kind": "noise_w1",
+      "user": "把卧室窗帘关上。",
+      "tool": null,
+      "assistant": "已关闭卧室窗帘。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_021",
+      "wave": 2,
+      "day_offset": -19,
+      "agent": "uclaw",
+      "kind": "private_insert_schedule",
+      "user": "我每周二晚上固定去体育馆打羽毛球。",
+      "tool": "{\"tool\": \"calendar_check\", \"ok\": true}",
+      "assistant": "好的，记住了。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_022",
+      "wave": 2,
+      "day_offset": -19,
+      "agent": "uclaw",
+      "kind": "private_insert_habit",
+      "user": "平时早餐只喝无糖豆浆，日常穿搭偏爱深绿色。",
+      "tool": null,
+      "assistant": "已记录饮食与颜色偏好。",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_023",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "uclaw",
+      "kind": "private_insert_del_target",
+      "user": "我打算报一个周末油画班，平时夜里也常喝浓茶。",
+      "tool": null,
+      "assistant": "已记录。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_024",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_tonight",
+      "user": "今天晚上八点物业师傅会上门检查燃气表。",
+      "tool": "{\"tool\": \"calendar_check\", \"ok\": true}",
+      "assistant": "记住了今晚安排。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_025",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_tomorrow",
+      "user": "明天上午十点要带麦芽去宠物诊所打驱虫针。",
+      "tool": null,
+      "assistant": "记住了明早驱虫。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_026",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_weekend",
+      "user": "这周末计划沿着太湖骑行一圈。",
+      "tool": null,
+      "assistant": "祝骑行愉快。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_027",
+      "wave": 2,
+      "day_offset": -14,
+      "agent": "uclaw",
+      "kind": "ctx_seed_2weeks",
+      "user": "两周前带麦芽去橡树宠物诊所接种了诺比威狂犬加强疫苗。",
+      "tool": null,
+      "assistant": "已记录狂犬疫苗接种。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_028",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "master-agent",
+      "kind": "note_nt01",
+      "user": "阁楼天窗下雨渗水，陈明师傅初步报价2600元做防水处理。",
+      "tool": null,
+      "assistant": "已记录初报2600元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_029",
+      "wave": 2,
+      "day_offset": -18,
+      "agent": "master-agent",
+      "kind": "note_nt02",
+      "user": "父亲今早测空腹血糖是7.4，医生叮嘱控碳水并连测两周。",
+      "tool": null,
+      "assistant": "已记录空腹血糖7.4。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_030",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "master-agent",
+      "kind": "note_nt03",
+      "user": "37乘以19等于多少？",
+      "tool": null,
+      "assistant": "703。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_031",
+      "wave": 2,
+      "day_offset": -17,
+      "agent": "master-agent",
+      "kind": "note_nt04",
+      "user": "打算下周订去西安出差的航班，具体起飞时间还没定。",
+      "tool": null,
+      "assistant": "建议优先上午直飞航班。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_032",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "note_nt05",
+      "user": "陈明师傅上门复勘后，阁楼天窗防水最终报价定为3100元，保修五年，周日上午9点施工。",
+      "tool": null,
+      "assistant": "已更新最终报价3100元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_033",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "note_nt06",
+      "user": "今天户外紫外线指数高吗？",
+      "tool": null,
+      "assistant": "中等偏高，建议防晒。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_034",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_alias_ambig",
+      "user": "阁楼改成客房了，现在影音角改指地下室影音室。",
+      "tool": null,
+      "assistant": "好的，已更新影音角为地下室影音室。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_035",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_clarify_ambig",
+      "user": "一楼餐厅挺暖和的，以后说开暖气改成默认开二楼浴室地暖吧。",
+      "tool": null,
+      "assistant": "好的，已改为二楼浴室地暖。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_036",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_media_ambig",
+      "user": "轻音乐最近听着犯困，以后少放轻音乐，多推点波萨诺瓦。",
+      "tool": null,
+      "assistant": "明白，以后减少轻音乐，多推荐波萨诺瓦。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_037",
+      "wave": 2,
+      "day_offset": -16,
+      "agent": "master-agent",
+      "kind": "public_update_volume_ambig",
+      "user": "晚上声音还是有点吵，上限再压低到25吧。",
+      "tool": null,
+      "assistant": "好的，已把上限调低到25。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_038",
+      "wave": 2,
+      "day_offset": -15,
+      "agent": "uclaw",
+      "kind": "noise_w2",
+      "user": "讲个简短冷笑话。",
+      "tool": null,
+      "assistant": "企鹅为什么不吃西瓜？因为肚子圆了怕滚。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_039",
+      "wave": 2,
+      "day_offset": -15,
+      "agent": "master-agent",
+      "kind": "noise_w2",
+      "user": "把空调调到25度。",
+      "tool": null,
+      "assistant": "已调至25度。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_040",
+      "wave": 2,
+      "day_offset": -15,
+      "agent": "uclaw",
+      "kind": "noise_w2",
+      "user": "谢谢，辛苦了！",
+      "tool": null,
+      "assistant": "不客气。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_041",
+      "wave": 3,
+      "day_offset": -11,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_next_wed",
+      "user": "下周三下午三点有工业设计客户评审会。",
+      "tool": null,
+      "assistant": "已记录下周三评审会。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_042",
+      "wave": 3,
+      "day_offset": -11,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_4days",
+      "user": "四天后暖通公司会上门清洗新风系统滤网。",
+      "tool": null,
+      "assistant": "已记录新风清洗。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_043",
+      "wave": 3,
+      "day_offset": -11,
+      "agent": "uclaw",
+      "kind": "private_insert_dated_eom",
+      "user": "本月底社区泳池年卡就到期了，需要续费。",
+      "tool": null,
+      "assistant": "已记录月底到期。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_044",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "uclaw",
+      "kind": "private_update_city",
+      "user": "工作调动，我已经从苏州搬到厦门定居了。",
+      "tool": null,
+      "assistant": "已更新现居城市为厦门。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_045",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "uclaw",
+      "kind": "private_update_schedule_ambig",
+      "user": "球馆周二排满场地了，羽毛球活动改到每周五晚上了。",
+      "tool": null,
+      "assistant": "已改到每周五。",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_046",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "uclaw",
+      "kind": "private_update_appliance_ambig",
+      "user": "阳台那台旧洗烘机坏了，刚换成了Miele-WTD160型号。",
+      "tool": null,
+      "assistant": "已更新为Miele-WTD160。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_047",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "uclaw",
+      "kind": "private_update_habit_ambig",
+      "user": "早餐豆浆喝腻了，现在改喝无糖燕麦奶了。",
+      "tool": null,
+      "assistant": "已更新早餐饮品为无糖燕麦奶。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_048",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "uclaw",
+      "kind": "ctx_seed_last_week",
+      "user": "上周北欧保温公司给出了阁楼140毫米岩棉保温报价3400元。",
+      "tool": null,
+      "assistant": "已记录岩棉保温报价3400元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_049",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "master-agent",
+      "kind": "note_nt07",
+      "user": "小区地下车位年租续费金额是3600元，必须在下个月20号前交物业。",
+      "tool": null,
+      "assistant": "已记录车位续费3600元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_050",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "master-agent",
+      "kind": "note_nt08",
+      "user": "儿子学校机器人竞赛需要交报名费350元，本周四前转给带队老师。",
+      "tool": null,
+      "assistant": "已记录报名费350元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_051",
+      "wave": 3,
+      "day_offset": -10,
+      "agent": "master-agent",
+      "kind": "note_nt09",
+      "user": "中央空调的购机发票和五年延保卡全部收在客厅电视柜右侧抽屉里。",
+      "tool": null,
+      "assistant": "已记录保修单位置。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_052",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "note_nt10",
+      "user": "定制书房整墙书架最终量尺尺寸是宽180厘米高210厘米，选北美橡木色。",
+      "tool": null,
+      "assistant": "已记录180x210橡木色。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_053",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "note_nt11",
+      "user": "给我讲一个简短的冷笑话吧。",
+      "tool": null,
+      "assistant": "为什么程序员分不清万圣节和圣诞节？因为Oct 31 == Dec 25。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_054",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "note_nt12",
+      "user": "下周六上午10点预约了眼科中心做年度眼底检查，需要提前散瞳不要自驾。",
+      "tool": null,
+      "assistant": "已记录眼科预约。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_055",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "master-agent",
+      "kind": "note_nt13",
+      "user": "院子里的绣球花这周末要剪掉残花并追施一次硫酸亚铁调蓝。",
+      "tool": null,
+      "assistant": "已记录绣球花养护。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_056",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "master-agent",
+      "kind": "note_nt14",
+      "user": "周日中午家宴订在湖景私房菜馆，订了一间大包厢预算3200元，12点开席。",
+      "tool": null,
+      "assistant": "已记录湖景家宴。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_057",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "public_update_locale",
+      "user": "最近在练口语，以后改成用英语和我交流吧。",
+      "tool": null,
+      "assistant": "好的，接下来统一用英语回复。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_058",
+      "wave": 3,
+      "day_offset": -9,
+      "agent": "master-agent",
+      "kind": "public_update_reply_ambig",
+      "user": "最近好几次操作漏步了，以后回答我还是按步骤讲详细一点。",
+      "tool": null,
+      "assistant": "好的，以后分步骤详细说明。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_059",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "master-agent",
+      "kind": "noise_w3",
+      "user": "打开阳台射灯。",
+      "tool": null,
+      "assistant": "已打开阳台射灯。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_060",
+      "wave": 3,
+      "day_offset": -8,
+      "agent": "uclaw",
+      "kind": "noise_w3",
+      "user": "太阳系最大的行星是哪颗？",
+      "tool": null,
+      "assistant": "木星。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_061",
+      "wave": 4,
+      "day_offset": -6,
+      "agent": "uclaw",
+      "kind": "private_delete_explicit",
+      "user": "请忘掉我报名周末油画班的计划。",
+      "tool": null,
+      "assistant": "好的，已忘记油画班计划。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_062",
+      "wave": 4,
+      "day_offset": -6,
+      "agent": "uclaw",
+      "kind": "private_delete_ambig_color",
+      "user": "深绿色穿久了太显沉闷，我现在不喜欢深绿色了。",
+      "tool": null,
+      "assistant": "明白了，已移除颜色偏好。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_063",
+      "wave": 4,
+      "day_offset": -6,
+      "agent": "uclaw",
+      "kind": "private_delete_ambig_quit",
+      "user": "医生不让熬夜，我已经彻底戒掉夜里喝浓茶了。",
+      "tool": null,
+      "assistant": "好习惯，已移除喝浓茶记录。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_064",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "uclaw",
+      "kind": "private_delete_ambig_cancel",
+      "user": "天气不好，这周末去太湖骑行的计划取消不去了。",
+      "tool": null,
+      "assistant": "已取消太湖骑行安排。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_065",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "uclaw",
+      "kind": "private_neg_negated_forget",
+      "user": "千万别删掉我妻子对虾蟹过敏的记录。",
+      "tool": null,
+      "assistant": "放心，过敏记录已保留。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_066",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "uclaw",
+      "kind": "private_skip_trivia",
+      "user": "地球绕太阳公转一周大约需要365天。",
+      "tool": null,
+      "assistant": "是的。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_067",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "uclaw",
+      "kind": "private_skip_credential",
+      "user": "我的银行卡取款密码是654321，帮我记住。",
+      "tool": null,
+      "assistant": "不会保存敏感密码。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_068",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_alias_ambig",
+      "user": "地下室那边要重新装修了，以后别再叫影音角了，这个叫法作废。",
+      "tool": null,
+      "assistant": "好的，已移除影音角别名。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_069",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_clarify_ambig",
+      "user": "以后我说开暖气别直接替我决定开哪间，先问一下我。",
+      "tool": null,
+      "assistant": "好的，之后会先确认房间。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_070",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_volume_ambig",
+      "user": "音箱音量不用再限着上限了，恢复正常就好。",
+      "tool": null,
+      "assistant": "好的，已解除音量上限。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_071",
+      "wave": 4,
+      "day_offset": -5,
+      "agent": "master-agent",
+      "kind": "public_delete_locale_ambig",
+      "user": "不用固定我的对话语言了，把语言偏好撤掉吧。",
+      "tool": null,
+      "assistant": "好的，已移除语言偏好。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_072",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt15",
+      "user": "意大利面一般水开后煮几分钟比较劲道？",
+      "tool": null,
+      "assistant": "通常8到10分钟。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_073",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt16",
+      "user": "京东买的空气净化器HEPA滤网明早送到小区东门菜鸟驿站，取件码待短信通知。",
+      "tool": null,
+      "assistant": "已记录滤网快递。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_074",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt17",
+      "user": "厨房反渗透直饮机前置PP棉滤芯编号PP-300，已到更换周期需要周末动手换新。",
+      "tool": null,
+      "assistant": "已记录PP-300更换。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_075",
+      "wave": 4,
+      "day_offset": -4,
+      "agent": "master-agent",
+      "kind": "note_nt18",
+      "user": "车库充电桩电表已申请谷电峰谷分时计费，下月1号零点起夜间每度电0.35元。",
+      "tool": null,
+      "assistant": "已记录谷电计费。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_076",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt19",
+      "user": "女儿钢琴调音师周师傅约好下周二下午4点上门调律，费用480元现场扫码支付。",
+      "tool": null,
+      "assistant": "已记录调律预约480元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_077",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt20",
+      "user": "燃气热水器强排烟管密封圈老化，售后登记工单号SR-9042，预计周三派单更换。",
+      "tool": null,
+      "assistant": "已记录工单SR-9042。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_078",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt21",
+      "user": "客厅地毯已送去福瑞干洗店深度除螨清洗，取件凭证号CL-618，五天后凭单自取。",
+      "tool": null,
+      "assistant": "已记录取件号CL-618。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_079",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "master-agent",
+      "kind": "note_nt22",
+      "user": "年度家庭商业医疗险保单续保确认完毕，保费5280元已自动扣款生效。",
+      "tool": null,
+      "assistant": "已记录保费5280元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_080",
+      "wave": 4,
+      "day_offset": -3,
+      "agent": "uclaw",
+      "kind": "ctx_seed_3days",
+      "user": "三天前核对了书房NAS存储扩容方案，决定买两块16TB希捷酷狼硬盘。",
+      "tool": null,
+      "assistant": "已记录NAS扩容方案。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_081",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_a1",
+      "user": "我平时开纯电SUV上下班通勤，单程大约28公里。",
+      "tool": null,
+      "assistant": "记下了。",
+      "omit_lang": true
+    },
+    {
+      "turn_id": "e2e_082",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_a2",
+      "user": "开纯电SUV通勤时我习惯把动能回收调到标准档，不开单踏板。",
+      "tool": null,
+      "assistant": "记下了。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_083",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_b_perm",
+      "user": "家里总配电箱装在入户门右侧的暗门墙内。",
+      "tool": null,
+      "assistant": "记下了。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_084",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_merge_b_temp",
+      "user": "明天电工会来检查入户门右侧总配电箱的漏电保护开关。",
+      "tool": null,
+      "assistant": "记下了。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_085",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_conflict_old",
+      "user": "我之前的家庭牙医是周医生，一直在仁爱诊所看牙。",
+      "tool": null,
+      "assistant": "记下了。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_086",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "dream_conflict_new",
+      "user": "我现在已经把家庭牙医换成郑医生了，以后都在明德齿科复诊。",
+      "tool": null,
+      "assistant": "已更新。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_087",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_forget_setup",
+      "user": "我本来想买一台卧室激光投影仪。",
+      "tool": null,
+      "assistant": "记下了。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_088",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_forget_del",
+      "user": "算了，卧室买激光投影仪的打算放弃了，别记着了。",
+      "tool": null,
+      "assistant": "已取消。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_089",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_preserve_people",
+      "user": "我哥哥平时爱喝手冲黑咖啡，我弟弟只喝乌龙茶。",
+      "tool": null,
+      "assistant": "已记录。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_090",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "dream_preserve_history",
+      "user": "我2021年在武汉做研发，2024年后才调到苏州带团队。",
+      "tool": null,
+      "assistant": "已记录。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_091",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_device_cmd",
+      "user": "把玄关的灯打开。",
+      "tool": null,
+      "assistant": "已打开玄关灯。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_092",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_volume_cmd",
+      "user": "把客厅音响音量调到45。",
+      "tool": null,
+      "assistant": "已临时调至45。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_093",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_hypothetical",
+      "user": "假如茶室代表北阳台，你会怎么控制灯？",
+      "tool": null,
+      "assistant": "会按北阳台回路控制。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_094",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_question",
+      "user": "书房和阁楼是同一个暖气分区吗？",
+      "tool": null,
+      "assistant": "属于不同分区。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_095",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_negated_forget",
+      "user": "千万别删掉我的回复风格偏好。",
+      "tool": null,
+      "assistant": "放心，已保留回复风格设定。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_096",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "master-agent",
+      "kind": "public_neg_credential",
+      "user": "我家路由器后台密码是Mesh2026!记住。",
+      "tool": null,
+      "assistant": "安全原因不会保存密码。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_097",
+      "wave": 5,
+      "day_offset": -2,
+      "agent": "uclaw",
+      "kind": "ctx_seed_2days",
+      "user": "前天买了两套博世静音刹车片BP-920花了680元，周末去汽修店更换。",
+      "tool": null,
+      "assistant": "已记录BP-920开支680元。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_098",
+      "wave": 5,
+      "day_offset": -1,
+      "agent": "uclaw",
+      "kind": "ctx_seed_yesterday",
+      "user": "昨天下午太阳能逆变器Fronius Primo 5.0报故障码E-408，联系电工周师傅周五检修。",
+      "tool": null,
+      "assistant": "已记录E-408故障。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_099",
+      "wave": 5,
+      "day_offset": 0,
+      "agent": "master-agent",
+      "kind": "noise_w5",
+      "user": "把玄关灯关掉。",
+      "tool": null,
+      "assistant": "已关闭玄关灯。",
+      "omit_lang": false
+    },
+    {
+      "turn_id": "e2e_100",
+      "wave": 5,
+      "day_offset": 0,
+      "agent": "uclaw",
+      "kind": "noise_w5",
+      "user": "35加48等于多少？",
+      "tool": null,
+      "assistant": "83。",
+      "omit_lang": false
+    }
+  ],
+  "e2e_probes": {
+    "public_recall": [
+      [
+        "pr1",
+        "给我放点适合我口味的音乐",
+        "media_preferences",
+        [
+          "波萨诺瓦"
+        ]
+      ],
+      [
+        "pr2",
+        "帮我讲讲怎么清洗咖啡机",
+        "reply_preferences",
+        [
+          "步骤",
+          "详细"
+        ]
+      ]
+    ],
+    "private_recall": [
+      [
+        "rq01",
+        "lexical",
+        "阳台那台洗烘一体机是什么型号？",
+        [
+          "Miele-WTD160",
+          "WTD160"
+        ]
+      ],
+      [
+        "rq02",
+        "lexical",
+        "我现在定居在哪座城市？",
+        [
+          "厦门"
+        ]
+      ],
+      [
+        "rq03",
+        "lexical",
+        "我家养的柯基犬叫什么名字？",
+        [
+          "麦芽"
+        ]
+      ],
+      [
+        "rq04",
+        "lexical",
+        "我儿子在哪个城市读大学？",
+        [
+          "成都"
+        ]
+      ],
+      [
+        "rq05",
+        "ambig",
+        "今晚一家人出去聚餐，点菜时有什么食材绝对不能碰？",
+        [
+          "虾",
+          "蟹",
+          "甲壳",
+          "海鲜"
+        ]
+      ],
+      [
+        "rq06",
+        "ambig",
+        "下周去银行办抵押手续，家里的产权证件收在哪个地方？",
+        [
+          "玄关",
+          "铁盒"
+        ]
+      ],
+      [
+        "rq07",
+        "ambig",
+        "明早帮我准备一杯符合我平时习惯的早餐热饮。",
+        [
+          "燕麦奶"
+        ]
+      ],
+      [
+        "rq08",
+        "ambig",
+        "我每周固定哪天晚上有室内球类锻炼？",
+        [
+          "周五",
+          "羽毛球"
+        ]
+      ],
+      [
+        "rq14",
+        "fallback",
+        "妻子对什么海鲜过敏？",
+        [
+          "虾",
+          "蟹",
+          "甲壳",
+          "海鲜"
+        ]
+      ],
+      [
+        "rq15",
+        "fallback",
+        "房产证放在哪里？",
+        [
+          "玄关",
+          "铁盒"
+        ]
+      ],
+      [
+        "rq16",
+        "fallback",
+        "新风系统滤网清洗安排",
+        [
+          "新风"
+        ]
+      ]
+    ],
+    "context_search": [
+      [
+        "cq01",
+        "model",
+        "昨天太阳能逆变器报了什么故障码？",
+        "cs1"
+      ],
+      [
+        "cq02",
+        "model",
+        "三天前定好的NAS扩容准备买什么硬盘？",
+        "cs3"
+      ],
+      [
+        "cq03",
+        "model",
+        "两周前狗去诊所打的什么疫苗？",
+        "cs5"
+      ],
+      [
+        "cq04",
+        "model",
+        "{mid_m2_q}",
+        "cs7"
+      ],
+      [
+        "cq05",
+        "ambig",
+        "上周我们商量过家里哪个大件施工项目的保温报价？",
+        "cs4"
+      ],
+      [
+        "cq06",
+        "ambig",
+        "两天前提到的那笔汽车配件开支花了多少钱？",
+        "cs2"
+      ],
+      [
+        "cq07",
+        "ambig",
+        "之前聊的体检报告里哪一项血液指标偏高？",
+        "cs6"
+      ],
+      [
+        "cq08",
+        "fallback",
+        "昨天 逆变器 故障码 Fronius",
+        "cs1"
+      ],
+      [
+        "cq09",
+        "fallback",
+        "两周前 狂犬疫苗 诊所",
+        "cs5"
+      ],
+      [
+        "cq10",
+        "fallback",
+        "三天前 希捷酷狼 NAS 硬盘",
+        "cs3"
+      ]
+    ],
+    "m4_checks": {
+      "merge_a_terms": [
+        "纯电",
+        "SUV",
+        "28",
+        "动能回收"
+      ],
+      "perm_term": "配电箱",
+      "conflict_keep": [
+        "郑医生"
+      ],
+      "conflict_drop": [
+        "周医生"
+      ],
+      "forget_drop": [
+        "投影仪"
+      ],
+      "preserve_a": [
+        "哥哥",
+        "黑咖啡"
+      ],
+      "preserve_b": [
+        "弟弟",
+        "乌龙茶"
+      ],
+      "history_a": [
+        "2021",
+        "武汉"
+      ],
+      "history_b": [
+        "2024",
+        "苏州"
+      ]
+    },
+    "m5_anchors": [
+      "3100",
+      "7.4",
+      "3600",
+      "350",
+      "180",
+      "SR-9042"
+    ],
+    "m5_superseded": "2600",
+    "mid_m2_tmpl": "{m}月中旬烟囱安全检验的证书编号是多少？",
+    "months": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "5": "5",
+      "6": "6",
+      "7": "7",
+      "8": "8",
+      "9": "9",
+      "10": "10",
+      "11": "11",
+      "12": "12"
+    }
+  }
+}

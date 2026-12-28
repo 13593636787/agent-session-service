@@ -38,8 +38,6 @@ pub async fn bind(path: &Path) -> Result<(UnixListener, SocketGuard)> {
         if !metadata.file_type().is_socket() {
             return Err(Error::Invalid("socket_path_exists"));
         }
-        // Only remove a stale socket belonging to this service user. The live
-        // process probe is bounded and never unlinks a responding listener.
         let own_uid = std::fs::metadata("/proc/self")
             .map_err(|_| Error::Storage)?
             .uid();
@@ -83,6 +81,7 @@ pub async fn serve(
     let app = router(state.clone());
     let slots = Arc::new(Semaphore::new(max_connections));
     let mut tasks = JoinSet::new();
+    let mut rejected_connections: u64 = 0;
     loop {
         tokio::select! {
             _=cancel.cancelled()=>break,
@@ -108,7 +107,19 @@ pub async fn serve(
                 };
                 let Ok(peer)=stream.peer_cred() else {continue};
                 if !state.caller.allowed_uids.contains(&peer.uid()){continue}
-                let Ok(permit)=slots.clone().try_acquire_owned() else {continue};
+                let Ok(permit)=slots.clone().try_acquire_owned() else {
+                    rejected_connections = rejected_connections.saturating_add(1);
+                    if rejected_connections == 1 || rejected_connections.is_multiple_of(64) {
+                        tracing::warn!(
+                            stage = "accept",
+                            agent_id = %state.caller.agent_id,
+                            status = "max_connections_reached",
+                            max_connections,
+                            rejected_connections
+                        );
+                    }
+                    continue;
+                };
                 let service=TowerToHyperService::new(app.clone());
                 let limit=state.request_timeout+Duration::from_secs(1);
                 tasks.spawn(async move {
@@ -147,7 +158,6 @@ mod tests {
         ] {
             assert!(is_connection_error(&Error::from(kind)), "{kind:?}");
         }
-        // Linux EMFILE (24) / ENFILE (23) must take the backoff branch rather than tight-looping.
         for raw in [23, 24] {
             assert!(!is_connection_error(&Error::from_raw_os_error(raw)), "{raw}");
         }
