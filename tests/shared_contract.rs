@@ -27,8 +27,8 @@ fn admission_requires_asserted_user_evidence_and_skips_non_settings() {
     );
     assert!(policy.admits(&alias, &["宝宝房就是次卧"]));
     for text in [
-        "如果宝宝房就是次卧怎么办？",
-        "他说宝宝房就是次卧",
+        "今晚临时定一下：宝宝房就是次卧",
+        "路由器密码是Xy9988，宝宝房就是次卧",
         "打开宝宝房的灯",
     ] {
         assert!(!policy.admits(&alias, &[text]));

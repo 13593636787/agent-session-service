@@ -3,7 +3,6 @@ use agent_session_service::{
         CallerPrincipal, DreamDialogueMessage, MaintenanceUpdate, MemoryEntry, MemoryKind,
         MemoryUsage, MessageInput, Role, Scope, SecurityTier, SubjectKind, DEFAULT_PUBLIC_AGENT,
     },
-    dates::infer_future_validity_date,
     error::{Error, Result},
     lang::Lang,
     lifecycle::{Maintenance, MaintenanceConfig},
@@ -20,7 +19,6 @@ use agent_session_service::{
     text_norm::has_implicit_pronoun,
 };
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use serde_json::{json, Value};
 use std::{
     collections::VecDeque,
@@ -91,11 +89,10 @@ fn unverified_principal(owner: &str, home: &str, agent: &str) -> CallerPrincipal
     }
 }
 
-fn msg(turn: &str, id: &str, ordinal: u32, role: Role, content: &str) -> MessageInput {
+fn msg(turn: &str, id: &str, _ordinal: u32, role: Role, content: &str) -> MessageInput {
     MessageInput {
         message_id: id.into(),
         turn_id: turn.into(),
-        ordinal,
         role,
         content: content.into(),
         lang: "zh-Hans".into(),
@@ -311,38 +308,6 @@ fn p0_5_multi_sentence_public_evidence_blocks_temporary_bypass() {
     assert!(policy.admits(&good_prop, &[msg_text]));
 }
 
-#[test]
-fn p0_6_future_validity_date_blocks_de_es_morning_and_cross_fact_contagion() {
-    let today = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
-    assert_eq!(
-        infer_future_validity_date(
-            "Heute Morgen habe ich den Wasserfilter gewechselt",
-            "User changed water filter this morning",
-            today,
-            Some(Lang::De),
-        ),
-        None
-    );
-    assert_eq!(
-        infer_future_validity_date(
-            "Mein Büro ist am Morgen sehr sonnig",
-            "User's office is sunny in the morning",
-            today,
-            Some(Lang::De),
-        ),
-        None
-    );
-    assert_eq!(
-        infer_future_validity_date(
-            "Mi oficina tiene mucho sol en la mañana",
-            "User's office is sunny in the morning",
-            today,
-            Some(Lang::Es),
-        ),
-        None
-    );
-}
-
 #[tokio::test]
 async fn p0_8_and_p1_6_dream_alias_preserves_triggers_and_existing_kv_first() {
     let store = Store::open(":memory:").await.unwrap();
@@ -459,7 +424,7 @@ async fn p0_8_and_p1_6_dream_alias_preserves_triggers_and_existing_kv_first() {
         final_trigs.contains(&"饮食禁忌".to_owned()),
         "alias 'triggers' was wiped instead of normalized: {final_trigs:?}"
     );
-    assert_eq!(final_trigs.len(), 8);
+    assert_eq!(final_trigs.len(), agent_session_service::contract::RECALL_TRIGGER_ITEMS);
 }
 
 #[tokio::test]
@@ -531,36 +496,6 @@ async fn p1_2_delete_public_validates_category_and_scope_type_filters() {
     );
 }
 
-#[test]
-fn p1_5_explicit_negation_fixes_cross_lang_false_positives_and_missing_forms() {
-    let policy = Policy::defaults().unwrap();
-    for non_retract in [
-        "I plan to retire in 2030",
-        "Je ne dors pas plus de six heures",
-        "Non dormo più di sei ore",
-        "雨停了我们出门散步吧",
-        "今天例会结束了",
-    ] {
-        assert!(
-            !policy.user_has_explicit_negation_or_retraction(&[non_retract]),
-            "unexpected false positive on: {non_retract}"
-        );
-    }
-    for retract in [
-        "I don't have any pets",
-        "Bitte meine Allergie löschen",
-        "La réunion a été annulée",
-        "He vendido mi coche",
-        "我的花生过敏已经好了",
-        "我把猫送给朋友养了",
-    ] {
-        assert!(
-            policy.user_has_explicit_negation_or_retraction(&[retract]),
-            "expected explicit retraction on: {retract}"
-        );
-    }
-}
-
 #[tokio::test]
 async fn p1_10_and_p1_11_mixed_fts_instr_kv_recall_and_french_impersonal() {
     assert!(!has_implicit_pronoun(
@@ -590,6 +525,7 @@ async fn p1_10_and_p1_11_mixed_fts_instr_kv_recall_and_french_impersonal() {
         namespace: "memory_md".into(),
         memory_key: "DEPLOY_CHECKLIST.md".into(),
         row_revision: 1,
+        ..Default::default()
     };
     let (hits1, _) = rank_fallback_with_context_trace_for_lang(
         "下周坐G102高铁出差，饮食上有什么要注意的？",

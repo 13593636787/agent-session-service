@@ -161,14 +161,44 @@ pub(super) fn upsert_private_memory(
     recall_triggers: &[String],
     memory_key: &str,
 ) -> Result<()> {
+    let (ev_start, ev_end, _) = crate::dates::extract_event_time_metadata(text);
+    upsert_private_memory_full(
+        tx,
+        rowid,
+        owner_id,
+        home_id,
+        agent_id,
+        text,
+        recall_triggers,
+        memory_key,
+        &ev_start,
+        &ev_end,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn upsert_private_memory_full(
+    tx: &Connection,
+    rowid: i64,
+    owner_id: &str,
+    home_id: &str,
+    agent_id: &str,
+    text: &str,
+    recall_triggers: &[String],
+    memory_key: &str,
+    event_start_ymd: &str,
+    event_end_ymd: &str,
+) -> Result<()> {
     let sk = private_memory_scope_key(owner_id, home_id, agent_id);
     let text_toks = memory_field_tokens(text);
+    let key_toks = memory_field_tokens(memory_key);
+    let date_joined = crate::dates::synthesize_date_tokens(event_start_ymd, event_end_ymd).join(" ");
+    let date_toks = memory_field_tokens(&date_joined);
     let trig_joined = recall_triggers.join(" ");
     let trig_toks = memory_field_tokens(&trig_joined);
-    let key_toks = memory_field_tokens(memory_key);
     tx.execute(
-        "INSERT OR REPLACE INTO private_memories_fts(rowid, scope_key, text_tokens, trigger_tokens, key_tokens) VALUES(?1, ?2, ?3, ?4, ?5)",
-        params![rowid, sk, text_toks, trig_toks, key_toks],
+        "INSERT OR REPLACE INTO private_memories_fts(rowid, scope_key, text_tokens, key_tokens, date_tokens, trigger_tokens) VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
+        params![rowid, sk, text_toks, key_toks, date_toks, trig_toks],
     )?;
     Ok(())
 }
@@ -209,7 +239,7 @@ pub(super) fn build_private_memory_match_query(
     }
     let sk = private_memory_scope_key(owner_id, home_id, agent_id);
     Some(format!(
-        "scope_key:\"{sk}\" AND {{text_tokens trigger_tokens key_tokens}}:({})",
+        "scope_key:\"{sk}\" AND {{text_tokens key_tokens date_tokens trigger_tokens}}:({})",
         quoted.join(" OR ")
     ))
 }

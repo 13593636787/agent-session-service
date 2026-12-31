@@ -1,0 +1,20 @@
+{
+  "suite_name": "shared_memory_suite_v1",
+  "samples_count": 28,
+  "total_raw_turns": 380,
+  "total_questions": 44,
+  "questions_by_capability_bucket": {
+    "implicit_context_reference": 6,
+    "independent_query_strong_distractor": 4,
+    "single_hop_and_knowledge_update": 8,
+    "zero_lexical_overlap": 8,
+    "smart_home_personal_assistant": 4,
+    "temporal_reasoning": 5,
+    "multi_hop_reasoning": 5,
+    "adversarial_abstention": 4
+  },
+  "supported_modes": [
+    "constrained_4096",
+    "unconstrained"
+  ]
+}

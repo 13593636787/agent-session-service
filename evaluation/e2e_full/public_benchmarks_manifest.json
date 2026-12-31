@@ -1,0 +1,54 @@
+{
+  "suite": "public_benchmarks_full_v2",
+  "description": "Full stratified & upstream raw public benchmark definitions for LoCoMo, LongMemEval_S, PrefEval, and PersonalMem (PersonaMem-v2 Smart-Home & Personal-Assistant).",
+  "datasets": {
+    "locomo": {
+      "raw_path": "data/benchmarks/locomo/data/locomo10.json",
+      "raw_conversations": 10,
+      "raw_qas": 1986,
+      "stratified_conv_ids": [
+        "conv-26",
+        "conv-44",
+        "conv-49"
+      ],
+      "stratified_qas": 553
+    },
+    "longmemeval": {
+      "raw_path": "data/benchmarks/longmemeval/longmemeval_s_cleaned.json",
+      "raw_qas": 500,
+      "stratified_per_bucket": 5,
+      "buckets": 7,
+      "stratified_qas": 35
+    },
+    "prefeval": {
+      "raw_path": "/data/Lynne.Zhou/public_benchmarks/datasets/PrefEval",
+      "raw_qas": 3000,
+      "stratified_topics": 8,
+      "forms": [
+        "explicit",
+        "implicit_choice",
+        "implicit_persona"
+      ],
+      "per_topic_per_form": 3,
+      "inter_turn_conversations": 5,
+      "stratified_qas": 72
+    },
+    "personalmem": {
+      "raw_path": "data/benchmarks/personalmem",
+      "upstream_repo": "bowen-upenn/PersonaMem-v2",
+      "raw_personas": 200,
+      "raw_qas": 5000,
+      "stratified_persona_ids": [
+        "494",
+        "55",
+        "210",
+        "66",
+        "23",
+        "429",
+        "643",
+        "901"
+      ],
+      "stratified_qas": 277
+    }
+  }
+}

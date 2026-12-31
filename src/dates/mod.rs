@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 mod common;
 mod de;
 mod en;
@@ -11,7 +12,7 @@ pub use zh::normalize_date_text;
 
 use crate::error::{Error, Result};
 use crate::lang::Lang;
-use chrono::NaiveDate;
+use chrono::{Datelike, Days, NaiveDate};
 use common::*;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -126,7 +127,15 @@ fn collect_iso_and_numeric(
         let Some(m) = c.get(0) else {
             continue;
         };
-        if has_adjacent_digit(query, m.start(), m.end()) {
+        let before = &query[..m.start()];
+        let after = &query[m.end()..];
+        let before_low = before.to_ascii_lowercase();
+        if has_adjacent_digit(query, m.start(), m.end())
+            || before.ends_with(['.', 'v', 'V'])
+            || before_low.ends_with("ver")
+            || before_low.ends_with("version ")
+            || after.starts_with(|ch: char| ch.is_ascii_alphanumeric())
+        {
             continue;
         }
         let parsed = (|| -> Option<DateWindow> {
@@ -320,6 +329,281 @@ impl Calendar {
 
     pub fn extract_fallback_dates(&self, query: &str, today: NaiveDate) -> FallbackDateExtraction {
         self.extract_fallback_dates_for_lang(query, today, crate::lang::detect_text_lang(query))
+    }
+
+    pub fn extract_recall_dates(&self, query: &str, today: NaiveDate) -> FallbackDateExtraction {
+        self.extract_recall_dates_for_lang(query, today, crate::lang::detect_text_lang(query))
+    }
+
+    pub fn extract_recall_dates_for_lang(
+        &self,
+        query: &str,
+        today: NaiveDate,
+        lang: Option<Lang>,
+    ) -> FallbackDateExtraction {
+        let mut hist_spans = collect_all_historical(query, today, lang, false)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| {
+                s.window.start <= s.window.end
+                    && (s.window.end - s.window.start).num_days() <= 366
+                    && (s.window.end - today).num_days() <= 366
+            })
+            .collect::<Vec<_>>();
+
+        let g = future_fallback_grammar();
+        let future_window = |phrase: &str, resolved_end: NaiveDate| -> Option<DateWindow> {
+            let delta = (resolved_end - today).num_days();
+            if !(0..=366).contains(&delta) {
+                return None;
+            }
+            let folded_p = crate::text_norm::fold_for_search(phrase.trim());
+            let win = if is_whole_month_future_phrase(phrase) {
+                let first =
+                    NaiveDate::from_ymd_opt(resolved_end.year(), resolved_end.month(), 1)
+                        .unwrap_or(resolved_end);
+                DateWindow {
+                    start: first,
+                    end: resolved_end,
+                }
+            } else if is_weekend_phrase(phrase) {
+                let sat = resolved_end
+                    .checked_sub_days(Days::new(1))
+                    .unwrap_or(resolved_end);
+                DateWindow {
+                    start: sat,
+                    end: resolved_end,
+                }
+            } else if is_whole_week_future_phrase(phrase) {
+                let mon = resolved_end
+                    .checked_sub_days(Days::new(6))
+                    .unwrap_or(resolved_end);
+                DateWindow {
+                    start: mon,
+                    end: resolved_end,
+                }
+            } else if phrase.contains("内")
+                || phrase.contains("未来")
+                || phrase.contains("这两天")
+                || phrase.contains("这几天")
+                || folded_p.starts_with("within ")
+                || folded_p.starts_with("for the next ")
+                || folded_p.starts_with("over the next ")
+                || folded_p.starts_with("in the next ")
+                || folded_p.starts_with("innerhalb ")
+                || folded_p.starts_with("d'ici ")
+                || folded_p.starts_with("entro ")
+            {
+                DateWindow {
+                    start: today,
+                    end: resolved_end,
+                }
+            } else {
+                DateWindow {
+                    start: resolved_end,
+                    end: resolved_end,
+                }
+            };
+            (win.start <= win.end && (win.end - win.start).num_days() <= 366).then_some(win)
+        };
+
+        let mut future_spans = Vec::<RawSpan>::new();
+        if crate::text_norm::contains_cjk(query) {
+            static ZH_REC_FUTURE: OnceLock<Regex> = OnceLock::new();
+            let zh_re = ZH_REC_FUTURE.get_or_init(|| {
+                Regex::new(&format!(
+                    r"(?:{}|(?:下下|下|本|这)(?:个)?月|今天)",
+                    g.zh_future.as_str()
+                ))
+                .expect("valid zh recall future regex")
+            });
+            for m in zh_re.find_iter(query) {
+                let matched = m.as_str().trim();
+                if matched.is_empty() || has_recurring_prefix(&query[..m.start()]) {
+                    continue;
+                }
+                if let Ok(resolved) = resolve_validity_date_at_for_lang(matched, today, lang) {
+                    if let Ok(d) = NaiveDate::parse_from_str(&resolved, "%Y/%m/%d") {
+                        if let Some(win) = future_window(matched, d) {
+                            let mut end = m.end();
+                            if win.start == win.end && end < query.len() {
+                                if let Some(ext) = zh::match_leading_subday_in_raw(&query[end..]) {
+                                    end += ext;
+                                }
+                            }
+                            future_spans.push(RawSpan {
+                                orig_start: m.start(),
+                                orig_end: end,
+                                window: win,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        let (folded, char_map) = fold_latin_with_map(query);
+        for m in g.latin_future.find_iter(&folded) {
+            let matched_folded = m.as_str();
+            let prefix = folded[..m.start()].trim_end();
+            if matched_folded.starts_with("morgen")
+                && (prefix.ends_with("guten")
+                    || prefix.ends_with("schonen")
+                    || prefix.ends_with("schoenen")
+                    || prefix.ends_with("heute")
+                    || prefix.ends_with("am")
+                    || prefix.ends_with("diesen"))
+            {
+                continue;
+            }
+            if matched_folded.starts_with("manana")
+                && (prefix.ends_with("por la")
+                    || prefix.ends_with("de la")
+                    || prefix.ends_with("en la")
+                    || prefix.ends_with("esta"))
+            {
+                continue;
+            }
+            let Some((orig_start, mut orig_end)) =
+                map_norm_span(&folded, &char_map, m.start(), m.end())
+            else {
+                continue;
+            };
+            let orig_phrase = query[orig_start..orig_end].trim();
+            if orig_phrase.is_empty() || has_recurring_prefix(&query[..orig_start]) {
+                continue;
+            }
+            if let Ok(resolved) = resolve_validity_date_at_for_lang(orig_phrase, today, lang) {
+                if let Ok(d) = NaiveDate::parse_from_str(&resolved, "%Y/%m/%d") {
+                    if let Some(win) = future_window(orig_phrase, d) {
+                        if win.start == win.end && orig_end < query.len() {
+                            if let Some(ext) = match_leading_latin_subday(&query[orig_end..]) {
+                                orig_end += ext;
+                            }
+                        }
+                        future_spans.push(RawSpan {
+                            orig_start,
+                            orig_end,
+                            window: win,
+                        });
+                    }
+                }
+            }
+        }
+
+        for fs in future_spans {
+            hist_spans.retain(|hs| {
+                let overlaps = hs.orig_start < fs.orig_end && hs.orig_end > fs.orig_start;
+                if !overlaps {
+                    return true;
+                }
+                let fs_len = fs.orig_end.saturating_sub(fs.orig_start);
+                let hs_len = hs.orig_end.saturating_sub(hs.orig_start);
+                hs_len > fs_len && hs.window.end < today
+            });
+            let blocked = hist_spans
+                .iter()
+                .any(|hs| hs.orig_start <= fs.orig_start && hs.orig_end >= fs.orig_end);
+            if !blocked {
+                hist_spans.push(fs);
+            }
+        }
+        hist_spans.sort_by(|a, b| {
+            a.orig_start
+                .cmp(&b.orig_start)
+                .then_with(|| b.orig_end.cmp(&a.orig_end))
+        });
+        let mut deduped = Vec::<RawSpan>::with_capacity(hist_spans.len());
+        for sp in hist_spans {
+            if let Some(last) = deduped.last() {
+                if sp.orig_start < last.orig_end {
+                    continue;
+                }
+            }
+            deduped.push(sp);
+        }
+        if deduped.is_empty() {
+            return FallbackDateExtraction {
+                date_terms: Vec::new(),
+                windows: Vec::new(),
+                stripped_query: query.trim().to_owned(),
+            };
+        }
+
+        let mut merged = Vec::<RawSpan>::new();
+        let mut idx = 0;
+        while idx < deduped.len() {
+            let left = deduped[idx];
+            if let Some(&right) = deduped.get(idx + 1) {
+                if range_separator(&query[left.orig_end..right.orig_start])
+                    && left.window.start <= right.window.end
+                    && (right.window.end - left.window.start).num_days() <= 366
+                {
+                    merged.push(RawSpan {
+                        orig_start: left.orig_start,
+                        orig_end: right.orig_end,
+                        window: DateWindow {
+                            start: left.window.start,
+                            end: right.window.end,
+                        },
+                    });
+                    idx += 2;
+                    continue;
+                }
+            }
+            merged.push(left);
+            idx += 1;
+        }
+
+        let mut remove_ranges: Vec<(usize, usize)> = merged
+            .iter()
+            .map(|c| (c.orig_start, c.orig_end))
+            .collect();
+        remove_ranges.sort_unstable();
+        let mut merged_ranges: Vec<(usize, usize)> = Vec::new();
+        for (start, end) in remove_ranges {
+            if let Some(last) = merged_ranges.last_mut() {
+                if start <= last.1 {
+                    last.1 = last.1.max(end);
+                    continue;
+                }
+            }
+            merged_ranges.push((start, end));
+        }
+        let mut stripped = String::with_capacity(query.len());
+        let mut cursor = 0usize;
+        for (start, end) in merged_ranges {
+            if start > cursor {
+                stripped.push_str(&query[cursor..start]);
+            }
+            stripped.push(' ');
+            cursor = end;
+        }
+        if cursor < query.len() {
+            stripped.push_str(&query[cursor..]);
+        }
+        let mut date_terms = Vec::new();
+        let mut windows = Vec::new();
+        for sp in merged {
+            let phrase = query[sp.orig_start..sp.orig_end].trim().to_owned();
+            if phrase.is_empty() {
+                continue;
+            }
+            if !date_terms
+                .iter()
+                .any(|t: &String| t.eq_ignore_ascii_case(&phrase))
+                && date_terms.len() < 4
+            {
+                date_terms.push(phrase);
+            }
+            if !windows.contains(&sp.window) && windows.len() < 4 {
+                windows.push(sp.window);
+            }
+        }
+        FallbackDateExtraction {
+            date_terms,
+            windows,
+            stripped_query: stripped.trim().to_owned(),
+        }
     }
 
     pub fn extract_fallback_dates_for_lang(
@@ -1042,7 +1326,6 @@ pub fn validity_expired(validity_date: &str, today: NaiveDate) -> Result<bool> {
 
 struct FutureFallbackGrammar {
     recurring_or_permanent: Regex,
-    past_context: Regex,
     zh_future: Regex,
     latin_future: Regex,
 }
@@ -1062,10 +1345,6 @@ fn future_fallback_grammar() -> &'static FutureFallbackGrammar {
                 r"(?i)(每天|每日|每周|每星期|每礼拜|每月|每个月|每年|每逢|每次|每晚|每早|平日|平时|通常|一般|经常|总是|固定|长期|永久|逢周[一二三四五六日天]|生日|周年|纪念日|保修|保质期|搬去|搬到|搬家到|移居|定居|常住|长住|入职|转正|改住|过敏|忌口|慢性|哮喘|糖尿病|高血压|从.{0,12}(?:起|开始)(?:长|常|每|吃|服|用|改|住|在)|\b(?:every\s+(?:day|morning|evening|night|week|weekend|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday|other\s+day)|daily|weekly|monthly|yearly|annually|always|usually|regularly|normally|routine|habit|birthday|anniversary|warranty|moving\s+to|relocating\s+to|settling\s+in|starting\s+a\s+new\s+job|from\s+.{1,24}\s+onwards?|allerg(?:y|ic)|on\s+(?:mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)|jeden|jede|jedes|jedem|taglich|taeglich|wochentlich|woechentlich|monatlich|jahrlich|jaehrlich|immer|normalerweise|regelmassig|regelmaessig|gewohnheit|geburtstag|jahrestag|garantie|umziehen|ziehe\s+(?:nach|um)|allergisch|allergie|montags|dienstags|mittwochs|donnerstags|freitags|samstags|sonntags|ogni|tutti\s+i|tutte\s+le|quotidian[oa]|settimanal[ei]|mensil[ei]|annual[ei]|sempre|di\s+solito|solitamente|regolarmente|abitudine|compleanno|anniversario|garanzia|trasfer(?:isco|iamo|irsi)|allergic[oa]|allergia|chaque|tous\s+les|toutes\s+les|quotidien(?:ne)?|hebdomadaire|mensuel(?:le)?|annuel(?:le)?|toujours|d'habitude|habituellement|regulierement|habitude|anniversaire|garantie|demenage|m'installe|allergique|allergie|cada|todos\s+los|todas\s+las|los\s+(?:lunes|martes|miercoles|jueves|viernes|sabados|domingos)|diari[oa]|semanal|mensual|anual|siempre|normalmente|habitualmente|regularmente|suelo|costumbre|cumpleanos|aniversario|garantia|mudo|mudamos|mudarse|alergic[oa]|alergia)\b)",
             )
             .expect("valid recurring_or_permanent"),
-            past_context: Regex::new(
-                r"(?i)(昨天|昨日|前天|上周|上个月|去年|以前|之前|刚刚|刚才|已经买了|已经搬|已经装|出生|\b(?:yesterday|last\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|ago|born\s+in|since\s+[0-9]{4}|gestern|vorgestern|letzte[nsrm]?\s+(?:woche|monat|jahr)|vor\s+[0-9]|ieri|scors[oa]|hier|avant-hier|dernier(?:e)?|il\s+y\s+a|ayer|anteayer|pasad[oa]|hace\s+[0-9])\b)",
-            )
-            .expect("valid past_context"),
             zh_future: Regex::new(&format!(
                 r"(?:大后晚|大后夜|大后天|大后日|后早|后晨|后午|后晚|后夜|后天|后日|明早|明晨|明午|明晚|明夜|明天|明日|今早|今晨|今午|今晚|今夜|今天(?:的)?(?:{}|[0-9零〇一二两三四五六七八九十]{{1,3}}[点时]|[0-9]{{1,2}}[:：][0-9]{{2}}|前|截止|到期)|(?:下下|下|本|这)(?:个)?(?:周|星期|礼拜)(?:的)?(?:周|星期|礼拜)?[一二三四五六日天1-7末]|(?:下下|下|本|这)(?:个)?周末|(?:下下|下|本|这)(?:个)?月份?(?:的)?(?:[0-9一二三四五六七八九十]{{1,3}}[日号]|初|上旬|中旬|中|下旬|底|末)|月底|下周|下星期|下礼拜|[0-9一二两三四五六七八九十]{{1,3}}(?:个)?(?:天|日|周|星期|礼拜|月)(?:后|之后|以内|之内|内)|[0-9]{{4}}[-/.年][0-9]{{1,2}}[-/.月][0-9]{{1,2}}[日号]?)",
                 zh::ZH_VALIDITY_TOD_PATTERN
@@ -1079,77 +1358,345 @@ fn future_fallback_grammar() -> &'static FutureFallbackGrammar {
     })
 }
 
-pub fn infer_future_validity_date(
-    user_text: &str,
-    memory_text: &str,
+pub fn format_reference_date(date: NaiveDate) -> String {
+    format!("{} ({})", date.format("%Y-%m-%d"), date.format("%A"))
+}
+
+fn strip_session_header_lines(raw: &str) -> String {
+    let mut out = Vec::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[')
+            && trimmed.ends_with(']')
+            && (trimmed.contains("Session") || trimmed.contains("Date:"))
+        {
+            continue;
+        }
+        out.push(line);
+    }
+    out.join("\n")
+}
+
+fn has_recurring_prefix(prefix: &str) -> bool {
+    let trimmed = prefix.trim_end();
+    if trimmed.is_empty() {
+        return false;
+    }
+    for zh_pref in ["每", "逢", "每周", "每星期", "每礼拜", "每天", "每月", "每年", "每逢", "各"] {
+        if trimmed.ends_with(zh_pref) {
+            return true;
+        }
+    }
+    let folded = crate::text_norm::fold_for_search(trimmed);
+    let words: Vec<&str> = folded
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    if let Some(&last) = words.last() {
+        if matches!(
+            last,
+            "every"
+                | "each"
+                | "per"
+                | "jeden"
+                | "jede"
+                | "jedes"
+                | "jedem"
+                | "alle"
+                | "immer"
+                | "ogni"
+                | "chaque"
+                | "cada"
+                | "los"
+                | "las"
+        ) {
+            return true;
+        }
+    }
+    if words.len() >= 2 {
+        let pair = (words[words.len() - 2], words[words.len() - 1]);
+        if matches!(
+            pair,
+            ("tutti", "i")
+                | ("tutte", "le")
+                | ("tous", "les")
+                | ("toutes", "les")
+                | ("todos", "los")
+                | ("todas", "las")
+                | ("every", "other")
+        ) {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_already_explicit_iso(phrase: &str) -> bool {
+    static ISO_RE: OnceLock<Regex> = OnceLock::new();
+    let re = ISO_RE.get_or_init(|| {
+        Regex::new(r"^[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}$").expect("valid iso check")
+    });
+    re.is_match(phrase.trim())
+}
+
+fn is_bare_unmodified_weekday(phrase: &str) -> bool {
+    static WD_RE: OnceLock<Regex> = OnceLock::new();
+    let re = WD_RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)^(?:(?:on|am|il|le|el)\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|lunes|martes|miercoles|jueves|viernes|sabado|domingo|周[一二三四五六日天1-7]|星期[一二三四五六日天1-7]|礼拜[一二三四五六日天1-7])$",
+        )
+        .expect("valid bare weekday regex")
+    });
+    let trimmed = phrase.trim();
+    let folded = crate::text_norm::fold_for_search(trimmed);
+    if re.is_match(&folded) || re.is_match(trimmed) {
+        return true;
+    }
+    let vg = validity_common_grammar();
+    let raw_buf = strip_subday_suffix(strip_clock_and_tod(trimmed, vg));
+    let folded_buf = strip_subday_suffix(strip_clock_and_tod(&folded, vg));
+    re.is_match(raw_buf.trim()) || re.is_match(folded_buf.trim())
+}
+
+fn clause_has_recurring_cue(text: &str, start: usize, end: usize) -> bool {
+    let is_sep = |idx: usize, ch: char| -> bool {
+        if matches!(ch, '，' | ',' | '。' | '；' | ';' | '！' | '!' | '？' | '?' | '\n') {
+            return true;
+        }
+        if ch == '.' {
+            let next_idx = idx + ch.len_utf8();
+            return text[next_idx..]
+                .chars()
+                .next()
+                .is_none_or(|next| !next.is_alphanumeric());
+        }
+        false
+    };
+    let left = text[..start]
+        .char_indices()
+        .rev()
+        .find(|&(idx, ch)| is_sep(idx, ch))
+        .map_or(0, |(idx, ch)| idx + ch.len_utf8());
+    let right = text[end..]
+        .char_indices()
+        .find(|&(off, ch)| is_sep(end + off, ch))
+        .map_or(text.len(), |(off, _)| end + off);
+    let clause = &text[left..right];
+    let g = future_fallback_grammar();
+    let clause_folded = crate::text_norm::fold_for_search(clause);
+    g.recurring_or_permanent.is_match(clause) || g.recurring_or_permanent.is_match(&clause_folded)
+}
+
+fn is_whole_month_future_phrase(phrase: &str) -> bool {
+    let folded = crate::text_norm::fold_for_search(phrase.trim());
+    if phrase.chars().any(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    if matches!(
+        phrase.trim(),
+        "下个月" | "下月" | "下下个月" | "下下月" | "这个月" | "本月"
+    ) {
+        return true;
+    }
+    matches!(
+        folded.as_str(),
+        "next month"
+            | "this month"
+            | "nachsten monat"
+            | "naechsten monat"
+            | "diesen monat"
+            | "prossimo mese"
+            | "il prossimo mese"
+            | "questo mese"
+            | "mois prochain"
+            | "le mois prochain"
+            | "ce mois"
+            | "proximo mes"
+            | "el proximo mes"
+            | "este mes"
+    )
+}
+
+fn is_whole_week_future_phrase(phrase: &str) -> bool {
+    let folded = crate::text_norm::fold_for_search(phrase.trim());
+    if matches!(
+        phrase.trim(),
+        "下周" | "下星期" | "下礼拜" | "下下周" | "下下星期" | "下下礼拜" | "本周" | "这周"
+    ) {
+        return true;
+    }
+    matches!(
+        folded.as_str(),
+        "next week"
+            | "this week"
+            | "week after next"
+            | "nachste woche"
+            | "naechste woche"
+            | "diese woche"
+            | "prossima settimana"
+            | "la prossima settimana"
+            | "questa settimana"
+            | "semaine prochaine"
+            | "la semaine prochaine"
+            | "cette semaine"
+            | "proxima semana"
+            | "la proxima semana"
+            | "semana que viene"
+            | "la semana que viene"
+            | "esta semana"
+    )
+}
+
+fn is_weekend_phrase(phrase: &str) -> bool {
+    let folded = crate::text_norm::fold_for_search(phrase.trim());
+    phrase.contains("周末")
+        || folded.contains("weekend")
+        || folded.contains("week-end")
+        || folded.contains("wochenende")
+        || folded.contains("fine settimana")
+        || folded.contains("fin de semana")
+}
+
+fn format_future_hint(phrase: &str, resolved_end: NaiveDate) -> String {
+    if is_whole_month_future_phrase(phrase) {
+        return resolved_end.format("%Y-%m").to_string();
+    }
+    if is_weekend_phrase(phrase) {
+        if let Some(sat) = resolved_end.checked_sub_days(Days::new(1)) {
+            return format!(
+                "{}..{}",
+                sat.format("%Y-%m-%d"),
+                resolved_end.format("%Y-%m-%d")
+            );
+        }
+    }
+    if is_whole_week_future_phrase(phrase) {
+        if let Some(mon) = resolved_end.checked_sub_days(Days::new(6)) {
+            return format!(
+                "{}..{}",
+                mon.format("%Y-%m-%d"),
+                resolved_end.format("%Y-%m-%d")
+            );
+        }
+    }
+    resolved_end.format("%Y-%m-%d").to_string()
+}
+
+fn format_historical_hint(phrase: &str, window: DateWindow) -> String {
+    if window.start == window.end {
+        return window.start.format("%Y-%m-%d").to_string();
+    }
+    let folded = crate::text_norm::fold_for_search(phrase.trim());
+    if (window.start.month() == 1
+        && window.start.day() == 1
+        && window.end.month() == 12
+        && window.end.day() == 31
+        && window.start.year() == window.end.year())
+        || matches!(
+            folded.as_str(),
+            "this year"
+                | "last year"
+                | "今年"
+                | "去年"
+                | "前年"
+                | "dieses jahr"
+                | "letztes jahr"
+                | "quest'anno"
+                | "l'anno scorso"
+                | "cette annee"
+                | "l'an dernier"
+                | "l'annee derniere"
+                | "este ano"
+                | "el ano pasado"
+        )
+    {
+        return format!("{}", window.start.year());
+    }
+    let is_full_month = window.start.day() == 1
+        && month_end(window.start.year(), window.start.month()) == Some(window.end);
+    if is_full_month
+        || matches!(
+            folded.as_str(),
+            "this month"
+                | "last month"
+                | "本月"
+                | "这个月"
+                | "上个月"
+                | "上月"
+                | "diesen monat"
+                | "letzten monat"
+                | "questo mese"
+                | "il mese scorso"
+                | "ce mois"
+                | "le mois dernier"
+                | "este mes"
+                | "el mes pasado"
+        )
+    {
+        return window.start.format("%Y-%m").to_string();
+    }
+    format!(
+        "{}..{}",
+        window.start.format("%Y-%m-%d"),
+        window.end.format("%Y-%m-%d")
+    )
+}
+
+pub fn resolve_extraction_date_hints(
+    texts: &[&str],
     today: NaiveDate,
     lang: Option<Lang>,
-) -> Option<String> {
+) -> std::collections::BTreeMap<String, String> {
     let g = future_fallback_grammar();
-    let user_folded = crate::text_norm::fold_for_search(user_text);
-    let mem_folded = crate::text_norm::fold_for_search(memory_text);
-    if g.recurring_or_permanent.is_match(user_text)
-        || g.recurring_or_permanent.is_match(&user_folded)
-        || g.recurring_or_permanent.is_match(memory_text)
-        || g.recurring_or_permanent.is_match(&mem_folded)
-    {
-        return None;
-    }
-    fn clause_around(text: &str, start: usize, end: usize) -> &str {
-        let is_sep = |idx: usize, ch: char| -> bool {
-            if matches!(ch, '，' | ',' | '。' | '；' | ';' | '！' | '!' | '？' | '?' | '\n') {
-                return true;
-            }
-            if ch == '.' {
-                let next_idx = idx + ch.len_utf8();
-                return text[next_idx..]
-                    .chars()
-                    .next()
-                    .is_none_or(|next| !next.is_alphanumeric());
-            }
-            false
-        };
-        let left = text[..start]
-            .char_indices()
-            .rev()
-            .find(|&(idx, ch)| is_sep(idx, ch))
-            .map_or(0, |(idx, ch)| idx + ch.len_utf8());
-        let right = text[end..]
-            .char_indices()
-            .find(|&(off, ch)| is_sep(end + off, ch))
-            .map_or(text.len(), |(off, _)| end + off);
-        &text[left..right]
-    }
-    let try_source = |raw: &str, folded: &str| -> Option<String> {
-        let mut best: Option<NaiveDate> = None;
-        let mut consider = |phrase: &str| {
-            if let Ok(resolved) = resolve_validity_date_at_for_lang(phrase, today, lang) {
-                if let Ok(d) = NaiveDate::parse_from_str(&resolved, "%Y/%m/%d") {
-                    let delta = (d - today).num_days();
-                    if (0..=366).contains(&delta) && best.is_none_or(|cur| d > cur) {
-                        best = Some(d);
+    let mut hints = std::collections::BTreeMap::<String, String>::new();
+    let mut seen_folded = std::collections::BTreeSet::<String>::new();
+    for raw_text in texts {
+        let clean = strip_session_header_lines(raw_text);
+        if clean.trim().is_empty() {
+            continue;
+        }
+        let mut future_ranges: Vec<(usize, usize)> = Vec::new();
+        if crate::text_norm::contains_cjk(&clean) {
+            static ZH_EXT_FUTURE: OnceLock<Regex> = OnceLock::new();
+            let zh_ext_re = ZH_EXT_FUTURE.get_or_init(|| {
+                Regex::new(&format!(
+                    r"(?:{}|(?:下下|下|本|这)(?:个)?月)",
+                    g.zh_future.as_str()
+                ))
+                .expect("valid zh extraction future regex")
+            });
+            for m in zh_ext_re.find_iter(&clean) {
+                if hints.len() >= 8 {
+                    break;
+                }
+                let matched = m.as_str().trim();
+                if matched.is_empty()
+                    || is_already_explicit_iso(matched)
+                    || is_bare_unmodified_weekday(matched)
+                    || has_recurring_prefix(&clean[..m.start()])
+                    || clause_has_recurring_cue(&clean, m.start(), m.end())
+                {
+                    continue;
+                }
+                if let Ok(resolved) = resolve_validity_date_at_for_lang(matched, today, lang) {
+                    if let Ok(d) = NaiveDate::parse_from_str(&resolved, "%Y/%m/%d") {
+                        let key_fold = crate::text_norm::fold_for_search(matched);
+                        future_ranges.push((m.start(), m.end()));
+                        if seen_folded.insert(key_fold) {
+                            hints.insert(matched.to_owned(), format_future_hint(matched, d));
+                        }
                     }
                 }
             }
-        };
-        if crate::text_norm::contains_cjk(raw) {
-            for m in g.zh_future.find_iter(raw) {
-                let clause = clause_around(raw, m.start(), m.end());
-                let clause_folded = crate::text_norm::fold_for_search(clause);
-                if g.past_context.is_match(clause) || g.past_context.is_match(&clause_folded) {
-                    continue;
-                }
-                consider(m.as_str());
-            }
         }
-        for m in g.latin_future.find_iter(folded) {
-            let clause = clause_around(folded, m.start(), m.end());
-            if g.past_context.is_match(clause) {
-                continue;
+        let (folded, char_map) = fold_latin_with_map(&clean);
+        for m in g.latin_future.find_iter(&folded) {
+            if hints.len() >= 8 {
+                break;
             }
-            let matched = m.as_str();
+            let matched_folded = m.as_str();
             let prefix = folded[..m.start()].trim_end();
-            if matched.starts_with("morgen")
+            if matched_folded.starts_with("morgen")
                 && (prefix.ends_with("guten")
                     || prefix.ends_with("schonen")
                     || prefix.ends_with("schoenen")
@@ -1159,7 +1706,7 @@ pub fn infer_future_validity_date(
             {
                 continue;
             }
-            if matched.starts_with("manana")
+            if matched_folded.starts_with("manana")
                 && (prefix.ends_with("por la")
                     || prefix.ends_with("de la")
                     || prefix.ends_with("en la")
@@ -1167,11 +1714,415 @@ pub fn infer_future_validity_date(
             {
                 continue;
             }
-            consider(matched);
+            let Some((orig_start, orig_end)) = map_norm_span(&folded, &char_map, m.start(), m.end())
+            else {
+                continue;
+            };
+            let orig_phrase = clean[orig_start..orig_end].trim();
+            if orig_phrase.is_empty()
+                || is_already_explicit_iso(orig_phrase)
+                || is_bare_unmodified_weekday(orig_phrase)
+                || has_recurring_prefix(&clean[..orig_start])
+                || clause_has_recurring_cue(&clean, orig_start, orig_end)
+            {
+                continue;
+            }
+            if let Ok(resolved) = resolve_validity_date_at_for_lang(orig_phrase, today, lang) {
+                if let Ok(d) = NaiveDate::parse_from_str(&resolved, "%Y/%m/%d") {
+                    let key_fold = crate::text_norm::fold_for_search(orig_phrase);
+                    future_ranges.push((orig_start, orig_end));
+                    if seen_folded.insert(key_fold) {
+                        hints.insert(orig_phrase.to_owned(), format_future_hint(orig_phrase, d));
+                    }
+                }
+            }
         }
-        best.map(|d| d.format("%Y/%m/%d").to_string())
+        if let Ok(hist_spans) = collect_all_historical(&clean, today, lang, false) {
+            for span in hist_spans {
+                if hints.len() >= 8 {
+                    break;
+                }
+                if future_ranges
+                    .iter()
+                    .any(|&(fs, fe)| span.orig_start < fe && span.orig_end > fs)
+                {
+                    continue;
+                }
+                let orig_phrase = clean[span.orig_start..span.orig_end].trim();
+                let key_fold = crate::text_norm::fold_for_search(orig_phrase);
+                if orig_phrase.is_empty()
+                    || matches!(key_fold.as_str(), "刚才" | "刚刚" | "just now")
+                    || is_already_explicit_iso(orig_phrase)
+                    || is_bare_unmodified_weekday(orig_phrase)
+                    || has_recurring_prefix(&clean[..span.orig_start])
+                    || clause_has_recurring_cue(&clean, span.orig_start, span.orig_end)
+                {
+                    continue;
+                }
+                if span.window.start <= span.window.end
+                    && span.window.end <= today
+                    && (span.window.end - span.window.start).num_days() <= 366
+                    && seen_folded.insert(key_fold)
+                {
+                    hints.insert(
+                        orig_phrase.to_owned(),
+                        format_historical_hint(orig_phrase, span.window),
+                    );
+                }
+            }
+        }
+        static SEASON_RE: OnceLock<Regex> = OnceLock::new();
+        static DUR_AGO_RE: OnceLock<Regex> = OnceLock::new();
+        #[allow(clippy::regex_creation_in_loops)]
+        let season_re = SEASON_RE.get_or_init(|| {
+            Regex::new(r"(?i)(?:(last|this|next)\s+(spring|summer|fall|autumn|winter)|(去年|今年|明年)(春天|春季|夏天|夏季|秋天|秋季|冬天|冬季))")
+                .expect("valid season_re")
+        });
+        for c in season_re.captures_iter(&clean) {
+            if hints.len() >= 8 {
+                break;
+            }
+            let phrase = c.get(0).map_or("", |m| m.as_str()).trim();
+            let key_fold = crate::text_norm::fold_for_search(phrase);
+            if !seen_folded.insert(key_fold) {
+                continue;
+            }
+            let (rel, sname) = if let (Some(r), Some(s)) = (c.get(1), c.get(2)) {
+                (r.as_str().to_ascii_lowercase(), s.as_str().to_ascii_lowercase())
+            } else {
+                let r = match c.get(3).map_or("", |m| m.as_str()) {
+                    "去年" => "last",
+                    "明年" => "next",
+                    _ => "this",
+                };
+                let s = match c.get(4).map_or("", |m| m.as_str()) {
+                    "春天" | "春季" => "spring",
+                    "夏天" | "夏季" => "summer",
+                    "秋天" | "秋季" => "autumn",
+                    _ => "winter",
+                };
+                (r.to_owned(), s.to_owned())
+            };
+            let y = match rel.as_str() {
+                "last" => today.year() - 1,
+                "next" => today.year() + 1,
+                _ => today.year(),
+            };
+            let range = match sname.as_str() {
+                "spring" => format!("{y:04}-03..{y:04}-05"),
+                "summer" => format!("{y:04}-06..{y:04}-08"),
+                "fall" | "autumn" => format!("{y:04}-09..{y:04}-11"),
+                _ => format!("{y:04}-12..{:04}-02", y + 1),
+            };
+            hints.insert(phrase.to_owned(), range);
+        }
+        #[allow(clippy::regex_creation_in_loops)]
+        let dur_re = DUR_AGO_RE.get_or_init(|| {
+            Regex::new(r"(?i)\bfor\s+(\d{1,2})\s+(days?|weeks?|months?|years?)\b")
+                .expect("valid dur_re")
+        });
+        for c in dur_re.captures_iter(&clean) {
+            if hints.len() >= 8 {
+                break;
+            }
+            let phrase = c.get(0).map_or("", |m| m.as_str()).trim();
+            let key_fold = crate::text_norm::fold_for_search(phrase);
+            if !seen_folded.insert(key_fold) {
+                continue;
+            }
+            if let Ok(n) = c[1].parse::<i64>() {
+                let unit = c[2].to_ascii_lowercase();
+                let start = if unit.starts_with("day") {
+                    today - chrono::Duration::days(n)
+                } else if unit.starts_with("week") {
+                    today - chrono::Duration::days(n * 7)
+                } else if unit.starts_with("month") {
+                    today - chrono::Duration::days(n * 30)
+                } else {
+                    today - chrono::Duration::days(n * 365)
+                };
+                hints.insert(
+                    phrase.to_owned(),
+                    format!("for {} {} as of {}, since ~{}", n, &c[2], today.format("%Y-%m-%d"), start.format("%Y-%m-%d")),
+                );
+            }
+        }
+    }
+    hints
+}
+
+
+fn month_last_day(year: i32, month: u32) -> u32 {
+    let next = if month == 12 {
+        NaiveDate::from_ymd_opt(year + 1, 1, 1)
+    } else {
+        NaiveDate::from_ymd_opt(year, month + 1, 1)
     };
-    try_source(memory_text, &mem_folded).or_else(|| try_source(user_text, &user_folded))
+    next.and_then(|d| d.pred_opt())
+        .map_or(28, |d| d.day())
+}
+
+pub fn extract_event_time_metadata(text: &str) -> (String, String, String) {
+    static RANGE_YMD_RE: OnceLock<Regex> = OnceLock::new();
+    static RANGE_YM_RE: OnceLock<Regex> = OnceLock::new();
+    static POINT_YMD_RE: OnceLock<Regex> = OnceLock::new();
+    static POINT_YM_RE: OnceLock<Regex> = OnceLock::new();
+    static ONGOING_RE: OnceLock<Regex> = OnceLock::new();
+    static BIRTH_YEAR_RE: OnceLock<Regex> = OnceLock::new();
+    static YEAR_CTX_RE: OnceLock<Regex> = OnceLock::new();
+    static RECUR_RE: OnceLock<Regex> = OnceLock::new();
+
+    let ongoing = ONGOING_RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)(?:\b(?:since|as\s+of|starting\s+from)\s+(?:19|20)\d{2}\b|\bfrom\s+(?:19|20)\d{2}(?:[-/]\d{1,2}(?:[-/]\d{1,2})?)?\s+onwards?\b|自\s*(?:19|20)\d{2}|从\s*(?:19|20)\d{2}[^，,。.;；\n]{0,16}(?:起|开始|以来|至今)|(?:19|20)\d{2}(?:[-/年]\d{1,2}(?:[-/月]\d{1,2}[日号]?)?|年)?\s*(?:起|开始|以来))",
+        )
+        .expect("valid ongoing_re")
+    });
+
+    let range_ymd = RANGE_YMD_RE.get_or_init(|| {
+        Regex::new(r"\b(19\d{2}|20\d{2})-(\d{2})-(\d{2})\s*(?:\.\.|to|–|-)\s*(19\d{2}|20\d{2})-(\d{2})-(\d{2})\b")
+            .expect("valid range_ymd")
+    });
+    if let Some(c) = range_ymd.captures(text) {
+        let s = format!("{}-{}-{}", &c[1], &c[2], &c[3]);
+        let e = format!("{}-{}-{}", &c[4], &c[5], &c[6]);
+        if NaiveDate::parse_from_str(&s, "%Y-%m-%d").is_ok()
+            && NaiveDate::parse_from_str(&e, "%Y-%m-%d").is_ok()
+        {
+            return (s, e, "range".into());
+        }
+    }
+    let range_ym = RANGE_YM_RE.get_or_init(|| {
+        Regex::new(r"\b(19\d{2}|20\d{2})-(\d{2})\s*\.\.\s*(19\d{2}|20\d{2})-(\d{2})\b")
+            .expect("valid range_ym")
+    });
+    if let Some(c) = range_ym.captures(text) {
+        if let (Ok(y1), Ok(m1), Ok(y2), Ok(m2)) = (
+            c[1].parse::<i32>(),
+            c[2].parse::<u32>(),
+            c[3].parse::<i32>(),
+            c[4].parse::<u32>(),
+        ) {
+            if (1..=12).contains(&m1) && (1..=12).contains(&m2) {
+                let s = format!("{y1:04}-{m1:02}-01");
+                let e = format!("{y2:04}-{m2:02}-{:02}", month_last_day(y2, m2));
+                return (s, e, "range".into());
+            }
+        }
+    }
+    let point_ymd = POINT_YMD_RE.get_or_init(|| {
+        Regex::new(r"\b(19\d{2}|20\d{2})-(\d{2})-(\d{2})\b").expect("valid point_ymd")
+    });
+    if let Some(c) = point_ymd.captures(text) {
+        let s = format!("{}-{}-{}", &c[1], &c[2], &c[3]);
+        if NaiveDate::parse_from_str(&s, "%Y-%m-%d").is_ok() {
+            if ongoing.is_match(text) {
+                return (s, String::new(), "duration_since".into());
+            }
+            return (s.clone(), s, "point".into());
+        }
+    }
+    let point_ym = POINT_YM_RE.get_or_init(|| {
+        Regex::new(r"\b(19\d{2}|20\d{2})-(\d{2})\b").expect("valid point_ym")
+    });
+    if let Some(c) = point_ym.captures(text) {
+        if let (Ok(y), Ok(m)) = (c[1].parse::<i32>(), c[2].parse::<u32>()) {
+            if (1..=12).contains(&m) {
+                let s = format!("{y:04}-{m:02}-01");
+                if ongoing.is_match(text) {
+                    return (s, String::new(), "duration_since".into());
+                }
+                let e = format!("{y:04}-{m:02}-{:02}", month_last_day(y, m));
+                return (s, e, "range".into());
+            }
+        }
+    }
+    let recur = RECUR_RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:\bevery\s+(?:day|morning|evening|night|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekday|weekend)\b|\b(?:daily|weekly|monthly|jeden|jedes|tous\s+les|ogni|cada|todos\s+los)\b|每(?:天|日|周|星期|礼拜|月))")
+            .expect("valid recur")
+    });
+    if recur.is_match(text) {
+        return (String::new(), String::new(), "recurring".into());
+    }
+    let birth_year = BIRTH_YEAR_RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:\bborn\s+in\s+(?:19|20)\d{2}\b|(?:19|20)\d{2}\s*年\s*(?:出生|生于|生人))")
+            .expect("valid birth_year_re")
+    });
+    if birth_year.is_match(text) {
+        return (String::new(), String::new(), "standing".into());
+    }
+    let year_ctx = YEAR_CTX_RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:\b(?P<kw>in|since|from|as\s+of|during|summer|winter|spring|fall|autumn)\s+(?P<y1>19\d{2}|20\d{2})\b|(?P<zh_since>自|从)?\s*(?P<y2>19\d{2}|20\d{2})年)")
+            .expect("valid year_ctx")
+    });
+    if let Some(c) = year_ctx.captures(text) {
+        let y_str = c
+            .name("y1")
+            .or_else(|| c.name("y2"))
+            .map_or("", |m| m.as_str());
+        if let Ok(y) = y_str.parse::<i32>() {
+            let kw_since = c.name("kw").is_some_and(|k| {
+                let low = k.as_str().to_ascii_lowercase();
+                low == "since" || low == "from" || low.starts_with("as")
+            });
+            if kw_since || c.name("zh_since").is_some() || ongoing.is_match(text) {
+                return (format!("{y:04}-01-01"), String::new(), "duration_since".into());
+            }
+            return (format!("{y:04}-01-01"), format!("{y:04}-12-31"), "range".into());
+        }
+    }
+    (String::new(), String::new(), String::new())
+}
+
+fn month_names_multilingual(m: u32) -> &'static [&'static str] {
+    match m {
+        1 => &["january", "jan", "1月", "一月", "januar", "gennaio", "janvier", "enero"],
+        2 => &["february", "feb", "2月", "二月", "februar", "febbraio", "fevrier", "febrero"],
+        3 => &["march", "mar", "3月", "三月", "marz", "marzo", "mars"],
+        4 => &["april", "apr", "4月", "四月", "aprile", "avril", "abril"],
+        5 => &["may", "5月", "五月", "mai", "maggio", "mayo"],
+        6 => &["june", "jun", "6月", "六月", "juni", "giugno", "juin", "junio"],
+        7 => &["july", "jul", "7月", "七月", "juli", "luglio", "juillet", "julio"],
+        8 => &["august", "aug", "8月", "八月", "agosto", "aout"],
+        9 => &["september", "sep", "sept", "9月", "九月", "settembre", "septembre", "septiembre"],
+        10 => &["october", "oct", "10月", "十月", "oktober", "ottobre", "octobre", "octubre"],
+        11 => &["november", "nov", "11月", "十一月", "novembre", "noviembre"],
+        12 => &["december", "dec", "12月", "十二月", "dezember", "dicembre", "decembre", "diciembre"],
+        _ => &[],
+    }
+}
+
+pub fn synthesize_date_tokens(start_ymd: &str, end_ymd: &str) -> Vec<String> {
+    let Ok(s) = NaiveDate::parse_from_str(start_ymd, "%Y-%m-%d") else {
+        return Vec::new();
+    };
+    let e = NaiveDate::parse_from_str(end_ymd, "%Y-%m-%d").unwrap_or(s).max(s);
+    let mut out = BTreeSet::<String>::new();
+    let span_days = (e - s).num_days();
+    out.insert(format!("{:04}", s.year()));
+    if e.year() != s.year() {
+        out.insert(format!("{:04}", e.year()));
+    }
+    if span_days == 0 {
+        let y = s.year();
+        let m = s.month();
+        let d = s.day();
+        out.insert(format!("{y:04}{m:02}"));
+        out.insert(format!("{y:04}{m:02}{d:02}"));
+        for &mn in month_names_multilingual(m) {
+            out.insert(mn.to_owned());
+            if mn.is_ascii() && mn.len() >= 3 {
+                out.insert(format!("{mn}{y:04}"));
+                out.insert(format!("{mn}{d}"));
+                out.insert(format!("{d}{mn}"));
+                out.insert(format!("{mn}{d:02}"));
+            }
+        }
+        out.insert(format!("{y:04}年{m}月"));
+        out.insert(format!("{m}月{d}日"));
+        out.insert(format!("{m}月{d}号"));
+    } else if span_days <= 370 {
+        let mut cur_y = s.year();
+        let mut cur_m = s.month();
+        let mut months_seen = Vec::new();
+        for _ in 0..13 {
+            months_seen.push((cur_y, cur_m));
+            if cur_y == e.year() && cur_m == e.month() {
+                break;
+            }
+            if cur_m == 12 {
+                cur_y += 1;
+                cur_m = 1;
+            } else {
+                cur_m += 1;
+            }
+        }
+        if months_seen.len() <= 4 {
+            for &(y, m) in &months_seen {
+                out.insert(format!("{y:04}{m:02}"));
+                for &mn in month_names_multilingual(m) {
+                    out.insert(mn.to_owned());
+                    if mn.is_ascii() && mn.len() >= 3 {
+                        out.insert(format!("{mn}{y:04}"));
+                    }
+                }
+                out.insert(format!("{y:04}年{m}月"));
+            }
+        }
+        if (50..=110).contains(&span_days) {
+            let sm = s.month();
+            let season: &[&str] = match sm {
+                3..=5 => &["spring", "春天", "春季", "fruehling", "printemps", "primavera"],
+                6..=8 => &["summer", "夏天", "夏季", "sommer", "ete", "estate", "verano"],
+                9..=11 => &["autumn", "fall", "秋天", "秋季", "herbst", "automne", "autunno", "otono"],
+                _ => &["winter", "冬天", "冬季", "hiver", "inverno", "invierno"],
+            };
+            for &sw in season {
+                out.insert(sw.to_owned());
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+pub fn extract_query_date_tokens(query: &str) -> Vec<String> {
+    static MD_EN_RE: OnceLock<Regex> = OnceLock::new();
+    static DM_EN_RE: OnceLock<Regex> = OnceLock::new();
+    static ZH_MD_RE: OnceLock<Regex> = OnceLock::new();
+    let folded = crate::text_norm::fold_for_search(query);
+    let mut out = BTreeSet::<String>::new();
+    let month_idx = |w: &str| -> Option<u32> {
+        (1..=12).find(|&m| month_names_multilingual(m).contains(&w))
+    };
+    let md_re = MD_EN_RE.get_or_init(|| {
+        Regex::new(r"\b([a-z]{3,10})\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(19\d{2}|20\d{2}))?\b")
+            .expect("valid md_re")
+    });
+    for c in md_re.captures_iter(&folded) {
+        if let (Some(m), Ok(d)) = (month_idx(&c[1]), c[2].parse::<u32>()) {
+            if (1..=31).contains(&d) {
+                let mn = month_names_multilingual(m)[0];
+                out.insert(format!("{mn}{d}"));
+                out.insert(format!("{d}{mn}"));
+                if let Some(ym) = c.get(3) {
+                    out.insert(format!("{}{:02}{:02}", ym.as_str(), m, d));
+                    out.insert(format!("{mn}{}", ym.as_str()));
+                }
+            }
+        }
+    }
+    let dm_re = DM_EN_RE.get_or_init(|| {
+        Regex::new(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3,10})(?:,?\s+(19\d{2}|20\d{2}))?\b")
+            .expect("valid dm_re")
+    });
+    for c in dm_re.captures_iter(&folded) {
+        if let (Ok(d), Some(m)) = (c[1].parse::<u32>(), month_idx(&c[2])) {
+            if (1..=31).contains(&d) {
+                let mn = month_names_multilingual(m)[0];
+                out.insert(format!("{mn}{d}"));
+                out.insert(format!("{d}{mn}"));
+                if let Some(ym) = c.get(3) {
+                    out.insert(format!("{}{:02}{:02}", ym.as_str(), m, d));
+                    out.insert(format!("{mn}{}", ym.as_str()));
+                }
+            }
+        }
+    }
+    let zh_re = ZH_MD_RE.get_or_init(|| {
+        Regex::new(r"(?:(19\d{2}|20\d{2})年)?(\d{1,2})月(\d{1,2})[日号]").expect("valid zh_md_re")
+    });
+    for c in zh_re.captures_iter(&folded) {
+        if let (Ok(m), Ok(d)) = (c[2].parse::<u32>(), c[3].parse::<u32>()) {
+            if (1..=12).contains(&m) && (1..=31).contains(&d) {
+                out.insert(format!("{m}月{d}日"));
+                out.insert(format!("{m}月{d}号"));
+                if let Some(ym) = c.get(1) {
+                    out.insert(format!("{}{:02}{:02}", ym.as_str(), m, d));
+                }
+            }
+        }
+    }
+    out.into_iter().collect()
 }
 
 #[cfg(test)]
@@ -1198,32 +2149,6 @@ mod tests {
         assert!(resolve_validity_date_at("某个时候", today).is_err());
         assert!(validity_expired("2026/11/30", today).unwrap());
         assert!(!validity_expired("2026/12/01", today).unwrap());
-    }
-
-    #[test]
-    fn infer_future_validity_date_handles_future_events_and_protects_permanent_habits() {
-        let today = date("2026-12-01");
-        for (user, mem, lang, expected) in [
-            ("明天下午去修遮阳棚", "明天下午修遮阳棚", Some(Lang::ZhHans), Some("2026/12/02")),
-            ("The plumber arrives tomorrow morning", "Plumber arriving tomorrow morning", Some(Lang::En), Some("2026/12/02")),
-            ("Am Freitag kommt der Monteur", "Monteur kommt am Freitag", Some(Lang::De), Some("2026/12/04")),
-            ("Domani sera ho una visita", "Visita domani sera", Some(Lang::It), Some("2026/12/02")),
-            ("Demain j'ai un rendez-vous", "Rendez-vous demain", Some(Lang::Fr), Some("2026/12/02")),
-            ("Mañana tenemos reunión", "Reunión mañana", Some(Lang::Es), Some("2026/12/02")),
-            ("我每周二晚上上木工课", "每周二晚上上木工课", Some(Lang::ZhHans), None),
-            ("I go sailing every Friday", "User goes sailing every Friday", Some(Lang::En), None),
-            ("Jeden Dienstag mache ich Sport", "Dienstags Sport", Some(Lang::De), None),
-            ("Ogni venerdì vado in piscina", "Venerdì piscina", Some(Lang::It), None),
-            ("Chaque mardi je fais du yoga", "Yoga chaque mardi", Some(Lang::Fr), None),
-            ("Los viernes juego al tenis", "Juega al tenis los viernes", Some(Lang::Es), None),
-            ("Yesterday I bought a telescope", "Bought a telescope", Some(Lang::En), None),
-        ] {
-            assert_eq!(
-                infer_future_validity_date(user, mem, today, lang).as_deref(),
-                expected,
-                "user={user}"
-            );
-        }
     }
 
     #[test]
@@ -2142,20 +3067,6 @@ mod tests {
             );
         }
 
-        for (user, mem, expected) in [
-            ("今天上午十点去医院复查", "今天上午十点医院复查", Some("2026/12/17")),
-            ("明天早上八点快递员上门", "明天早上八点快递上门", Some("2026/12/18")),
-            ("下周四下午五点开季度评审会", "下周四下午五点季度评审会", Some("2026/12/24")),
-            ("下月五号上午体检", "下月五号上午体检", Some("2027/01/05")),
-            ("每周四下午五点健身", "每周四下午五点健身", None),
-            ("上周三上午去了医院", "上周三上午去医院", None),
-        ] {
-            assert_eq!(
-                infer_future_validity_date(user, mem, today, Some(Lang::ZhHans)).as_deref(),
-                expected,
-                "infer_future_validity_date failed for `{user}`"
-            );
-        }
     }
 
     #[test]
@@ -2179,33 +3090,5 @@ mod tests {
                 "failed to resolve `{phrase}`"
             );
         }
-        assert_eq!(
-            infer_future_validity_date(
-                "haha guten Morgen übrigens ist meine neue Zahnärztin Dr Weber",
-                "Neue Zahnärztin ist Dr Weber",
-                today,
-                Some(Lang::De),
-            ),
-            None
-        );
-        assert_eq!(
-            infer_future_validity_date(
-                "Prefiero tomar té rojo por la mañana",
-                "Usuario prefiere té rojo por la mañana",
-                today,
-                Some(Lang::Es),
-            ),
-            None
-        );
-        assert_eq!(
-            infer_future_validity_date(
-                "Morgen kommt der Handwerker um 9 Uhr",
-                "Morgen kommt der Handwerker um 9 Uhr",
-                today,
-                Some(Lang::De),
-            )
-            .as_deref(),
-            Some("2026/12/04")
-        );
     }
 }

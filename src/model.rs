@@ -25,6 +25,9 @@ use tokio::{
 
 #[async_trait]
 pub trait Model: Send + Sync {
+    fn max_context_tokens(&self) -> u32 {
+        DEFAULT_MAX_CONTEXT_TOKENS
+    }
     async fn complete(&self, task: &str, input: Value, budget: Duration) -> Result<Value>;
     fn recall_circuit_breaker(&self) -> Option<Arc<ModelCircuitBreaker>> {
         None
@@ -92,7 +95,6 @@ pub enum PromptLanguage {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PromptVersion {
-    V1,
     #[default]
     V2,
 }
@@ -154,7 +156,7 @@ impl Default for TokenLimits {
     fn default() -> Self {
         Self {
             extract_public_memory: 512,
-            extract_private_memory: 768,
+            extract_private_memory: 1024,
             note_refine: 384,
             note_compress: 1400,
             dream_consolidate: 1024,
@@ -215,7 +217,7 @@ fn estimate_messages_tokens(system_prompt: &str, wire_messages: &[Value]) -> u32
 fn task_min_output_reserve(task: &str) -> u32 {
     match task {
         "dream_consolidate" => 640,
-        "extract_private_memory" => 512,
+        "extract_private_memory" => 640,
         "extract_public_memory" => 384,
         "note_compress" => 1024,
         "note_refine" => 256,
@@ -238,6 +240,15 @@ fn truncate_utf8_in_place(text: &mut String, max_bytes: usize) -> bool {
 }
 
 fn trim_json_payload_once(obj: &mut serde_json::Map<String, Value>, allow_empty_memory: bool) -> bool {
+    if let Some(recent) = obj.get_mut("recent_context").and_then(Value::as_array_mut) {
+        if !recent.is_empty() {
+            recent.remove(0);
+            if recent.is_empty() {
+                obj.remove("recent_context");
+            }
+            return true;
+        }
+    }
     if let Some(cands) = obj.get_mut("candidates").and_then(Value::as_object_mut) {
         if let Some((longest_key, longest_len)) = cands
             .iter()
@@ -1144,7 +1155,6 @@ pub struct QwenModel {
     fg_idle: Notify,
     foreground_circuit: Arc<ModelCircuitBreaker>,
     background_circuit: Arc<ModelCircuitBreaker>,
-    langfuse: crate::langfuse::LangfuseClient,
 }
 
 struct FgGuard<'a> {
@@ -1256,7 +1266,7 @@ impl ModelConfig {
                 self.token_limits.select_memory,
             ]
             .into_iter()
-            .any(|limit| !(16..=8192).contains(&limit) || limit >= self.max_context_tokens)
+            .any(|limit| !(16..=16384).contains(&limit) || limit >= self.max_context_tokens)
         {
             return Err(Error::Invalid("invalid_model_config"));
         }
@@ -1303,14 +1313,9 @@ impl QwenModel {
             fg_idle: Notify::new(),
             foreground_circuit: Arc::new(ModelCircuitBreaker::default_recall()),
             background_circuit: Arc::new(ModelCircuitBreaker::default_background()),
-            langfuse: crate::langfuse::LangfuseClient::disabled(),
         })
     }
 
-    pub fn with_langfuse(mut self, langfuse: crate::langfuse::LangfuseClient) -> Self {
-        self.langfuse = langfuse;
-        self
-    }
 
     pub fn foreground_circuit_breaker(&self) -> Arc<ModelCircuitBreaker> {
         self.foreground_circuit.clone()
@@ -1349,12 +1354,7 @@ impl QwenModel {
             PromptLanguage::Zh => false,
             PromptLanguage::En => true,
         };
-        let (embedded_prompt, foreground) = prompt(task, use_english, self.config.prompt_version)?;
-        let resolved_prompt = self
-            .langfuse
-            .resolve_prompt(task, use_english, embedded_prompt)
-            .await;
-        let prompt_base = resolved_prompt.text.as_str();
+        let (prompt_base, foreground) = prompt(task, use_english, self.config.prompt_version)?;
         let lang_code = lang.as_str();
         let lang_name = lang.display_name();
         let language_instruction = format!(
@@ -1459,15 +1459,9 @@ impl QwenModel {
             1 => json!(0.15),
             _ => json!(0.30),
         };
-        let start_utc = chrono::Utc::now();
-        let io_wall = Instant::now();
         let mut overflow_trim_retries = 0u8;
         let mut transient_http_retries = 0u8;
-        let mut last_overflow_status: Option<u16> = None;
-        let mut final_estimated_input_tokens: u32 = 0;
-        let mut final_effective_max_tokens: u32 = tokens;
-        let mut trace_input_messages: Option<Value> = None;
-        let transport_result: Result<(String, Option<crate::langfuse::TokenUsage>)> = loop {
+        let transport_result: Result<String> = loop {
             let wire_input = serde_json::to_vec(&wire_messages)?;
             if wire_input.len() > 1024 * 1024 {
                 break Err(Error::Capacity);
@@ -1475,8 +1469,6 @@ impl QwenModel {
             let estimated_input_tokens = estimate_messages_tokens(&prompt, &wire_messages);
             let available_out = max_ctx.saturating_sub(estimated_input_tokens.saturating_add(32));
             let effective_max_tokens = tokens.min(available_out.max(16));
-            final_estimated_input_tokens = estimated_input_tokens;
-            final_effective_max_tokens = effective_max_tokens;
             tracing::debug!(
                 stage = "model.admitted",
                 task,
@@ -1494,11 +1486,6 @@ impl QwenModel {
             );
             let mut request_messages = vec![json!({"role":"system", "content":prompt})];
             request_messages.extend(wire_messages.clone());
-            trace_input_messages = if self.langfuse.is_enabled() {
-                Some(Value::Array(request_messages.clone()))
-            } else {
-                None
-            };
             let mut body = json!({
                 "model": self.config.model, "stream": true,
                 "temperature": temperature, "reasoning_effort": "none",
@@ -1527,7 +1514,7 @@ impl QwenModel {
                 Ok(req) => req,
                 Err(_) => break Err(Error::Model),
             };
-            let attempt_res: std::result::Result<(String, Option<crate::langfuse::TokenUsage>), TransportError> = async {
+            let attempt_res: std::result::Result<String, TransportError> = async {
                 let stream = UnixStream::connect(&self.config.socket_path)
                     .await
                     .map_err(|err| {
@@ -1678,9 +1665,9 @@ impl QwenModel {
                         json_buf.len()
                     };
                     let output = if mode_sse == Some(true) {
-                        sse.finish(self.config.max_response_bytes)
+                        sse.finish(task, self.config.max_response_bytes)
                     } else {
-                        parse_response(&json_buf)
+                        parse_response(task, &json_buf)
                     };
                     tracing::debug!(
                         stage = "model.response",
@@ -1714,7 +1701,6 @@ impl QwenModel {
             match attempt_res {
                 Ok(ok) => break Ok(ok),
                 Err(TransportError::ContextOverflow(status_code, err_text)) => {
-                    last_overflow_status = Some(status_code);
                     if overflow_trim_retries >= MAX_OVERFLOW_TRIM_RETRIES {
                         tracing::warn!(
                             stage = "model.context_overflow",
@@ -1790,93 +1776,16 @@ impl QwenModel {
                 Err(TransportError::Other(err)) => break Err(err),
             }
         };
-        if let Some(ctx) = crate::langfuse::current_trace() {
-            if ctx.sampled && self.langfuse.is_enabled() {
-                let end_utc = chrono::Utc::now();
-                let mode_str = match mode {
-                    RequestMode::Initial => "initial",
-                    RequestMode::SemanticCorrection => "semantic_correction",
-                    RequestMode::JsonRepair => "json_repair",
-                };
-                let local_ver = match self.config.prompt_version {
-                    PromptVersion::V1 => "v1",
-                    PromptVersion::V2 => "v2",
-                };
-                let (level, status_message, out_val, usage) = match &transport_result {
-                    Ok((text, usage)) => (
-                        if retry_round > 0 || overflow_trim_retries > 0 {
-                            "WARNING"
-                        } else {
-                            "DEFAULT"
-                        },
-                        if overflow_trim_retries > 0 {
-                            Some(format!("context_overflow_trimmed_{overflow_trim_retries}"))
-                        } else if retry_round > 0 {
-                            Some(format!("{mode_str}_retry_{retry_round}"))
-                        } else {
-                            None
-                        },
-                        Value::String(text.clone()),
-                        usage.clone(),
-                    ),
-                    Err(err) => (
-                        "ERROR",
-                        Some(err.to_string()),
-                        json!({"error": err.to_string()}),
-                        None,
-                    ),
-                };
-                self.langfuse
-                    .record_generation(crate::langfuse::GenerationRecord {
-                        id: None,
-                        trace_id: ctx.trace_id,
-                        parent_observation_id: ctx.parent_observation_id,
-                        name: format!("llm.{task}"),
-                        model: self.config.model.clone(),
-                        model_parameters: json!({
-                            "temperature": temperature,
-                            "max_tokens": final_effective_max_tokens,
-                            "configured_max_tokens": tokens,
-                            "max_context_tokens": max_ctx,
-                            "retry_round": retry_round,
-                            "mode": mode_str,
-                        }),
-                        start_time: start_utc,
-                        end_time: end_utc,
-                        input: trace_input_messages.unwrap_or_else(|| json!([])),
-                        output: out_val,
-                        metadata: json!({
-                            "task": task,
-                            "lang": lang_code,
-                            "prompt_source": resolved_prompt.source,
-                            "local_prompt_version": local_ver,
-                            "foreground": foreground,
-                            "queue_ms": queue_ms as u64,
-                            "io_ms": io_wall.elapsed().as_millis() as u64,
-                            "max_context_tokens": max_ctx,
-                            "estimated_input_tokens": final_estimated_input_tokens,
-                            "effective_max_tokens": final_effective_max_tokens,
-                            "proactive_trimmed": proactive_trimmed,
-                            "overflow_trim_retries": overflow_trim_retries,
-                            "transient_http_retries": transient_http_retries,
-                            "overflow_status": last_overflow_status,
-                        }),
-                        level,
-                        status_message,
-                        prompt_name: resolved_prompt
-                            .version
-                            .map(|_| resolved_prompt.name.clone()),
-                        prompt_version: resolved_prompt.version,
-                        usage,
-                    });
-            }
-        }
-        transport_result.map(|(text, _)| text)
+        transport_result
     }
 }
 
 #[async_trait]
 impl Model for QwenModel {
+    fn max_context_tokens(&self) -> u32 {
+        self.config.max_context_tokens
+    }
+
     fn recall_circuit_breaker(&self) -> Option<Arc<ModelCircuitBreaker>> {
         Some(self.foreground_circuit.clone())
     }
@@ -1991,24 +1900,6 @@ impl Model for QwenModel {
                 circuit_pool,
                 status = "circuit_open"
             );
-            if let Some(ctx) = crate::langfuse::current_trace() {
-                if ctx.sampled && self.langfuse.is_enabled() {
-                    let now = chrono::Utc::now();
-                    self.langfuse.record_span(crate::langfuse::SpanRecord {
-                        id: None,
-                        trace_id: ctx.trace_id,
-                        parent_observation_id: ctx.parent_observation_id,
-                        name: format!("llm.circuit_open.{task}"),
-                        start_time: now,
-                        end_time: now,
-                        input: None,
-                        output: Some(json!({"reason": "model_circuit_open", "circuit_pool": circuit_pool})),
-                        metadata: json!({"task": task, "circuit_pool": circuit_pool}),
-                        level: "WARNING",
-                        status_message: Some("model_circuit_open".into()),
-                    });
-                }
-            }
             return Err(Error::CircuitOpen);
         };
         let result = match timeout_at(deadline, operation).await {
@@ -2043,7 +1934,7 @@ impl Model for QwenModel {
 fn task_json_shape(task: &str) -> &'static str {
     match task {
         "extract_public_memory" => r#"{"shared":[{"operation":"insert|update|delete","category":"...","id":"","value":{},"evidence":"..."}]}"#,
-        "extract_private_memory" => r#"{"private":[{"operation":"insert|update|delete","target_ids":[],"text":"...","recall_triggers":[],"validity_date":"","evidence":"..."}]}"#,
+        "extract_private_memory" => r#"{"private":[{"evidence":"...","operation":"insert|update|delete","target_ids":[],"text":"...","recall_triggers":[]}]}"#,
         "dream_consolidate" => r#"{"triggers":[],"merges":[],"deletes":[]}"#,
         "note_refine" => r#"{"has_value":true,"refined_dialogue":"..."}"#,
         "search_plan" => r#"{"date_term":[],"keywords":[]}"#,
@@ -2052,90 +1943,48 @@ fn task_json_shape(task: &str) -> &'static str {
     }
 }
 
-fn prompt(task: &str, use_english: bool, version: PromptVersion) -> Result<(&'static str, bool)> {
-    match (version, task, use_english) {
-        (PromptVersion::V1, "extract_public_memory", false) => {
-            Ok((include_str!("../prompts/extract_public_memory.md"), false))
-        }
-        (PromptVersion::V1, "extract_public_memory", true) => {
-            Ok((include_str!("../prompts/en/extract_public_memory.md"), false))
-        }
-        (PromptVersion::V1, "extract_private_memory", false) => {
-            Ok((include_str!("../prompts/extract_private_memory.md"), false))
-        }
-        (PromptVersion::V1, "extract_private_memory", true) => {
-            Ok((include_str!("../prompts/en/extract_private_memory.md"), false))
-        }
-        (PromptVersion::V1, "note_refine", false) => {
-            Ok((include_str!("../prompts/note_refine.md"), false))
-        }
-        (PromptVersion::V1, "note_refine", true) => {
-            Ok((include_str!("../prompts/en/note_refine.md"), false))
-        }
-        (PromptVersion::V1, "note_compress", false) => {
-            Ok((include_str!("../prompts/note_compress.md"), false))
-        }
-        (PromptVersion::V1, "note_compress", true) => {
-            Ok((include_str!("../prompts/en/note_compress.md"), false))
-        }
-        (PromptVersion::V1, "dream_consolidate", false) => {
-            Ok((include_str!("../prompts/dream_consolidate.md"), false))
-        }
-        (PromptVersion::V1, "dream_consolidate", true) => {
-            Ok((include_str!("../prompts/en/dream_consolidate.md"), false))
-        }
-        (PromptVersion::V1, "search_plan", false) => {
-            Ok((include_str!("../prompts/search_plan.md"), true))
-        }
-        (PromptVersion::V1, "search_plan", true) => {
-            Ok((include_str!("../prompts/en/search_plan.md"), true))
-        }
-        (PromptVersion::V1, "select_memory", false) => {
-            Ok((include_str!("../prompts/select_memory.md"), true))
-        }
-        (PromptVersion::V1, "select_memory", true) => {
-            Ok((include_str!("../prompts/en/select_memory.md"), true))
-        }
-        (PromptVersion::V2, "extract_public_memory", false) => {
+fn prompt(task: &str, use_english: bool, _version: PromptVersion) -> Result<(&'static str, bool)> {
+    match (task, use_english) {
+        ("extract_public_memory", false) => {
             Ok((include_str!("../prompts/v2/extract_public_memory.md"), false))
         }
-        (PromptVersion::V2, "extract_public_memory", true) => {
+        ("extract_public_memory", true) => {
             Ok((include_str!("../prompts/v2/en/extract_public_memory.md"), false))
         }
-        (PromptVersion::V2, "extract_private_memory", false) => {
+        ("extract_private_memory", false) => {
             Ok((include_str!("../prompts/v2/extract_private_memory.md"), false))
         }
-        (PromptVersion::V2, "extract_private_memory", true) => {
+        ("extract_private_memory", true) => {
             Ok((include_str!("../prompts/v2/en/extract_private_memory.md"), false))
         }
-        (PromptVersion::V2, "note_refine", false) => {
+        ("note_refine", false) => {
             Ok((include_str!("../prompts/v2/note_refine.md"), false))
         }
-        (PromptVersion::V2, "note_refine", true) => {
+        ("note_refine", true) => {
             Ok((include_str!("../prompts/v2/en/note_refine.md"), false))
         }
-        (PromptVersion::V2, "note_compress", false) => {
+        ("note_compress", false) => {
             Ok((include_str!("../prompts/v2/note_compress.md"), false))
         }
-        (PromptVersion::V2, "note_compress", true) => {
+        ("note_compress", true) => {
             Ok((include_str!("../prompts/v2/en/note_compress.md"), false))
         }
-        (PromptVersion::V2, "dream_consolidate", false) => {
+        ("dream_consolidate", false) => {
             Ok((include_str!("../prompts/v2/dream_consolidate.md"), false))
         }
-        (PromptVersion::V2, "dream_consolidate", true) => {
+        ("dream_consolidate", true) => {
             Ok((include_str!("../prompts/v2/en/dream_consolidate.md"), false))
         }
-        (PromptVersion::V2, "search_plan", false) => {
+        ("search_plan", false) => {
             Ok((include_str!("../prompts/v2/search_plan.md"), true))
         }
-        (PromptVersion::V2, "search_plan", true) => {
+        ("search_plan", true) => {
             Ok((include_str!("../prompts/v2/en/search_plan.md"), true))
         }
-        (PromptVersion::V2, "select_memory", false) => {
+        ("select_memory", false) => {
             Ok((include_str!("../prompts/v2/select_memory.md"), true))
         }
-        (PromptVersion::V2, "select_memory", true) => {
+        ("select_memory", true) => {
             Ok((include_str!("../prompts/v2/en/select_memory.md"), true))
         }
         _ => Err(Error::Invalid("unknown_model_task")),
@@ -2147,29 +1996,9 @@ struct SseAccumulator {
     line_buf: Vec<u8>,
     content: String,
     finish_reason: Option<String>,
-    usage: Option<crate::langfuse::TokenUsage>,
     done: bool,
 }
 
-fn parse_usage(val: &Value) -> Option<crate::langfuse::TokenUsage> {
-    let obj = val.get("usage")?.as_object()?;
-    let input = obj.get("prompt_tokens").and_then(Value::as_u64);
-    let output = obj.get("completion_tokens").and_then(Value::as_u64);
-    let total = obj.get("total_tokens").and_then(Value::as_u64);
-    let reasoning = obj
-        .get("completion_tokens_details")
-        .and_then(|d| d.get("reasoning_tokens"))
-        .and_then(Value::as_u64);
-    if input.is_none() && output.is_none() && total.is_none() && reasoning.is_none() {
-        return None;
-    }
-    Some(crate::langfuse::TokenUsage {
-        input,
-        output,
-        total,
-        reasoning,
-    })
-}
 
 impl SseAccumulator {
     fn push_bytes(&mut self, data: &[u8], max_content_bytes: usize) -> Result<()> {
@@ -2212,12 +2041,7 @@ impl SseAccumulator {
         if chunk.get("error").is_some_and(|v| !v.is_null()) {
             return Err(Error::Model);
         }
-        let has_usage = if let Some(usage) = parse_usage(&chunk) {
-            self.usage = Some(usage);
-            true
-        } else {
-            false
-        };
+        let has_usage = chunk.get("usage").and_then(Value::as_object).is_some();
         let Some(choices) = chunk.get("choices").and_then(Value::as_array) else {
             return if has_usage {
                 Ok(())
@@ -2256,8 +2080,9 @@ impl SseAccumulator {
 
     fn finish(
         mut self,
+        task: &str,
         max_content_bytes: usize,
-    ) -> Result<(String, Option<crate::langfuse::TokenUsage>)> {
+    ) -> Result<String> {
         if !self.done && !self.line_buf.is_empty() {
             let mut trailing = std::mem::take(&mut self.line_buf);
             while matches!(trailing.last(), Some(b'\n' | b'\r')) {
@@ -2265,24 +2090,86 @@ impl SseAccumulator {
             }
             self.process_line(&trailing, max_content_bytes)?;
         }
-        if self.finish_reason.as_deref() != Some("stop") {
-            return Err(Error::ModelOutput);
+        match self.finish_reason.as_deref() {
+            Some("stop") => Ok(self.content),
+            Some("length") if task == "extract_private_memory" => {
+                salvage_truncated_private_array(&self.content).ok_or(Error::ModelOutput)
+            }
+            _ => Err(Error::ModelOutput),
         }
-        Ok((self.content, self.usage))
     }
 }
 
-fn parse_response(bytes: &[u8]) -> Result<(String, Option<crate::langfuse::TokenUsage>)> {
+fn salvage_truncated_private_array(raw: &str) -> Option<String> {
+    let key_pos = raw.find("\"private\"")?;
+    let after_key = &raw[key_pos + "\"private\"".len()..];
+    let bracket_rel = after_key.find('[')?;
+    let arr_body = &after_key[bracket_rel + 1..];
+    let bytes = arr_body.as_bytes();
+    let mut i = 0usize;
+    let mut in_str = false;
+    let mut escaped = false;
+    let mut depth = 0usize;
+    let mut obj_start: Option<usize> = None;
+    let mut closed_objects = Vec::<&str>::new();
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_str {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'"' => in_str = true,
+            b'{' => {
+                if depth == 0 {
+                    obj_start = Some(i);
+                }
+                depth += 1;
+            }
+            b'}' => {
+                if depth > 0 {
+                    depth -= 1;
+                    if depth == 0 {
+                        if let Some(s_idx) = obj_start.take() {
+                            let slice = &arr_body[s_idx..=i];
+                            if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(slice) {
+                                if map.contains_key("operation") && map.contains_key("text") {
+                                    closed_objects.push(slice);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            b']' if depth == 0 => break,
+            _ => {}
+        }
+        i += 1;
+    }
+    if closed_objects.is_empty() {
+        None
+    } else {
+        Some(format!("{{\"private\":[{}]}}", closed_objects.join(",")))
+    }
+}
+
+fn parse_response(task: &str, bytes: &[u8]) -> Result<String> {
     let response = json_recovery::strict_json(bytes)?;
-    let usage = parse_usage(&response);
     let choices = response
         .get("choices")
         .and_then(Value::as_array)
         .ok_or(Error::ModelOutput)?;
-    if choices.len() != 1 || choices[0].get("finish_reason").and_then(Value::as_str) != Some("stop")
-    {
+    if choices.len() != 1 {
         return Err(Error::ModelOutput);
     }
+    let finish_reason = choices[0].get("finish_reason").and_then(Value::as_str);
     let message = choices[0].get("message").ok_or(Error::ModelOutput)?;
     if message
         .get("tool_calls")
@@ -2295,7 +2182,13 @@ fn parse_response(bytes: &[u8]) -> Result<(String, Option<crate::langfuse::Token
         .and_then(Value::as_str)
         .map(str::to_owned)
         .ok_or(Error::ModelOutput)?;
-    Ok((content, usage))
+    match finish_reason {
+        Some("stop") => Ok(content),
+        Some("length") if task == "extract_private_memory" => {
+            salvage_truncated_private_array(&content).ok_or(Error::ModelOutput)
+        }
+        _ => Err(Error::ModelOutput),
+    }
 }
 
 #[cfg(test)]

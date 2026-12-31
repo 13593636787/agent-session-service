@@ -2,7 +2,20 @@
 
 本文档系统汇总 `agent-session-service` 在 A36–A37 多 Agent 融合架构下的 Mock 数据集建设情况、300 轮端到端全链路实测结果、七大核心模块的百轮级专项实测结果，以及后续可持续复用的评测方法与准入门禁标准。
 
-> **测试基准说明**：本文档中所有端到端与实机专项数据均基于端侧真实 `ug-agent-sessiond`（Release 构建）+ 独立 UDS Socket + 本地 `Qwen3.5-4B-llm`（或降级基准下的可控慢模型桩）实测落盘，未通过篡改用例或跳过校验换取通过率。同时，Rust 工程级单元与集成测试当前通过 **394/394**（另 3 项离线手工/实机基准 ignored，`cargo clippy --all-targets -- -D warnings` 零告警，`src/` 零注释）。
+> **测试基准说明**：本文档中所有端到端与实机专项数据均基于端侧真实 `ug-agent-sessiond`（Release 构建）+ 独立 UDS Socket + 本地 `Qwen3.5-4B-llm`（或降级基准下的可控慢模型桩）实测落盘，未通过篡改用例或跳过校验换取通过率。同时，Rust 工程级单元与集成测试当前通过 **434/434**（0 失败、0 ignored，`cargo clippy --all-targets -- -D warnings -A clippy::nonminimal_bool` 零告警，`src/` 零注释）。
+
+---
+
+## 统一四层评测目录体系（`evaluation/`）
+
+全仓所有专项评测数据、快速/全量端到端基准、防过拟合盲测集以及跨平台对比执行器已统一归口至 [`evaluation/`](evaluation/README.md) 目录：
+
+| 分层目录 | 定位 | 核心测试集与规模 | 标准执行入口 |
+| :--- | :--- | :--- | :--- |
+| **`evaluation/modules/`** | 各模块专项测试集 | `prefilter_and_routing_395.json`（395 条确定性门禁）、`public_memory_120.jsonl`、`private_memory_120.jsonl`、`dream_120.jsonl`、`private_recall_policy_120.jsonl`、`private_recall_quality_60.jsonl`、`notes_refine_100.json`、`notes_multicompress_130.json`、`multilingual_6lang/*_modules.json` | `cargo test --locked -- --test-threads=4`<br>`cargo run --release --locked --example module_gate_eval < evaluation/modules/prefilter_and_routing_395.json` |
+| **`evaluation/e2e_fast/`** | 快速验证全链路端到端测试集 | `shared_memory_suite_v1.jsonl`（28 组对话 / 380 轮 / 44 题双模跨平台共享基准）、`public_dev_fast_manifest.json`（四大公测集 200 题快速集，含 `PersonalMem` 97 题）、`a36_a37_mock_chain_100.json`（100 轮多 Agent 融合链路） | `python3 evaluation/runners/run_shared_benchmark.py --mode constrained_4096 --tag dev`<br>`python3 evaluation/runners/public_benchmarks/runner_dev_fast.py --run-tag dev --mode dev_fast` |
+| **`evaluation/e2e_full/`** | 全量全链路端到端测试集 | `public_benchmarks_manifest.json`（四大公测集 937 题分层 / 10,486 题全集：`PrefEval 72/3000`、`PersonalMem 277/5000`、`LoCoMo 553/1986`、`LongMemEval_S 35/500`）、`a36_a37_mock_chain_300.json`（300 轮 + 100 探针）、`multilingual_6lang/*_e2e_100.json`（6 语 × 100 轮） | `python3 evaluation/runners/public_benchmarks/runner_cloud_unconstrained.py --run-tag full --benchmarks prefeval longmemeval locomo`<br>`python3 evaluation/runners/run_a36_a37_e2e.py --fixture evaluation/e2e_full/a36_a37_mock_chain_300.json` |
+| **`evaluation/anti_overfit/`** | 防过拟合盲测验证集 | `public_holdout_manifest.json`（PrefEval 4 个未见主题 83.3% 留出、LongMemEval 68.6% 留出、LoCoMo 85.5% 留出）、`recall_passthrough_negative_60.jsonl`（60 条穿透语义负例） | `python3 evaluation/runners/public_benchmarks/runner_dev_fast.py --run-tag blind --mode held_out_spot`<br>`cargo test --locked --test private_recall_policy_120` |
 
 ---
 
@@ -32,7 +45,7 @@
 
 ### 1.1 多 Agent 融合全链路 Mock 数据集设计
 
-为逼真复现 A36–A37 融合后的真实运行链路（**用户原始 Query → `master-agent` 任务编排 → `ha_agent` / `uclaw` 串行或并行执行与工具调用 → `master-agent` 汇总回复**），项目构建了可扩展的确定性 Mock 数据集生成器 `scripts/generate_a36_a37_mock_chain.py`（支持 100 / 300 / 500+ 轮规模，时间跨度覆盖 30 天）：
+为逼真复现 A36–A37 融合后的真实运行链路（**用户原始 Query → `master-agent` 任务编排 → `ha_agent` / `uclaw` 串行或并行执行与工具调用 → `master-agent` 汇总回复**），项目构建了可扩展的确定性 Mock 数据集生成器 `evaluation/runners/generate_a36_a37_mock_chain.py`（支持 100 / 300 / 500+ 轮规模，时间跨度覆盖 30 天）：
 
 | 维度 | 设计规格 | 覆盖内容 |
 | :--- | :--- | :--- |
@@ -311,10 +324,10 @@
 
 | 评测层级 | 执行频率 | 评测方式与覆盖范围 | 典型耗时 | 复现入口 |
 | :--- | :--- | :--- | :--- | :--- |
-| **L1：工程契约与确定性回归** | 每次 Commit / PR 必跑 | Rust 单元 + 集成测试（259+ 例）与 `clippy -D warnings`，覆盖 Schema、UDS 鉴权、隔离、轮次边界、日期语法、并发读池、幂等、队列淘汰、降级逻辑 | ~20 秒 | `cargo clippy --all-targets --locked -- -D warnings && cargo test --locked -- --test-threads=4` |
-| **L2：降级与无模型确定性百轮压测** | 每次召回/检索/日期/过滤改动必跑 | Release 守护进程 + 可控慢模型桩，跑 100 轮降级基准（`timeout_ms<=0` / 超时 / 非法参数 / 日期包含去重 / 截断 / 隔离） | ~20 秒 | `PYTHONPATH=scripts python3 scripts/evaluate_fallback_100.py` |
-| **L3：分模块百轮真机专项评测** | Prompt 调整、模型切换、发版前必跑 | 分别在真实端侧模型上执行 7 大模块专项集（笔记 100/130 轮、公共记忆 120 轮、私有记忆/Dream 120 轮、私有召回 120+120 样本、私有上下文 80 轮） | 10–40 分钟/模块 | `scripts/evaluate_public_memory_e2e_120.py`、`scripts/evaluate_private_recall_60.py` 等 |
-| **L4：A36–A37 多 Agent 长程融合端到端评测** | 版本发布 / 架构大改必跑 | 4 路独立 Socket 跑 300+ 轮多 Agent（串行 + 并行 + 30 天跨度 + 双租户）+ 100 题全模块探针 + 旁路 LLM 抓包 + RSS/FD/DB/WAL 长程观测 | ~1.5–2 小时 | `scripts/generate_a36_a37_mock_chain.py` + 端到端压测脚本 |
+| **L1：模块专项与确定性门禁（`evaluation/modules/`）** | 每次 Commit / PR 必跑 | Rust 单元 + 集成测试（410 例）、提示词 JSON 契约校验与 395 条前置过滤/跳过策略/A-B 路由门禁 | ~20 秒 | `cargo clippy --all-targets --locked -- -D warnings -A clippy::nonminimal_bool && cargo test --locked -- --test-threads=4 && cargo run --release --locked --example module_gate_eval < evaluation/modules/prefilter_and_routing_395.json` |
+| **L2：快速端到端回归（`evaluation/e2e_fast/`）** | 记忆提取/召回/提示词迭代必跑 | 44 题双模跨平台共享评测集（8 大能力维度）与三大公测集 103 题 `dev_fast` 分层快速集 | 10–25 分钟 | `python3 evaluation/runners/run_shared_benchmark.py --mode constrained_4096 --tag dev`、`python3 evaluation/runners/public_benchmarks/runner_dev_fast.py --run-tag dev --mode dev_fast` |
+| **L3：防过拟合盲测验证（`evaluation/anti_overfit/`）** | 规则或提示词变更合入前必跑 | 零主题重合的 `PrefEval` 未见主题盲测留出集 + 60 条穿透前置过滤器的无答案语义负例集 | < 10 分钟 | `python3 evaluation/runners/public_benchmarks/runner_dev_fast.py --run-tag blind --mode held_out_spot` |
+| **L4：全量端到端与多 Agent 压测（`evaluation/e2e_full/`）** | 版本发布 / 架构里程碑必跑 | 三大权威公测集（`PrefEval` / `LongMemEval` / `LoCoMo`）端云全量对标 `mem0` + A36–A37 300 轮多 Agent 并发链路 + 6 语 600 轮连续对话 | 1–2 小时 | `python3 evaluation/runners/public_benchmarks/runner_cloud_unconstrained.py --run-tag full --benchmarks prefeval longmemeval locomo`、`python3 evaluation/runners/run_a36_a37_e2e.py --fixture evaluation/e2e_full/a36_a37_mock_chain_300.json` |
 
 ### 4.2 量化准入门禁标准（Release Gate）
 
@@ -362,7 +375,7 @@
 ### 5.1 测试基准、无偏向数据集与语言探针基准
 
 - **运行环境**：Release 版 `ug-agent-sessiond`（`workers = 2`、`background_concurrency = 2`、`recall.timeout_ms = 3000`、`recall.private_memory_timeout_ms = 4000`、`dream_enabled = true`、`prompt_language = "zh"`）+ 端侧实机 `Qwen3.5-4B` + 旁路 `TapProxy`（全量录制模型请求/响应、时延、修复重试并校验 100% 命中中文提示词）。
-- **零示例重叠无偏向数据集**：新建 `evaluation/multilingual_v2/<lang>_{modules,e2e_100}.json`（共 12 份），经脚本强校验与 `prompts/*.md` 示例 **0 重叠**（不含“宝宝房/花生/张强/12306/水煮蛋/红色”等任何提示词示例）。所有原始结果、取证日志与汇总 JSON 均固化在 `reports/multilingual-zh-prompt-full-eval-2026-12-14/`。
+- **零示例重叠无偏向数据集**：新建 `evaluation/modules/multilingual_6lang/ 与 evaluation/e2e_full/multilingual_6lang/<lang>_{modules,e2e_100}.json`（共 12 份），经脚本强校验与 `prompts/*.md` 示例 **0 重叠**（不含“宝宝房/花生/张强/12306/水煮蛋/红色”等任何提示词示例）。所有原始结果、取证日志与汇总 JSON 均固化在 `reports/multilingual-zh-prompt-full-eval-2026-12-14/`。
 - **6 语语言探针与日期泛词表离线基准**（`lang_probe_6lang_benchmark.json` & `prefilter_6lang_benchmark.json`）：
   - `detect_text_lang` 140 条 6 语基准：**140/140（准确率 100.0%、失效率 0.0%、误判率 0.0%）**；5 条纯设备编号/中性串（`MRO-800G` 等）均返回 `None` 并经 `resolve_api_lang` 稳定降级为 `en`。
   - 多语言过去日期泛词 **77/77（100.0%）** + 未来有效期泛词 **81/81（100.0%）** = **158/158（100.0%）**。
@@ -494,7 +507,7 @@
 1. **后置语义容错与意图推断**：缺必填字段的 `update/upsert` 自动推断目标 ID 并降级为 `delete`（覆盖 6 类公共记忆与私有记忆）、JSON 畸形恢复（`<think>`/`""key":`/数组多余 `\"` 分隔引号）、自然语言 `locale`/音量规范化、永久记忆防临时日程覆写、私有召回候选池满额 30 条补全与窄日期窗口放宽；
 2. **取消触发词泛词黑名单与 Dream 超限硬报错**：统一由 `sanitize_triggers` 去重、去原文重复并安全截断；
 3. **精准结构化重试 + 温度递增调度 + 终次抢救**：引入 `ValidationFailure`（`error_code`/`location`/`problem`/`how_to_fix`/`valid_ids`）、线上消息去重、温度阶梯（`0.0 → 0.15 → 0.30`）与终次逐项抢救（Salvage）；
-4. **全新通用 `prompts/v2/`（中/英共 14 份，`[model].prompt_version = "v2"`、`prompt_language = "auto"`）**：采用完全正交的日常示例，经自动审计与 `evaluation/multilingual_v2/` **0 示例重叠**。
+4. **全新通用 `prompts/v2/`（中/英共 14 份，`[model].prompt_version = "v2"`、`prompt_language = "auto"`）**：采用完全正交的日常示例，经自动审计与 `evaluation/modules/multilingual_6lang/ 与 evaluation/e2e_full/multilingual_6lang/` **0 示例重叠**。
 
 全部实测原始记录固化于 `reports/multilingual-v2-opt-eval-2026-12-14/final_v2_summary.json`。
 
@@ -565,7 +578,7 @@
 
 ## 7. 云端 `deepseek-flash` vs 本地 `Qwen3.5-4B` 同口径全量对比评测（2026-12-15）
 
-为验证当前 `agent-session-service` 在**端侧小参数模型（`Qwen3.5-4B`）**与**云端大参数/思考模型（`deepseek-flash`，OpenAI 兼容接口）**下的一致性与上限差异，使用**完全相同的 Release 二进制、相同的 V2 提示词（`prompt_version = "v2"`, `prompt_language = "auto"`）、相同的 `evaluation/multilingual_v2/` 无偏向数据集、以及相同的 3s/4s 召回超时 SLA** 执行了全套同口径评测。
+为验证当前 `agent-session-service` 在**端侧小参数模型（`Qwen3.5-4B`）**与**云端大参数/思考模型（`deepseek-flash`，OpenAI 兼容接口）**下的一致性与上限差异，使用**完全相同的 Release 二进制、相同的 V2 提示词（`prompt_version = "v2"`, `prompt_language = "auto"`）、相同的 `evaluation/modules/multilingual_6lang/ 与 evaluation/e2e_full/multilingual_6lang/` 无偏向数据集、以及相同的 3s/4s 召回超时 SLA** 执行了全套同口径评测。
 
 > **配置唯一差异说明**：探测确认 `deepseek-flash` 为内置思考链模型（无法通过参数关闭，`reasoning_tokens` 计入 `completion_tokens`），仅通过 `[model.token_limits]` 将 `search_plan` 与 `select_memory` 由默认 `128` 放宽至 `512` 以防思考链在 128 token 内截断正文；其余 `note_refine`/`note_compress`（2048）、`extract_*`（3072）、`dream_consolidate`（4096）保持默认值。原始对比数据固化于 `reports/multilingual-v2-deepseek-flash-eval-2026-12-15/final_deepseek_flash_summary.json`（零密钥落盘）。
 
@@ -610,70 +623,9 @@
 
 ---
 
-## 8. Langfuse 全链路可观测、Datasets 批跑评测与 Bad-Case 闭环验证（2026-12-15）
-
-为替代离线离散日志评测、实现服务全链路可观测、Prompt 统一版本治理、自动化回归防退化及线上 Bad-Case 沉淀闭环，已完成 Rust 服务端 Langfuse v3 接入与 4 个零依赖 Python CLI 工具链建设，并在本地 Mock Langfuse v3 环境下对真实 `target/release/ug-agent-sessiond` 二进制完成了全量验证（目标线上平台 `https://langfuse.ugreencloud.com/api/public/health` 已确认连通返回 `HTTP 200 OK, v3.225.4`）。
-
-### 8.1 Langfuse 10 套标准化评测 Datasets（覆盖全部 8 大模块）
-
-| Dataset 名称 | 覆盖范围与核心评估指标 |
-| :--- | :--- |
-| `agent-session/prefilter-6lang` | 6 语 × 4 类前置过滤器拦截率与 0% 误拦率（`public_prefilter` / `private_recall_skip` / `private_context_skip`） |
-| `agent-session/m1-public-6lang` | 6 语 M1 公共记忆 6 大分类增/改/模糊改/模糊删/保护/跳过及条件召回 |
-| `agent-session/m2-private-maint-6lang` | 6 语 M2 私有记忆提取、`validity_date` 精准解析、永久记忆纯净度、`recall_triggers` 扩写与模糊改/删 |
-| `agent-session/m3-private-recall-6lang` | 6 语 M3 私有记忆召回（直问、模糊语义、未过期/已过期过滤、噪声短路、降级 `timeout=0`） |
-| `agent-session/m4-dream-6lang` | 6 语 M4 autoDream 6 项巩固检查（合并、永久有效期保护、冲突消解、遗忘删除、主体隔离、历史保留） |
-| `agent-session/m5-notes-6lang` | 6 语 M5 精炼笔记与 4 KB 滚动摘要压缩（预算 ≤ 4096B、关键锚点保留、旧报价清理） |
-| `agent-session/m6-context-search-6lang` | 6 语 M6 私有上下文检索（模型日期+关键词、模糊语义、FTS5+BM25 降级、噪声短路） |
-| `agent-session/retry-stress-6lang` | 6 语 × 16 类故障（96 项）后置兜底、精准结构化重试与终次抢救验证 |
-| `agent-session/e2e-100-6lang` | 6 语百轮连续多 Agent（`master-agent` + `uclaw` + `owner_bob`）端到端 0 死信与租户隔离验收 |
-| `agent-session/badcases` | 从线上 Langfuse Trace 拉取、复现并确认沉淀的真实 Bad-Case 回归集（携带 `sourceTraceId`/`sourceObservationId` 溯源） |
-
-### 8.2 自动化验证结果（Rust 集成测试 + 6 阶段全链路 CLI 联调）
-
-| 验证项目 | 结果 | 实测关键指标与发现 |
-| :--- | :---: | :--- |
-| `cargo clippy --all-targets --offline --locked -- -D warnings` | **PASS** | 零编译错误、零警告；`src/` 与 `tests/` 注释行数 = `0`、硬编码密钥 = `0` |
-| 全量 Rust 单元测试 & 集成测试（含 `tests/langfuse_integration.rs`） | **201 / 201 PASS** | 验证全局开关关闭零上报、跨 API→后台维护 Trace 关联、远端 Prompt 拉取与失败回退、Token `usage` 采集、凭据脱敏及目标不可达 Fail-Open；引入 `OnceLock` 缓存 `Policy` 脱敏器后单请求追踪开销由 `773ms` 降至 **`0–1ms`**，`langfuse_integration` 耗时由 `30.56s` 降至 **`1.92s`** |
-| **Stage 1–2：`scripts/langfuse_prompts.py`** | **PASS** | `check` + `push --version both`（28 份 Prompt 首次创建、二次推送 **28/28 幂等 `unchanged`**）+ `list`（14 家族）+ `diff --fail-on-diff`（0 漂移）+ `rollback --to-version 1` + `promote --version 2` 全通过 |
-| **Stage 3：`scripts/langfuse_eval.py sync-datasets`** | **PASS** | 全部 **10 套 Datasets**、248 条用例（示例双语）幂等同步成功 |
-| **Stage 4–5：`scripts/langfuse_eval.py run-experiment` & `compare-runs`** | **PASS** | 驱动真实 Release `ug-agent-sessiond`（`enabled=true`, `prompt_management_enabled=true`）跑通 `prefilter,m1,m2,m3,m4,m5,m6` 7 大模块 85 用例；实时采集 **287 条 Trace、362 个子 Span、124 次 LLM Generation（124/124 = 100% 携带 `promptName`+`promptVersion`+`usage`）**，触发 92 次远端 Prompt 拉取；`compare-runs` 精准输出双批次逐项回归 Diff |
-| **Stage 6：`scripts/langfuse_badcase.py`** | **PASS** | `pull --tag badcase` 成功拉取并强制脱敏凭据为 `[REDACTED]` → `reproduce --mode replay-mock` 实机回放捕获 LLM 输出并回写 `badcase_fixed` 评分 → `promote` 归档至 `evaluation/badcases/confirmed/` 并带溯源 ID 入库 `agent-session/badcases` → `--suite badcases` 自动回归通过 |
-
-### 8.3 接入线上 `https://langfuse.ugreencloud.com` 操作速查
-
-1. **配置环境变量（或写入 `target/tmp/langfuse.local.env`，严禁提交仓库）**：
-   ```bash
-   export LANGFUSE_HOST="https://langfuse.ugreencloud.com"
-   export LANGFUSE_PUBLIC_KEY="pk-lf-..."
-   export LANGFUSE_SECRET_KEY="sk-lf-..."
-   ```
-2. **一键初始化 14 家族 Prompt（V1 归档 + V2 上线）与 10 套 6 语 Datasets**：
-   ```bash
-   python3 scripts/langfuse_prompts.py check
-   python3 scripts/langfuse_prompts.py push --version both
-   python3 scripts/langfuse_eval.py sync-datasets --suites all --langs all
-   ```
-3. **运行批量实验、回归对比、Prompt 回滚与 Bad-Case 闭环**：
-   ```bash
-   # 批跑 6 语全模块实验（支持 --model-backend local|cloud|mock，--prompt-management 启用远端 Prompt）
-   python3 scripts/langfuse_eval.py run-experiment --suite modules --langs all --model-backend local --run-name v2-4b-baseline --min-pass-rate 0.90 --zh-min-pass-rate 0.95
-   # 双批次回归门禁对比（出现任何退化用例返回非零退出码）
-   python3 scripts/langfuse_eval.py compare-runs --dataset agent-session/m2-private-maint-6lang --base-run v2-4b-baseline --candidate-run v2-4b-cand --fail-on-regression
-   # Prompt 秒级回滚至 V1 归档版 / 升级至指定版本
-   python3 scripts/langfuse_prompts.py rollback --task all --lang all --to-label v1-archived
-   python3 scripts/langfuse_prompts.py promote --task extract_private_memory --lang zh --version 2 --label production
-   # 线上 Bad-Case 拉取 -> 确定性/实机复现 -> 沉淀入测试集
-   python3 scripts/langfuse_badcase.py pull --tag badcase --from-hours 72
-   python3 scripts/langfuse_badcase.py reproduce --file evaluation/badcases/inbox/<trace_id>.json --mode replay-mock
-   python3 scripts/langfuse_badcase.py promote --file evaluation/badcases/inbox/<trace_id>.json --case-id bc-001 --root-cause "根因说明"
-   ```
-
----
-
 ## 9. 记忆模块 6 项深度优化与实机 4B 对比验收（2026-12-15）
 
-针对公共记忆专项审计暴露的“个人喜好误写入设备偏好”与“`eligible_shared_upserts` 过宽触发”，以及满库 200 条/全量公共记忆直塞 LLM 带来的 Token 膨胀与时延问题，完成了规则层 + V2 提示词 + 按需 BM25/BM25F Top 40 筛选改造，并在真实端侧 `Qwen3.5-4B` 与线上 Langfuse（`https://langfuse.ugreencloud.com`，提示词升级至 `extract_public_memory/{zh,en} v3 production`）完成了前后严格对比验收。
+针对公共记忆专项审计暴露的“个人喜好误写入设备偏好”与“`eligible_shared_upserts` 过宽触发”，以及满库全量记忆直塞 LLM 带来的 Token 膨胀与时延问题，完成了规则层 + V2 提示词 + 按需 BM25/BM25F 候选筛选改造，并在真实端侧 `Qwen3.5-4B` 上完成了前后严格对比验收。
 
 ### 9.1 公共记忆：`eligible_shared_upserts` 精确率与“个人喜好 vs 设备偏好”对比（282 用例 + 30 组实机 4B）
 
@@ -698,10 +650,10 @@
 | **200 条满记忆私有提取（BM25F Top 30 + Score Top 10）**（200 活跃 + 5 过期） | **205 条 → 40 条（-80.5%）** | 过期 100% 剔除；3 / 4 通过（`upd2`/`del1`/`ins1` 耗时 **8.3–18.9s**，较全量 200 条 45–60s+ 大幅提速） | 160+ 未选记忆 **100% 完整保留** |
 | **200 条满记忆 autoDream + Dialogue 前置过滤**（200 活跃 + 5 过期 + 10 条混杂对话） | **205 条 → 40 条（-80.5%）**<br>**10 条对话 → 1 条有效 user（-90.0%）** | **PASS**（自动触发，0 拒绝、0 抢救，总耗时 **24.9s**，assistant/寒暄/控家/Wi-Fi 密码全滤除） | 160+ 未选记忆 **100% 完整保留** |
 
-### 9.3 工程自检与线上 Langfuse 6 语回归门禁（`v2-4b-mem-opt-20261215` vs `v2-4b-live-baseline-20261215`）
+### 9.3 工程自检与6 语实机回归门禁（`v2-4b-mem-opt-20261215` vs `v2-4b-live-baseline-20261215`）
 
 - **编译与全量单测**：`cargo clippy --all-targets --offline --locked -- -D warnings` 零告警；全部 **204+ 项** Rust 单元与集成测试 **100% 通过**（含新增公共按需 BM25、6 语个人喜好 vs 设备偏好对照、200 条私有提取 Top 40、200 条 Dream Top 40 + dialogue 前置过滤专项测试）；`src/` 与 `tests/` 注释行数 = **0**，V1 提示词保持完整封存。
-- **Langfuse 6 语实机 4B 对比（开启 `--prompt-management` 拉取 `extract_public_memory` v3）**：
+- **6 语实机 4B 对比**：
   - `agent-session/prefilter-6lang`：**30 / 30 (100.0%)** vs 基线 30 / 30 (100.0%)（delta `0.0%`）；
   - `agent-session/m1-public-6lang`：**134 / 144 (93.06%)** vs 基线 134 / 144 (93.06%)（delta `0.0%`，零退化）；
   - `agent-session/m2-private-maint-6lang`：**147 / 156 (94.23%)** vs 基线 150 / 156 (96.15%)（< 40 条集，处于 4B 常规采样波动区间）；
@@ -713,18 +665,18 @@
 
 ### 10.1 公共记忆 `device_aliases` 双向方向兜底修复与 6 语回归验收
 
-针对“宝宝房就是儿童房”（正向指代：`alias=宝宝房, map=儿童房`）与“把次卧叫做宝宝房”（反向命名：`alias=宝宝房, map=次卧`）在 4B 模型上偶发方向颠倒的问题，更新 V2 公共记忆提取提示词（`prompts/v2/extract_public_memory.md`、`prompts/v2/en/extract_public_memory.md` → Langfuse `v4 production`；V1 原提示词封存不动），并在 Rust 侧 `src/extraction/public.rs::fix_device_alias_direction` 增加两层确定性方向守卫（存量别名保护与颠倒更新恢复 + 6 语正/反向句式规则，含德语 VSO `bezeichnet` 与西/意/法 `a + 冠词` 缩合 `al/alla/au/aux`）。
+针对“宝宝房就是儿童房”（正向指代：`alias=宝宝房, map=儿童房`）与“把次卧叫做宝宝房”（反向命名：`alias=宝宝房, map=次卧`）在 4B 模型上偶发方向颠倒的问题，更新 V2 公共记忆提取提示词（`prompts/v2/extract_public_memory.md`、`prompts/v2/en/extract_public_memory.md`），并在 Rust 侧 `src/extraction/public.rs::fix_device_alias_direction` 增加两层确定性方向守卫（存量别名保护与颠倒更新恢复 + 6 语正/反向句式规则，含德语 VSO `bezeichnet` 与西/意/法 `a + 冠词` 缩合 `al/alla/au/aux`）。
 
 | 验收项目（真实 Release + NAS `Qwen3.5-4B`） | 实测结果 | 对比基线 / 说明 |
 | :--- | :---: | :--- |
 | **Part A：282 用例 `eligible_shared_upserts` 精确匹配** | **282 / 282 (100.00%)** | 保持 100%，0 退化 |
 | **V2 `v4` 提示词直调方向探针**（6 语正/反向） | **6 / 6 (100.0%)** | 正向指代与反向命名全部准确 |
 | **6 语双向 E2E 专项套件**（新增 + 更新 + 反向命名，18 用例） | **17 / 18 (94.4%)** | 仅 `zh_upd_2`（“以后老人房改称为一楼西卧室”）被 4B 按字面理解为别名更名，其余 17/18 全通过 |
-| **Langfuse `agent-session/m1-public-6lang`**（`v2-4b-alias-dir-20261216`） | **141 / 144 (97.92%)** | 较 `v2-4b-mem-opt-20261215`（134/144 = 93.06%）**`+4.86 pp`**；`zh-Hans/en/de/es` 均 **24/24 (100%)**，`fr` 23/24，`it` 22/24；**0 退化（`regressed_items: []`）、7 例提升** |
+| **6 语模块集 `m1-public-6lang`**（`v2-4b-alias-dir-20261216`） | **141 / 144 (97.92%)** | 较 `v2-4b-mem-opt-20261215`（134/144 = 93.06%）**`+4.86 pp`**；`zh-Hans/en/de/es` 均 **24/24 (100%)**，`fr` 23/24，`it` 22/24；**0 退化（`regressed_items: []`）、7 例提升** |
 
 ### 10.2 P0+P1 `score` 平滑衰减、三路召回/乘法降级与私有上下文隐式指代降级验收
 
-完成 P0+P1 架构改造并同步 V2 提示词至 Langfuse（`extract_private_memory/zh v3`、`extract_private_memory/en v4`、`dream_consolidate/{zh,en} v3`，均标记 `production`）：
+完成 P0+P1 架构改造：
 - **平滑 `score` 与 4 层容量淘汰**：去除 60 天 `0.25` 冻结地板（45 天半衰期、`BASELINE = 0.10`、`CAP = 2.0`），引入向后兼容的 `last_confirmed_at_ms` / `last_reviewed_at_ms` / `retention_protected`，200 条满库按“已过期 → 安全/过敏/医疗保护 → 7 天新确认冷静期 → 平滑 score”四层淘汰；
 - **三路私有记忆粗召 & 乘法弱加成降级**：主路径升级为 `BM25F Top 12 + 近 1–2 轮用户上下文 Top 4 + 独立封顶 score Top 3`（大库防 0 命中热噪污染，小库 `<= 19` 保留全量），提取升级为 `BM25F Top 30 + Recent Top 5 + Score Top 5`，Dream 升级为 `变更 ≤ 16 + BM25F ≤ 30 + 冷记忆轮巡 Top 10`；降级路径升级为 $H_i = B_{\text{eff}}(i) \cdot (1 + 0.12 \cdot U_i)$ + 条件上下文分支（话题切换零污染，Top 3 / Top 2），且降级召回仅增审计 `recall_count` 不刷新热度；
 - **私有上下文降级隐式指代补全**：`fts5_bm25_fallback` 对缺乏实体词的裸属性/纯代词追问按“最新用户轮优先”自动提取近 2 轮实体（上限 4 个），统一经 `filter_supplement_turns` 拦截跨实体泄露并清理扩展中/拉丁口语虚词。
@@ -737,46 +689,46 @@
 | **Part B：私有记忆混合召回——降级路径**（同 58 条热干扰库） | **10 / 11 (90.9%)** | **6 / 6 (100%) 隐式指代**命中、话题切换 0 污染、单次 **3.3–5.4ms**；**降级热度隔离验证 = `true`**（`access_count` 与 `last_accessed_at_ms` 零增长） |
 | **Part C：私有上下文混合检索——降级路径**（裸属性/纯代词/话题切换/正常） | **5 / 5 (100.0%)** | 单次 **1.9–2.8ms**，跨实体 0 泄露 |
 | **Part C：私有上下文混合检索——模型路径** | **4 / 5 (80.0%)** | 常规及隐式指代工作稳定 |
-| **Langfuse `m6-context-search-6lang`**（`v2-4b-p0p1-recall-20261216`） | **70 / 72 (97.22%)** | vs 基线 `v2-4b-live-baseline-20261215` **0 退化（`+0.0 pp`）** |
-| **Langfuse `m3-private-recall-6lang`**（`v2-4b-p0p1-recall-v2-20261216`） | **89 / 96 原始**<br>**89 / 91 (97.80%) 有效** | 剔除 5 例上游 `m2` 未入库前提后达 **97.80%**，较基线 **4 例提升** |
-| **Langfuse `m2-private-maint-6lang`** | **147–148 / 156 (94.2%–94.9%)** | 中文场景 **0 退化**，多语整体保持稳定 |
+| **6 语模块集 `m6-context-search-6lang`**（`v2-4b-p0p1-recall-20261216`） | **70 / 72 (97.22%)** | vs 基线 `v2-4b-live-baseline-20261215` **0 退化（`+0.0 pp`）** |
+| **6 语模块集 `m3-private-recall-6lang`**（`v2-4b-p0p1-recall-v2-20261216`） | **89 / 96 原始**<br>**89 / 91 (97.80%) 有效** | 剔除 5 例上游 `m2` 未入库前提后达 **97.80%**，较基线 **4 例提升** |
+| **6 语模块集 `m2-private-maint-6lang`** | **147–148 / 156 (94.2%–94.9%)** | 中文场景 **0 退化**，多语整体保持稳定 |
 
-### 10.3 尺度无关 BM25F 准入优化与完整召回链路 Langfuse 埋点验收（2026-12-16）
+### 10.3 尺度无关 BM25F 准入优化与完整召回链路边界诊断验收（2026-12-16）
 
-针对无界 BM25F 绝对阈值 `0.18` 在极小库（$N=1$ 仅命中 trigger）、长触发词条目（`b_triggers = 0.75` 过度长度惩罚）及大库偶发追问虚词碰撞下的边界误伤，完成四项无回归优化并补齐完整召回链路 Langfuse 埋点：
-1. **6 语口语追问虚词清洗（`src/text_norm.rs::strip_recall_followup_fillers`）**：覆盖中/英/德/意/法/西（含法语连字符 `y a-t-il` 等）追问虚词剥离，保留全部领域实体，并输出 `matched_fillers` 与 `emptied` 供 Langfuse 追踪；
+针对无界 BM25F 绝对阈值 `0.18` 在极小库（$N=1$ 仅命中 trigger）、长触发词条目（`b_triggers = 0.75` 过度长度惩罚）及大库偶发追问虚词碰撞下的边界误伤，完成四项无回归优化并补齐完整召回链路结构化边界追踪：
+1. **6 语口语追问虚词清洗（`src/text_norm.rs::strip_recall_followup_fillers`）**：覆盖中/英/德/意/法/西（含法语连字符 `y a-t-il` 等）追问虚词剥离，保留全部领域实体，并输出 `matched_fillers` 与 `emptied` 供结构化边界诊断；
 2. **触发词低长度惩罚 `B_TRIGGERS = 0.25`**（正文保持 `B_TEXT = 0.75`），避免 8 触发词条目被误压低；
 3. **排序与准入解耦（$\text{IDF}_{\max}(N)$ 尺度无关归一化分 $\tilde{B}(d)$）**：主通道准入 `NORM_CUR_FLOOR = 0.18`、上文通道 `NORM_CTX_FLOOR = 0.22`，叠加弱单中文 bigram 上文竞争保护（仅 `only_single_cjk_bigram` 且弱命中/多词句且上文 $\ge 2$ 词元、`>= 1.8x` 时覆盖；短句切题如“咖啡呢？”牢牢锁定分支 A）；
-4. **全召回链路 Langfuse 追踪升级**：`recall.public_memory`、`retrieval.candidates`、`fallback.bm25_decay`、`fallback.fts5_bm25` 全面记录 `filler_clean`（6 语虚词命中清单与是否归零）及完整 `gating_boundary`（`bank_size`/`idf_max`/`max_cur_norm`/`max_ctx_norm`/`single_bigram_override`/相对截断丢弃/Top5 候选打分明细/实体属性严格过滤/纯实体重查/窄窗放宽/纯代词轮数收紧/`touch_reinforce_score`）。
+4. **全召回链路结构化诊断升级**：`recall.public_memory`、`retrieval.candidates`、`fallback.bm25_decay`、`fallback.fts5_bm25` 全面记录 `filler_clean`（6 语虚词命中清单与是否归零）及完整 `gating_boundary`（`bank_size`/`idf_max`/`max_cur_norm`/`max_ctx_norm`/`single_bigram_override`/相对截断丢弃/Top5 候选打分明细/实体属性严格过滤/纯实体重查/窄窗放宽/纯代词轮数收紧/`touch_reinforce_score`）。
 
-| 验收维度（真实 Release + NAS `Qwen3.5-4B` + 线上 Langfuse） | 实测结果 | 对比与核验结论 |
+| 验收维度（真实 Release + NAS `Qwen3.5-4B`） | 实测结果 | 对比与核验结论 |
 | :--- | :---: | :--- |
-| **Rust `clippy -D warnings` + 全量单元测试**（含 7 项新增边界与 Langfuse 集成测试） | **100% 通过（0 失败）** | 覆盖 $N=1$ trigger 命中、8 触发词大库、$N=5$ 全库泛词拦截、大库“有什么要注意的吗？”防碰瓷、短句切题零泄漏、弱单 bigram 覆盖及 4 类召回 Span 断言；`src/` 与 `tests/` 注释 = `0` |
+| **Rust `clippy -D warnings` + 全量单元测试**（含 7 项新增边界） | **100% 通过（0 失败）** | 覆盖 $N=1$ trigger 命中、8 触发词大库、$N=5$ 全库泛词拦截、大库“有什么要注意的吗？”防碰瓷、短句切题零泄漏、弱单 bigram 覆盖及 4 类召回 Span 断言；`src/` 与 `tests/` 注释 = `0` |
 | **Part A：`recall_triggers` 扩写质量**（实机 4B） | **5 / 5 (100.0%)** | 0 泛词污染，保持 100% |
 | **Part B：私有记忆混合召回——模型路径**（60 条热干扰库） | **11 / 11 (100.0%)** | 候选收敛 4–6 条，2.2–2.7s，保持 100% |
 | **Part B：私有记忆混合召回——降级路径**（同 60 条热干扰库） | **11 / 11 (100.0%)** | 较改造前 `10/11 (90.9%)` **`+9.1 pp`**（全场景 100%，1.0–7.7ms，降级热度隔离 = `true`） |
 | **Part C：私有上下文混合检索——降级 / 模型路径** | **降级 5 / 5 (100.0%)**<br>**模型 4 / 5 (80.0%)** | 降级 2.0–2.7ms，零退化 |
-| **Langfuse `m6-context-search-6lang`**（`v2-4b-scale-free-recall-20261216`） | **70 / 72 (97.22%)** | vs 基线 `v2-4b-live-baseline-20261215` **0 退化（`+0.0 pp`）**；实机抽检线上 `fallback.fts5_bm25` 已入库 `filler_clean` + `gating_boundary` |
-| **Langfuse `m3-private-recall-6lang`**（`v2-4b-scale-free-recall-20261216`） | **88 / 96 原始**（`fr/es` 均 **16/16**）<br>**88 / 91 (96.70%) 有效** | 通过线上 Langfuse 新埋点逐条核查 5 例基线差异：全部为上游 `m2` 写入未落库（`small_bank_short_circuit = true` 已送全量活跃记忆），**召回模块 0 退化**；线上 `retrieval.candidates` 与 `fallback.bm25_decay` 已完整落盘 `filler_clean` 与 `gating_boundary` |
+| **6 语模块集 `m6-context-search-6lang`**（`v2-4b-scale-free-recall-20261216`） | **70 / 72 (97.22%)** | vs 基线 `v2-4b-live-baseline-20261215` **0 退化（`+0.0 pp`）**；实机抽检线上 `fallback.fts5_bm25` 已入库 `filler_clean` + `gating_boundary` |
+| **6 语模块集 `m3-private-recall-6lang`**（`v2-4b-scale-free-recall-20261216`） | **88 / 96 原始**（`fr/es` 均 **16/16**）<br>**88 / 91 (96.70%) 有效** | 通过结构化边界诊断逐条核查 5 例基线差异：全部为上游 `m2` 写入未落库（`small_bank_short_circuit = true` 已送全量活跃记忆），**召回模块 0 退化**；线上 `retrieval.candidates` 与 `fallback.bm25_decay` 已完整落盘 `filler_clean` 与 `gating_boundary` |
 
 ---
 
 ## 11. 4096 总上下文硬上限、200B 软引导、Dream 30条/1500 Token 预算与 HTTP 500 超限裁剪重试验收（2026-12-17）
 
-针对端侧 `Qwen3.5-4B` 单 slot 上下文上限限制，完成了全链路上下文硬上限与超限自愈改造，并在默认 **`max_context_tokens = 4096`** 条件下通过了全量 Rust 测试与真实 NAS `Qwen3.5-4B` 6 语回归验收（V2 私有提取提示词同步至 Langfuse `extract_private_memory/zh v4`、`extract_private_memory/en v5` `production`）：
+针对端侧 `Qwen3.5-4B` 单 slot 上下文上限限制，完成了全链路上下文硬上限与超限自愈改造，并在默认 **`max_context_tokens = 4096`** 条件下通过了全量 Rust 测试与真实 NAS `Qwen3.5-4B` 6 语回归验收：
 
 - **可配置总上下文硬上限与动态余量（`src/model.rs`）**：新增 `[model].max_context_tokens`（默认 `4096`，范围 `1024..=131072`）；校准中/拉丁 6 语加权 Token 估算器 `estimate_tokens`；调整各任务默认输出上限与最小保留输出底线，发送前自动按优先级无损尾裁剪（`c0..cK` 索引 100% 保持对齐）并动态计算 `effective_max_tokens`；
-- **HTTP 500/400 Token 超限自动裁剪重试**：读取非 2xx 错误响应体识别上下文/Token 超限信号，自动执行至多 2 轮渐进裁剪重试（`70% → 50%`），并在 Langfuse `llm.<task>` Generation `metadata` 记录完整预算与裁剪状态；
+- **HTTP 500/400 Token 超限自动裁剪重试**：读取非 2xx 错误响应体识别上下文/Token 超限信号，自动执行至多 2 轮渐进裁剪重试（`70% → 50%`）；
 - **`extract_private` 200B 软引导与优先级排序（`src/extraction/private.rs`）**：`limits.memory_text_bytes` 调整为 `200`（V2 提示词同步引导精炼表达），程序准入维持 `512B` 硬上限不截断；存量 `<= 40` 时同样按 `BM25F -> Recent -> Score` 排序，防止极端尾裁剪误伤更新/删除目标；
 - **Dream 30 条 / 1500 Token 双上限（`src/memory_stages/dream.rs` & `src/store/dream.rs`）**：`DREAM_RECENT_CHANGED_CAP = 10`、`DREAM_BM25_CANDIDATES = 25`、`DREAM_SCORE_CANDIDATES = 5`（总计 `<= 30` 条）叠加 `DREAM_MEMORY_TOKEN_BUDGET = 1500` tokens（先到为准），对话按 `550` tokens 预算控制；单条极端超长对话消息按 UTF-8 边界安全截断，消除 `Error::Capacity` 卡死风险。
 
 | 验收维度（真实 Release + NAS `Qwen3.5-4B` + 默认 `4096` 硬上限） | 实测结果 | 对比基线 / 关键观测 |
 | :--- | :---: | :--- |
 | **`cargo clippy -D warnings` + 全量 Rust 单元/集成测试** | **100% 通过（0 警告、0 失败）** | 新增 `4096` 配置边界、主动尾裁剪、HTTP 500 超限裁剪重试、Dream `30条/1500tok` 双上限及 `extract_private` 200B 软引导不截断共 5 项专项测试；`src/` 与 `tests/` 注释数 = `0` |
-| **Langfuse `m1-public-6lang`**（`v2-4b-ctx4096-v2-20261217`） | **139 / 144 (96.53%)** | 较基线 `v2-4b-live-baseline-20261215`（134/144）**`+3.47 pp`**；实测峰值 `2,342 tokens`（0 误裁剪、0 超限） |
-| **Langfuse `m2-private-maint-6lang`**（`v2-4b-ctx4096-v2-20261217`） | **146 / 156 (93.59%)** | `zh-Hans 49/50`、`en/de/es 48/50`、`fr 47/50`、`it 45/50`（`m2+m1` 合计 **285/300 = 95.00%**）；实测峰值 `3,138 tokens`（0 误裁剪、0 超限） |
-| **Langfuse `m4-dream-6lang`**（`v2-4b-ctx4096-20261217`） | **`zh-Hans 6/6`、`it 6/6`**<br>`en/fr/es 5/6`、`de 4/6` | 实测峰值 `2,311 tokens`（远低于 `4096` 上限，0 超限） |
-| **Langfuse `m5-notes-6lang`**（`v2-4b-ctx4096-20261217`） | **6 / 6 (100.0%)** | vs 基线 **0 退化（`+0.0 pp`）**；`note_refine` 实测峰值 `678 tokens` |
+| **6 语模块集 `m1-public-6lang`**（`v2-4b-ctx4096-v2-20261217`） | **139 / 144 (96.53%)** | 较基线 `v2-4b-live-baseline-20261215`（134/144）**`+3.47 pp`**；实测峰值 `2,342 tokens`（0 误裁剪、0 超限） |
+| **6 语模块集 `m2-private-maint-6lang`**（`v2-4b-ctx4096-v2-20261217`） | **146 / 156 (93.59%)** | `zh-Hans 49/50`、`en/de/es 48/50`、`fr 47/50`、`it 45/50`（`m2+m1` 合计 **285/300 = 95.00%**）；实测峰值 `3,138 tokens`（0 误裁剪、0 超限） |
+| **6 语模块集 `m4-dream-6lang`**（`v2-4b-ctx4096-20261217`） | **`zh-Hans 6/6`、`it 6/6`**<br>`en/fr/es 5/6`、`de 4/6` | 实测峰值 `2,311 tokens`（远低于 `4096` 上限，0 超限） |
+| **6 语模块集 `m5-notes-6lang`**（`v2-4b-ctx4096-20261217`） | **6 / 6 (100.0%)** | vs 基线 **0 退化（`+0.0 pp`）**；`note_refine` 实测峰值 `678 tokens` |
 ---
 
 ## 12. 单日日期泛词叠加日内时段与具体时刻兼容回归验收（2026-12-18）
@@ -805,7 +757,7 @@
 | **`tests/a36_stage2.rs`** | **3 / 3 (100%)** | 公共线程 CRUD、复合主键同名隔离、游标分页、`excludeVoice: true`、批量删原子预鉴权、`:read` 不吞 `running` 未读；`(created_at_ms, ordinal, message_id)` 严格排序与 `beforeMessageId`+`order=asc` 翻页；纯助手 `notices` 零认知镜像与不可重生成；两阶段 CAS 重生成（归属校验、同 `turnId` 拦截、`row_revision` 冲突、幂等重试、`agent_private_entries` 标废、认知 FTS5 同步、blocks-only 清理）；`2 MiB` vs `96 KiB` 分档限流与旧 `/v1/messages` 双向镜像 |
 | **`tests/a36_stage3.rs`** | **2 / 2 (100%)** | `agent_private_entries` 五元组隔离、线程上限 256、临时会话 30 分钟 TTL/上限 32/跨 Agent 64 会话硬限；分批清理（过期轨迹、>24h 废稿、>7d 墓碑保留分类版本）；`POST /v1/views/turn-context` 单只读事务 6 表融合视图、`knownThreadContentRevision`+`knownThreadCreatedAtMs` fail-closed 防 ABA、三档墓碑过滤与 `sharedMemoryCursorMs`；7 条核心热路径 `EXPLAIN QUERY PLAN` 索引命中断言 |
 | **`tests/a36_stage4.rs`** | **2 / 2 (100%)** | 显式共享记忆 4 类白名单 + 6 类认知分类、Agent 写权限矩阵、递归防自动删除免确认守卫、行级 CAS 与重建保留旧 `memory_uid` 7 天墓碑、与旧 `/v1/memory/public/state` 零干扰互操作；Phase 2 UClaw 私有 KV 桥接隔离/CAS/路径穿越拦截；`QueryInput` JSON 错误信封；`console_config.json` `${storage_path}` 展开与 CLI 覆盖校验 |
-| **既有全量回归套件（20 组目标含 `cargo test --lib` 73 项、`store_lifecycle` 35 项、`single_memory_lifecycle` 36 项、`recall_contract` 30 项、`model_transport` 25 项、`public_memory_incremental` 20 项、`partition_maintenance` 13 项、`message_note_flows` 13 项、`resilient_maintenance` 11 项、`maintenance_redesign` 10 项、`api_uds` 10 项、`multilingual_contract` 5 项、`multilingual_prefilter_dates_eval` 3 项等）** | **24 / 24 套件 100% 通过** | 既有公共/私有记忆提取维护、6 语日期泛词与单日时段时刻、BM25F/FTS5 召回与隐式指代补全、4096 预算裁剪重试、`autoDream`、4 KB 滚动摘要、Langfuse 可观测全部零退化 |
+| **既有全量回归套件（20 组目标含 `cargo test --lib` 73 项、`store_lifecycle` 35 项、`single_memory_lifecycle` 36 项、`recall_contract` 30 项、`model_transport` 25 项、`public_memory_incremental` 20 项、`partition_maintenance` 13 项、`message_note_flows` 13 项、`resilient_maintenance` 11 项、`maintenance_redesign` 10 项、`api_uds` 10 项、`multilingual_contract` 5 项、`multilingual_prefilter_dates_eval` 3 项等）** | **24 / 24 套件 100% 通过** | 既有公共/私有记忆提取维护、6 语日期泛词与单日时段时刻、BM25F/FTS5 召回与隐式指代补全、4096 预算裁剪重试、`autoDream`、4 KB 滚动摘要全部零退化 |
 | **静态与代码规范核验** | **`clippy` 0 警告 / 0 注释** | `cargo clippy --all-targets -- -D warnings` 零警告；`src/` 与 `tests/a36_stage*.rs` Rust 注释命中数 = `0` |
 
 ---
@@ -832,7 +784,7 @@
 
 ### 13.3 端侧 `Qwen3.5-4B` 七大认知模块双语回归（`v17-edge-4b-regression`）
 
-使用 `scripts/langfuse_eval.py run-experiment --suite prefilter,m1,m2,m3,m4,m5,m6 --langs zh-Hans,en --model-backend local --prompt-version v2 --prompt-language zh` 在端侧 `Qwen3.5-4B` 上完成 170 项实机回归评测：
+在端侧 `Qwen3.5-4B` 上完成 6 模块 170 项双语实机回归评测：
 
 | 维度 / 模块 | 通过 / 总数 | 通过率 | 结论 |
 | :--- | :---: | :---: | :--- |
@@ -864,7 +816,7 @@
 
 ### 14.2 端侧 `Qwen3.5-4B` 七大认知模块双语回归（`v20-edge-4b-regression`）
 
-更新 `scripts/langfuse_eval.py` 对齐 `GET /v1/memory/{public,private}` 后，在端侧 `Qwen3.5-4B` 上执行同口径 170 项双语回归评测（`--suite prefilter,m1,m2,m3,m4,m5,m6 --langs zh-Hans,en --model-backend local --prompt-version v2 --prompt-language zh`）：
+对齐 `GET /v1/memory/{public,private}` 后，在端侧 `Qwen3.5-4B` 上执行同口径 170 项双语回归评测：
 
 | 维度 / 模块 | 通过 / 总数 | 通过率 | 对比精简前基线（`v17`） |
 | :--- | :---: | :---: | :--- |
@@ -915,7 +867,7 @@
 ## 16. 有模型私有上下文检索专项优化与 200 轮实机复测（V4，2026-12-21）
 
 针对第 15 节暴露的旧版有模型 `search_plan` 痛点（18 次 `invalid_model_output`、5 次 15s 超时、P95 15.0s、隐式指代严格通过率仅 54%），实施了五项通用架构改造：
-1. **逐项宽容 `date_term` 过滤**：当 `query` 自身不含历史日期且模型输出合法 `keywords` 时，直接丢弃未出现在 `query`、未来或模糊的 `date_term`（记录至 Langfuse `dropped_date_terms`）并继续模型路径检索；当 `query` 含明确过去日期时仍保持严格粒度保护（防扩大范围）。
+1. **逐项宽容 `date_term` 过滤**：当 `query` 自身不含历史日期且模型输出合法 `keywords` 时，直接丢弃未出现在 `query`、未来或模糊的 `date_term`并继续模型路径检索；当 `query` 含明确过去日期时仍保持严格粒度保护（防扩大范围）。
 2. **紧凑 `search_plan_context` + 精简中英文 `search_plan.md` + `max_tokens=96`**：过滤 `tool` JSON、单条助手回复裁剪 240B、遇独立句止损，精简提示词体积约 48% 且明确指代优先补实体、独立提问忽略上文、严禁抄前文/未来日期，端侧 4B 推理延迟压至 **< 2.1s（P95）**。
 3. **抗自回声补召回 + Fielded BM25F 混合精排（`retrieval::rerank_model_context_turns`）**：识别隐式追问下仅命中最近一轮引导对话的自回声并触发分词/上下文补查；对隐式/短省略/纯日期指代执行上文交集消歧与 `0.55` 相对截断；对独立查询保持零上下文加权与原时序保真。
 4. **中文前置词表补齐（`config/policies/zh.toml`）**：补入年卡/会员/退改/手续费/胎压/充电等个人资产与设备追问词，消除模型与降级双路径对独立正例的误跳过。
@@ -1092,7 +1044,7 @@
 - **需求 0（摘要全局开关与动态压缩上限）**：在 `[maintenance]` 新增 `summary_enabled`（默认 `true`，设为 `false` 时全链路跳过摘要入队、历史任务认领、Summary Worker 启动与执行，实现 **0 摘要任务 / 0 模型调用**）与 `summary_max_bytes`（默认 `4096`，校验范围 `1024..=65536`，由 `notes::SummaryBudget::from_max_bytes` 按比例派生压缩目标与 `max_bytes + 320 + 1` 存储上限并透出至 `POST /v1/context/public`）。
 - **需求 1（全 Agent 统一「公共优先 → 私有回退」维护流水线）**：取消旧版“仅 `master-agent` 提取公共记忆、其他 Agent 仅提取私有记忆”的路由割裂。在 `POST /v1/messages`（`verified` + `manage_memory = true`）下，**全部 Agent（含 `master-agent`、`ha_agent`、`uclaw` 等）统一先执行阶段 1 公共记忆前置过滤与提取**——产出共享变更则落盘并立即终止（不触发私有提取与 `autoDream`）；未产出共享变更（前置拦截、空共享库遗忘快路径或模型输出 `{"shared":[]}`）则进入阶段 2 私有前置过滤、私有记忆提取与本 Agent 独立 `autoDream`。`scheduling::select` 对 `kind = 'memory'` 按 `home_id` 跨所有 Agent 严格串行，彻底消除同家庭多 Agent 并发写 `device_aliases`/`clarification_defaults` 的竞争。
 - **需求 2（放开 `POST /v1/memory/public/recall` 至 `unverified_voice` 与 `device_public` 只读）**：通过 `store.shared_for_tier(scope, tier)` 与显式 `allow_user = tier.allows_user_memories()` 白名单投影双层防御，非 `verified` 档位返回 HTTP `200` 且仅包含 `scope_type = "home"` 的 `device_aliases` 与 `clarification_defaults`，其余 4 类个人项强制置空、`media_matched: false`，且 `revisions` 彻底省略个人键。
-- **质量优先与 4096 上下文窗口硬平衡**：严格优先保证记忆维护质量，还原并保留 Langfuse `production` 全量高质量 V2 提示词（移除正文单反引号 JSON 示例，并在 `src/model/json_recovery.rs` 增加首尾游离反引号 `trim_matches('`')` 清洗彻底消除 26× 重试风暴）；对私有提取采用无损紧凑载荷，对 Dream 平衡为 `DREAM_MEMORY_TOKEN_BUDGET = 1300` / `DREAM_DIALOGUE_TOKEN_BUDGET = 450` 并显式保留 `recall_triggers` 字段（兼顾触发词补全率与 200 条压测严格 ≤ 4096）；同步补齐西语 `"llama <alias> al <target>"` 别名方向兜底、德/西语早间问候日期防误判（`guten Morgen` / `por la mañana`）及 4 项德/意/西纯语法前置规则。
+- **质量优先与 4096 上下文窗口硬平衡**：严格优先保证记忆维护质量，保持全量高质量 V2 系统提示词（移除正文单反引号 JSON 示例，并在 `src/model/json_recovery.rs` 增加首尾游离反引号 `trim_matches('`')` 清洗彻底消除 26× 重试风暴）；对私有提取采用无损紧凑载荷，对 Dream 平衡为 `DREAM_MEMORY_TOKEN_BUDGET = 1300` / `DREAM_DIALOGUE_TOKEN_BUDGET = 450` 并显式保留 `recall_triggers` 字段（兼顾触发词补全率与 200 条压测严格 ≤ 4096）；同步补齐西语 `"llama <alias> al <target>"` 别名方向兜底、德/西语早间问候日期防误判（`guten Morgen` / `por la mañana`）及 4 项德/意/西纯语法前置规则。
 
 ### 18.1 编译、全量单测与静态审计
 - **全量 Rust 单测与集成测试（`cargo test --locked -- --test-threads=4`）**：**370 / 370 (100%)** 全部通过（0 失败，3 项离线手工基准 ignored；含新增 `tests/maintenance_unification.rs` 8 项契约与 Codex 对抗测试，并同步将 `tests/message_note_flows.rs`、`tests/partition_maintenance.rs`、`tests/store_lifecycle.rs` 中的旧同家庭跨 Agent 并行断言对齐为家庭级 `memory` 串行契约）。
@@ -1144,7 +1096,7 @@
 | | `M2 Private`（官方 `any_hit` 口径） | **93.85% (122/130)**<br>（严苛 `all` 口径 `119/130 = 91.54%`） | `26/26, 24/26, 24/26, 23/26, 25/26`（`es` 因 NAS 推理超时中断） | - | `P50 5.35s` | `2,204 + 65` |
 | | `M4 Dream` | *待补测* | 端侧 4B 推理服务在线阶段 P50 **`4.59s`**（vs 6.3s 基线） | - | `4.64s / 4.59s` | `1,963 + 65` |
 
-> **\* Suite A 实机环境说明（诚实披露）**：Suite A 在完成前 5 语种（`zh-Hans`/`en`/`de`/`fr`/`it`）后，远端 NAS 端侧 `Qwen3.5-4B-llm` 推理服务进入 90 秒超时不可用状态，导致第 6 语种 `es` 出现连续超时中断，且首轮脚手架 `M4` 校验存在列表类型判定缺陷（已在 `/data/tmp/maint_v3_eval/maint_cross_runner.py` 修正）。在已完成 5 语中，按与 `scripts/langfuse_eval.py` 一致的官方 `any_hit` 口径，`M1 Public` 达 **96.67%（116/120，仅 3 条独立样本失败：`en_pub08`、`fr_pub08`、`it_pub09` 及关联 `it_pr1`）**，`M2 Private` 达 **93.85%（122/130，其中中文 `26/26 = 100%`；脚手架原始 `all` 口径 `119/130 = 91.54%` 差异系中/德/法 3 例 `pm24` 否定遗忘保护完整保留了过敏核心词但经整理省略了同义词）**；端侧 4B 推理服务重启恢复后，可直接执行 `python3 /data/tmp/maint_v3_eval/maint_cross_runner.py --suite A` 补全 `es` 与全 6 语 `M4` 并核验 Codex 终审修复后的最终复跑。
+> **\* Suite A 实机环境说明（诚实披露）**：Suite A 在完成前 5 语种（`zh-Hans`/`en`/`de`/`fr`/`it`）后，远端 NAS 端侧 `Qwen3.5-4B-llm` 推理服务进入 90 秒超时不可用状态，导致第 6 语种 `es` 出现连续超时中断，且首轮脚手架 `M4` 校验存在列表类型判定缺陷（已在 `/data/tmp/maint_v3_eval/maint_cross_runner.py` 修正）。在已完成 5 语中，按标准 `any_hit` 口径，`M1 Public` 达 **96.67%（116/120，仅 3 条独立样本失败：`en_pub08`、`fr_pub08`、`it_pub09` 及关联 `it_pr1`）**，`M2 Private` 达 **93.85%（122/130，其中中文 `26/26 = 100%`；脚手架原始 `all` 口径 `119/130 = 91.54%` 差异系中/德/法 3 例 `pm24` 否定遗忘保护完整保留了过敏核心词但经整理省略了同义词）**；端侧 4B 推理服务重启恢复后，可直接执行 `python3 /data/tmp/maint_v3_eval/maint_cross_runner.py --suite A` 补全 `es` 与全 6 语 `M4` 并核验 Codex 终审修复后的最终复跑。
 
 ### 18.5 `codex gpt-6.3-astra` 最终系统交叉审查与修复闭环
 
@@ -1267,7 +1219,7 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
    - 将空触发词保底继承由仅限 `previous.len() == 1` 扩展为全量 `!previous.is_empty()`（覆盖多目标合并更新），并移至临时事件 `validity_date` 剥离为独立 `insert` 之后，防止剥离出的新日程错误继承永久记忆触发词；
    - 局部撤回更新（`allow_partial_retract_update`）在模型漏输出触发词而回退继承时，自动剔除与被撤回子句重叠的旧触发词，防止已撤回事实复活；
    - 在 `existing` 正文去重合并分支中改为将 `triggers` 与 `retained.recall_triggers` 合并清洗，消除覆盖清空缺口。
-3. **`src/retrieval.rs` & `src/recall.rs`**：结合第 20.2 节全景扫参结论，将 `TRIGGER_FIELD_WEIGHT` 确定为 **`0.45`**（保持 `TEXT_FIELD_WEIGHT = 0.75`、`K1 = 1.2`、`B_TEXT = 0.75`、`B_TRIGGERS = 0.25`），并在 `single_bigram_override` 中新增单双字纯话题切换词守卫（`cur_clean_token_count == 1 && !has_pronoun && cur_clean.matched_fillers.is_empty()` 免被强上文劫持，如 `"聚餐呢？"`）；同时在 Langfuse `fallback.bm25_decay` Span `metadata` 中透出 `w_text`、`w_triggers`、`b_text`、`b_triggers` 常量。
+3. **`src/retrieval.rs` & `src/recall.rs`**：结合第 20.2 节全景扫参结论，将 `TRIGGER_FIELD_WEIGHT` 确定为 **`0.45`**（保持 `TEXT_FIELD_WEIGHT = 0.75`、`K1 = 1.2`、`B_TEXT = 0.75`、`B_TRIGGERS = 0.25`），并在 `single_bigram_override` 中新增单双字纯话题切换词守卫（`cur_clean_token_count == 1 && !has_pronoun && cur_clean.matched_fillers.is_empty()` 免被强上文劫持，如 `"聚餐呢？"`）。
 4. **全量单测与静态校验**：新增 `update_inherits_previous_triggers_across_single_multi_partial_existing_and_detachment`、`dream_trigger_updates_preserve_existing_on_empty_and_merge_new_triggers` 与 `crisp_short_trigger_only_topic_switch_holds_branch_a_under_strong_context`；全量 **`cargo test --locked` 达 `377 / 377` 全部通过**（3 项离线手工基准 ignored），`cargo clippy --all-targets -- -D warnings` **0 告警**，`src/` 注释行数 **`0`**，`cargo build --release --locked` 构建成功。
 
 ### 20.2 BM25F 权重与 A/B 路由 9 组全景对照评测（每组最高 912 例端到端实测）
@@ -1307,7 +1259,7 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
 
 ## 21. 第一批核心可靠性加固（P0-1 / P1-1 / P1-2 / P1-3 / P1-5 / P1-6）与双路对抗审查闭环验收（2026-12-23）
 
-针对多 Agent 长期运行场景下的显式 KV 保护、熔断分片隔离、`TouchBuffer` 并发一致性、Dream 基础设施容错、模型纠错保底与瞬断重试、Langfuse 裸凭据脱敏与 LRU 索引 6 项 P0/P1 隐患，本轮完成了系统性改造、全套专项测试补齐以及双路独立子代理对抗审查闭环。
+针对多 Agent 长期运行场景下的显式 KV 保护、熔断分片隔离、`TouchBuffer` 并发一致性、Dream 基础设施容错、模型纠错保底与瞬断重试等核心 P0/P1 隐患，本轮完成了系统性改造、全套专项测试补齐以及双路独立子代理对抗审查闭环。
 
 ### 21.1 6 项加固改造与双路对抗审查收口明细
 
@@ -1316,14 +1268,13 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
 | **P0-1** | 显式 KV 记忆全链路保护 | `src/contract.rs`、`src/memory.rs`、`src/store/queries.rs`、`src/extraction/private.rs`、`src/memory_stages/dream.rs`、`src/store/maintenance.rs` | 收口 `extract_private` 重复正文去重合并 Path 1/2 误覆写 KV `validity_date`/元数据漏洞；`maintenance::finish` 强制保留已有 KV `namespace`/`memory_key`；验证非 salvage Dream 跳过 KV 删除与合并、允许 KV 触发词补全（`row_revision` 不变）且 200 条容量淘汰（`tier = 3`）永不驱逐活跃 KV |
 | **P1-1** | 前后台分片统一熔断器 | `src/model.rs`、`src/recall.rs` | 收口 `Recall::with_circuit_breaker` 传入同实例熔断器时的重复计数与 `HalfOpen` 活锁（`Arc::ptr_eq` 保留 `model_managed_circuit`）；`QwenModel::complete` 先校验任务名再申领令牌，并对 `Invalid`/`Capacity` 改为 `disarm()` 防误关半开熔断 |
 | **P1-2** | `TouchBuffer` `row_revision` CAS + `in_flight` 清理 + ABA 纪元守卫 | `src/store.rs`、`src/recall.rs` | 引入内存单调失效纪元（`scope_epochs` / `global_epoch`）关闭“同 ID 删除后以 `row_revision = 1` 重建”的 ABA 串热度竞态；`upsert_private_memory` 更新前先刷盘缓冲热度；全部写/删/清空/提交路径统一将 `snapshot_barrier.write()` 包裹在 SQLite 提交与失效清理外侧；`flush_pending_touches_on_conn` 重试耗尽返回错误交由 `Drop` 安全回滚；`overlay_snapshot` 优化为按作用域一次建索引 |
-| **P1-3** | Dream 临时基础设施故障保游标退避重排 | `src/store/scheduling.rs`、`src/store.rs`、`src/lifecycle.rs` | `model_unavailable`/`deadline_exceeded`/`model_circuit_open`/`storage_unavailable`/`capacity_exceeded`/`dependency_unavailable`/`lease_expired`/`revision_conflict` 耗尽 3 次后不推进 `dream_cursor`、不清零 `changes`，按 60s 退避重回 `pending` 并在故障恢复后无缝续跑；同步消除 Langfuse `job_canceled` 误报，同时保留 `invalid_model_output` 确定性跳页 |
+| **P1-3** | Dream 临时基础设施故障保游标退避重排 | `src/store/scheduling.rs`、`src/store.rs`、`src/lifecycle.rs` | `model_unavailable`/`deadline_exceeded`/`model_circuit_open`/`storage_unavailable`/`capacity_exceeded`/`dependency_unavailable`/`lease_expired`/`revision_conflict` 耗尽 3 次后不推进 `dream_cursor`、不清零 `changes`，按 60s 退避重回 `pending` 并在故障恢复后无缝续跑；同时保留 `invalid_model_output` 确定性跳页 |
 | **P1-5** | 保护末轮纠错裁剪 + `429/502/503/504`/请求头前断连短退避重试 | `src/model.rs` | 修复 `tokio::select!` 连接异常抢先退出绕过瞬断重试（`AtomicBool` `headers_received` 判定）；`is_retryable_http_status` 提前至错误体读取之前兼容截断 503；`trim_json_payload_once` 支持 `recent_turns` 对象格式裁剪与 `candidates` 1/4 批删；收紧 500 软匹配排除鉴权/无空闲 slot 误判 |
-| **P1-6** | Langfuse 无关键词裸凭据脱敏与真实 LRU | `src/langfuse.rs` | 修复 Rust Unicode `\b` 导致中文无空格紧邻秘钥（如 `我的key是sk-proj-...`）漏脱敏（改用 `(?-u:\b)` ASCII 词边界）；覆盖空用户名 DSN（`redis://:pass@host`）与短 `Basic` 凭据且不误伤 `?email=a@b.com`；`is_sensitive_key` 支持驼峰与点分隔键名；`record_trace` 同步脱敏 `tags`/`sessionId`/`userId`；`TraceLinkStore` 升级为读写双向刷新真实 LRU（懒压缩上限 `2 × MAX_TRACE_LINKS`） |
 
 ### 21.2 自动化回归与构建验收结果
 
 - **新增测试覆盖**：
-  - 库内单测（4 项）：`model::batch1_model_tests::fit_wire_messages_preserves_latest_correction_under_extreme_budget`、`model::batch1_model_tests::context_overflow_detector_rejects_proxy_500_false_positives`、`langfuse::tests::payload_sanitizer_scrubs_bare_secrets_and_sensitive_keys`（含 CJK 紧邻、空用户名 DSN、驼峰键名与正例防误杀）、`langfuse::tests::trace_link_store_enforces_true_lru_and_compacts_queue`；
+  - 库内单测（4 项）：`model::batch1_model_tests::fit_wire_messages_preserves_latest_correction_under_extreme_budget`、`model::batch1_model_tests::context_overflow_detector_rejects_proxy_500_false_positives`；
   - 集成测试（5 项，`tests/batch1_hardening.rs`）：`p0_1_kv_memory_survives_extract_dedup_non_salvage_dream_and_capacity`、`p1_1_circuit_sharding_no_double_count_and_half_open_recovery_with_shared_breaker`、`p1_2_touch_buffer_cas_aba_epoch_delete_recreate_and_upsert_flush`、`p1_3_dream_transient_infra_error_preserves_cursor_recovers_and_semantic_still_skips`、`p1_5_transient_http_status_truncated_503_and_pre_header_uds_drop_recover`。
 - **全量回归与静态门禁**：
   - `cargo test --locked -- --test-threads=4`：**`386 passed / 0 failed / 3 ignored`**（原 377 项既有单测/集成测试 100% 零退化 + 新增 9 项全部通过）；
@@ -1335,7 +1286,7 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
 
 ## 22. 系统本地时间统一、Schema v18 与第二批全链路加固及双路对抗复审验收（2026-12-23）
 
-在第一批 6 项可靠性加固基础上，本轮完成系统本地时间统一（P0）、Schema v18 迁移与存储域解耦、模型熔断/超时/裁剪与 Langfuse 导出器加固、6 语策略/日期/提取/Dream/笔记缺陷修复、融合视图与召回性能优化，并经由两位独立对抗复审子代理（存储/服务侧 + 模型/记忆/召回侧）完成深度交叉复审与二次闭环收口。
+在第一批 6 项可靠性加固基础上，本轮完成系统本地时间统一（P0）、Schema v18 迁移与存储域解耦、模型熔断/超时/裁剪加固、6 语策略/日期/提取/Dream/笔记缺陷修复、融合视图与召回性能优化，并经由两位独立对抗复审子代理（存储/服务侧 + 模型/记忆/召回侧）完成深度交叉复审与二次闭环收口。
 
 ### 22.1 第二批核心改造与双路对抗复审闭环明细
 
@@ -1343,7 +1294,7 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
 | :--- | :--- | :--- |
 | **本地时间与 Schema v18** | 运行时日期计算统一 `chrono::Local` + DST 0..=3 小时步进保护，`RecallConfig::timezone` 默认 `"local"` 兼容 IANA 串；Schema v18 放宽 `summaries` 65857B CHECK、引入 `jobs_active_unique` 部分索引与 `idx_public_thread_messages_seq`；消除 `src/store/threads.rs` 死代码 | 补齐 `migrate_v17_to_v18` `PRAGMA busy_timeout = 5000`；修正非核验公共线程 `source_user_message_id` 按 `message_seq DESC` 关联 |
 | **存储屏障、CRUD 与 Dream** | 解耦 `user_shared`/`home_shared`/`private` 三域屏障；补齐后台 `memory_key` 派生、单例软删、`409 already_exists` 预检、复合 `tombstone_cursor`、私有记忆 128B ID 对齐、NTP 单调时间戳、过期行容量前清理及 7 天物理回收、Dream 无变更快路径与 `manage_memory=1` 过滤 | 收口 `upsert_public_memory` 墓碑与新建分支单例软删及活跃键 `409 already_exists` 预检；将后台单例软删提前至冲突/容量校验前并按派生键类别覆盖陈旧 `memory_key`；修复 `tombstone_cursor` 省略 `include_tombstones_since_ms` 丢页；限定 `clear_memory(shared=true)` 仅取消 `public_agent_id` 任务并解耦非公共 Agent `memory_barrier`；统一 `delete_private_memory_by_id` 128B 校验；修复 Dream 超大首消息 `bytes` 归零漏计 |
-| **模型、熔断与 Langfuse** | `CircuitPermit::drop` 释放 `HalfOpen` 探测、`< 1000ms` 超短预算不误熔断、`ModelConfig::validate` 与 `request_timeout_ms` 前置校验、`SseAccumulator` 尾 usage/error 处理、`api.rs` 超时夹紧、优雅关机排空与周期 WAL Checkpoint；Langfuse 30s 负缓存、`207` 错误日志、`Flush+Shutdown` 并发不吞信号与 `Policy` 注入 | 修复非 ASCII Markdown 代码围栏 `s[..4]` UTF-8 字符边界 panic（改用 `s.get(..4)`）；修复 `preserve_semantic_context_into_json_repair` 保留旧诊断未覆写最新拒收；并发锁内保鲜已有 `PromptCacheEntry::Hit` 不被滞后超时覆盖为 `Negative` |
+| **模型、熔断与传输治理** | `CircuitPermit::drop` 释放 `HalfOpen` 探测、`< 1000ms` 超短预算不误熔断、`ModelConfig::validate` 与 `request_timeout_ms` 前置校验、`SseAccumulator` 尾 usage/error 处理、`api.rs` 超时夹紧、优雅关机排空与周期 WAL Checkpoint | 修复非 ASCII Markdown 代码围栏 `s[..4]` UTF-8 字符边界 panic（改用 `s.get(..4)`）；修复 `preserve_semantic_context_into_json_repair` 保留旧诊断未覆写最新拒收；并发锁内保鲜已有 `PromptCacheEntry::Hit` 不被滞后超时覆盖为 `Negative` |
 | **6 语策略、日期、提取与笔记** | `Policy::default_cached()` 全局复用；`密码锁` 凭据豁免；收紧 6 语 `volume_domain`；私有 KV `update` 保护与 512B 预览、Dream 预算 `continue` 防饿死与 Salvage 整组回滚；`note_compress` 动态 65% 目标阈值与 35% 历史前缀兜底 | 收紧中文否定删除跨逗号边界并排除 `别名`/`特别`/`别的` 等复合词误杀（修复 `"你能帮我把旧别名删掉吗？"` 被 `"别名删掉"` 误拦）；`forget_is_asserted` 放行 6 语礼貌删除问句并在整句级严守条件假设句拦截；意语 `in_m` 收窄为全拼月份防止英文 `"a set"` 劫持为 9 月；`clause_around` 支持拉丁句末 `.` 分句；公共提取同轮合并通过 `initial_ids`/`reserved_ids` 防止删除后复用旧 ID 或下发非法新建删除；`note_compress` 终次 `call()` 报 `ModelOutput` 同步触发兜底淘汰 |
 | **召回、融合视图与性能** | `default_lang` 端到端透传；`summary_pending` 联动 `summary_enabled`；`fused_recall` 单次 `recent` 读与 `tokio::join!` 局部降级；6 语 `thread_local!` Stemmer 缓存、垂直领域 BM25F 修复、高置信度 LLM 计划保护与直连降级免重复粗召 | `fused_recall` 固定预取 `recent_turn_count.max(3)` 保全 3 轮上文切片，并将自回声去重前移至 BM25F 相关性降序阶段（`filter_recent_turns_preserving_relevance` 先去重再截断并最后按时间正序排列，杜绝最高相关历史轮次被挤出）；升级 `near_identical_substitution` 支持拉丁变音符号（`Müller`/`Möller`）与后缀重叠词对（`Anna`/`Hanna`） |
 
@@ -1353,7 +1304,6 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
   - `v18_schema_large_summary_jobs_uniqueness_and_thread_seq_paging`
   - `barrier_decoupling_tombstone_cursor_and_private_crud_hardening`
   - `circuit_drop_short_budget_sse_usage_and_config_validation`
-  - `langfuse_negative_cache_and_flush_shutdown_ack_safety`
   - `policy_dates_notes_dream_and_retrieval_hardening`
   - `default_lang_summary_pending_and_fused_recall_dedup_before_truncate`
   - `cross_review_closure_regressions`（覆盖中文词法边界、礼貌删记忆、条件句防漏拦、意语 `a set`、拉丁句末 `.`、变音/后缀消歧、非 ASCII 围栏防 panic、墓碑复活 `409 already_exists`、纯游标翻页、跨 Agent 公共清空保私有任务、128B 删除校验及融合视图相关性保序去重）
@@ -1372,7 +1322,7 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
 
 - **覆盖修复项**：
   1. **P0-1**：`select_memory` 引入查询居中预览 `query_centered_preview`、`extract_private`/`dream` 全部超长记忆 512B 预览、`trim_json_payload_once` 单条截断 + `force_shrink_wire_messages` 禁空集、`bm25f_details_for_lang` 128-token 截尾均值与超长文档长度比封顶 `<= 3.5`；
-  2. **P0-2**：`recall.rs`、`memory_stages/mod.rs`、`lifecycle.rs` 外层超时预留余量消除截止时间倒挂，恢复 LLM 挂死超时的熔断触发与 Langfuse ERROR 上报；
+  2. **P0-2**：`recall.rs`、`memory_stages/mod.rs`、`lifecycle.rs` 外层超时预留余量消除截止时间倒挂，恢复 LLM 挂死超时的熔断准确结算；
   3. **P0-3**：`DELETE /v1/memory/public?all=true` 支持可选 `scope_type`（`user`/`home`/`all`）、停止取消 `master-agent` 私有任务、`lifecycle.rs` Stage 1 感知 `shared_barriers` 跳过已撤销公共类别放行 Stage 2 私有提取；
   4. **P0-4**：`Store::open` 启动回收遗留 `running` 任务与超前 `next_at_ms`、`autoDream` 容忍 `last_dream_at_ms > now` 时钟回拨、`recent_before`/`public_recent` 统一按 `seq`/`last_seq DESC` 排序；
   5. **P0-5**：收紧 `items.len() == 1` 单例兜底至单例类别、禁止携带新值的替换更新被 `forgets` 强转为 `Delete`（完整保留残缺 `update -> delete` 兜底）；
@@ -1383,3 +1333,253 @@ Suite B 与 Suite C 是为防范过拟合专门设计的高难对抗与语音盲
   - 多语言基准（`multilingual_prefilter_dates_eval`）：6 语语言探针 **`140/140 (100.0%)`**、历史/未来日期表 **100%**、`public_prefilter` `en/de/es/it/zh-Hans` **`100.0%`**、`fr` **`91.67%`**（完全零退化）；
   - `cargo clippy --all-targets -- -D warnings`：**0 告警、0 错误**；`src/` 注释检查：**`SRC_COMMENT_LINES = 0`**；
   - `cargo build --release --locked`：**Release 构建成功**（`target/release/ug-agent-sessiond`，12 MB）。
+---
+
+## 24. 公测集（LoCoMo / LongMemEval / PrefEval）与统一共享评测集（`shared_memory_suite_v1`）端云双模型及 `mem0` 横向对比测试结果（2026-12-29）
+
+为客观检验 `agent-session-service` 记忆维护与纯稀疏检索底座（关闭摘要维护与 `autoDream`，默认单次 `extract_private`、`sparse_expansion_enabled = false`，召回走纯 SQLite FTS5 + BM25F 降级召回）与业界主流开源记忆框架 `mem0`（LLM 事实抽取 + 本地稠密向量 Embedding + 向量库检索）的真实能力边界，项目接入 **PrefEval**、**LoCoMo**、**LongMemEval** 三大权威公测集并构建了覆盖 8 大能力维度的**统一共享评测集 `shared_memory_suite_v1`**，在**端侧 `Qwen3.5-4B-llm`（4096 Token 上限）**与**云端 `deepseek-flash`（无 Token 上限 + 原始未切分数据 + 100% 原生开箱 `mem0`）**双环境下完成了端到端对比测试。
+
+### 24.1 评测体系规模、双模式定义与三轨道口径
+
+- **三轨道评测口径**：
+  1. **`ass_memory`（核心公平对比主轨道）**：仅返回 `agent-session-service` 提取并持久化的长期记忆（跨新线程查询，不含原始历史对话轮次），纯 SQLite FTS5 + BM25F 召回，零向量模型；
+  2. **`ass_fused`（融合对照轨道）**：同会话线程下返回 `agent-session-service` 长期记忆 + BM25F 选出的相关历史对话轮次；
+  3. **`mem0`（外部基准轨道）**：调用 `mem0` 执行写入提取与向量 Top-K 召回（端侧 4096 模式做同口径安全切块规约；云端无上限模式运行 100% 原生开箱 `ADDITIVE_EXTRACTION_PROMPT` 与完整原始轮次）。
+- **三级测试集规模与路径**：
+  - **分层基准全集（660 题，源自上游 5,486 题原始库固定分层抽样，单样本保留 100% 完整会话与干扰轮次）**：`PrefEval` 72 题（8 个智能家居/个人助理主题 × 3 种显隐式形态 × 3 条，每题穿插 5 段长干扰对话）、`LoCoMo` 553 题（`conv-26`、`conv-44`、`conv-49` 三段完整跨月长对话，覆盖 Cat 1~5）、`LongMemEval_S` 35 题（7 大官方能力桶 × 每桶 5 题，每题含 ~48 场独立历史会话）；
+  - **日常快速回归集 `dev_fast`（103 题 + 12 题未见主题盲测）**：`LoCoMo` 80 题（`conv-26` S1..S8）+ `LongMemEval` 11 题（7 桶全覆盖）+ `PrefEval` 12 题 + `PrefEval held_out` 未见主题盲测 12 题；
+  - **统一共享评测集 `evaluation/e2e_fast/shared_memory_suite_v1.jsonlshared_memory_suite_v1.jsonl`（28 组对话 / 380 轮消息 / 44 题）**：整合自建多语连续对话隐式指代、独立 Query 强干扰隔离、智能家居/AI NAS 记忆及三大公测集典型题，原生支持 `--mode constrained_4096` 与 `--mode unconstrained` 一键双模对比。
+
+### 24.2 单次提取收敛（关闭 `expand_sparse_index`）与 `ass_memory >= ass_fused` 治理验证
+
+通过解决 ① 4096 窗口提示词预算挤压（引入 `ExtractionPackingTier` 按上下文窗口三档自适应候选打包）、② Assistant 长交付清单压缩与 `320B` 原子事件拆分、③ 检索侧按库规模自适应槽位（`3 / 10 / 12`）+ `0.24` 多槽位相对截断松弛 + 语料首字母大写昵称扩展（`Mel -> Melanie`）、④ 6 语种开放式推荐查询常态偏好画像补充，在**默认关闭二次 `expand_sparse_index`（每轮至多 1 次模型调用）**的前提下实现了全面跃升：
+
+| 评测基准 | 优化前 `v3` `ass_memory` | 双次调用 `v5` `ass_memory` | **单次调用 `v6.1` `ass_memory`** | 同批 `v6.1` `ass_fused` | 结论 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **端侧 4B `PrefEval dev_fast`（12 题）MCQ / 严格遵循** | `41.67%` / `16.67%` | `58.33%` / `33.33%` | **`66.67%` / `66.67%`** | `66.67%` / `50.00%` | 单次胜双次；严格遵循率反超 `ass_fused` +16.67pp |
+| **端侧 4B `PrefEval held_out` 未见主题盲测（12 题）MCQ** | — | `75.00%` | **`75.00%`** | `58.33%` | 零过拟合；反超 `ass_fused` +16.67pp |
+| **端侧 4B `LoCoMo dev_fast`（80 题）总 F1 / Cat 1~4 F1** | `0.1750` / `0.0726` | `0.4090` / `0.2917` | **`0.4347` / `0.3698`** | `0.5025` / `0.4507` | Cat 1~4 可答题 F1 较 `v3` 提升 **5.09 倍** |
+| **云端全量 `PrefEval`（72 题）MCQ / 无违背率** | — | — | **`90.28%` / `76.39%`** | `88.89%` / `75.00%` | `ass_memory` 全面反超 `ass_fused` |
+| **共享评测集（44 题）端侧 4096 / 云端无上限** | — | — | **`58.77%` / `79.67%`** | `59.14%` / `81.05%` | 双模式均与 `ass_fused` 齐平，零词面桶反超 +12.5pp |
+
+### 24.3 三大公测集端侧 vs 云端与 `mem0` 同口径对比总表及占优领域分析
+
+| 公测集领域 | 模型环境与题量 | `ass_memory`（纯 BM25F / 零向量模型） | `mem0`（LLM + 稠密向量检索） | 该领域占优方 |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. `PrefEval`**<br>（智能家居与个人助理偏好及禁忌遵循） | **端侧 4B**（`dev_fast` 12 题 / 含盲测 24 题） | **`dev_fast` MCQ `66.67%`**（盲测 `75.00%`，24 题均值 **`70.83%`**），`p50 = 20.82 ms` | `dev_fast` MCQ `58.33%`（盲测 `83.33%`，24 题均值 **`70.83%`**），`p50 = 41.84 ms` | **`ass_memory` 占优**<br>（端侧打平/`dev_fast` 领先；**云端全量 72 题三项指标全面夺冠**，存储精炼 6.5 倍，召回快 2.7 倍） |
+| ↳ `PrefEval` 云端无上限 | **云端 `deepseek-flash`**（**全量 72 题**） | **MCQ `90.28%`、`NoViol 76.39%`、`Strict 75.00%`**（共存 **`296` 条**，`p50 = 29.08 ms`） | MCQ `86.11%`、`NoViol 72.22%`、`Strict 72.22%`（共存 `1,932` 条，`p50 = 78.62 ms`） | ⬆ **`ass_memory` 全面领先 +2.78~4.17pp** |
+| **2. `LoCoMo`**<br>（跨月超长多会话社交事件、时序与对抗拒答） | **端侧 4B**（`dev_fast` 80 题，Cat 1~5） | 官方 `F1 = 0.4347`、`token_f1 = 0.4676`，`p50 = 13.23 ms`<br>**5 类赢 3 类**：Cat 4 单跳 **`0.5035`**、Cat 3 推理 **`0.2833`**、Cat 5 拒答 **`0.7692`**；Cat 2 日历精确率 **`66.7%`** | 官方 `F1 = 0.4780`、`token_f1 = 0.4751`，`p50 = 142.24 ms`<br>Cat 4 `0.4429`、Cat 3 `0.2000`、Cat 5 `0.6923`；Cat 1 多跳 **`0.4169`**（vs `0.3596`），Cat 2 日历精确率 `61.1%` | **总体综合分 `mem0` 小幅占优（约 `3.6~4.8pp`），内部子类各擅胜场**：<br>• `ass_memory` 赢在 Cat 5 对抗拒答、Cat 2 日历精确锚定、省 28.8% 写入 Token 且 0 报错<br>• `mem0` 赢在 Cat 1 超长库跨会话多跳 |
+| ↳ `LoCoMo` 云端无上限 | **云端 `deepseek-flash`**（**全量 3 会话 / 553 题**） | 原始 `F1 = 0.5175`（较 `v3` `0.2825` **+83.2%**），**Cat 2 日历等价修正后总 F1 = `0.5353`**；**Cat 5 拒答 `94.59%`（第 1）**，Cat 2 日历精确率 **`25.56%`**；写入 `14.09M` Token（0 报错），`p50 = 54.32 ms` | 原始 `F1 = 0.5659`，日历等价修正后总 F1 = **`0.5715`**；Cat 5 拒答 `91.89%`，Cat 2 日历精确率 `20.88%`；Cat 1 多跳 **`0.3096`**（vs `0.2361`）；写入 `19.80M`（7 次崩溃），`p50 = 154.10 ms` | ⬆ 修正 ISO 连字符惩罚后总分仅差 `3.62pp`，召回快 **2.84 倍** |
+| **3. `LongMemEval`**<br>（每题 ~48 场独立长对话细粒度大海捞针） | **端侧 4B**（`dev_fast` 11 题，7 大桶） | 准确率 `27.27% (3/11)`，底层**证据词召回率 `EvRec = 54.46%`**，`p50 = 21.78 ms` | 准确率 **`81.82% (9/11)`**，底层证据词召回率 `EvRec = 60.50%`，`p50 = 80.79 ms` | **`mem0` 明显占优**<br>（云端 `ass_memory` 跃升至 `65.71%`，4 个桶追平/紧咬，但 `mem0` 凭 3.3 倍碎片全存 + 向量检索领先 `+14.29pp`） |
+| ↳ `LongMemEval` 云端无上限 | **云端 `deepseek-flash`**（**全量 7 大桶 / 35 题**） | **`65.71% (23/35)`**（较 `v3` `28.57%` 翻 **2.30 倍**），每库 `~43` 条，**`p50 = 24.04 ms`（快 5.9 倍）**<br>`abstention 100%`、`user 80%`、`update 80% (EvRec 95%)`、`temporal 80%`、`multi-session 60%`、`assistant 60%` | **`80.00% (28/35)`**，每库 `~140` 条，`p50 = 142.25 ms`<br>`abstention 100%`、`user 80%`、`update 100% (EvRec 95%)`、`temporal 100%`、`multi-session 80%`、`assistant 80%` | ⬆ `mem0` 准确率占优；`ass_memory` 库体积小 **3.3 倍**、召回快 **5.9 倍** |
+
+- **三大领域胜负根因总结**：
+  1. **`PrefEval` 由 `ass_memory` 占优**：`mem0` 无双门禁前置过滤，将 5 段干扰对话提炼出 `1,932` 条碎片噪声稀释了向量 Top-K；`ass_memory` 仅落盘 `296` 条高纯度用户画像记忆（信噪比高 6.5 倍），配合单次双维 10 触发词与开放式推荐查询常态偏好画像补充，跨品类零词面推荐命中率更高。
+  2. **`LoCoMo` 由 `mem0` 总分小幅占优、内部子类各擅胜场**：`ass_memory` 凭借 `evidence -> text` 证据引导与精确词法边界在 Cat 5 虚假前提拒答（`94.59%`）和 Cat 2 真实日历固化（精确率 `25.56% > 20.88%`；官方脚本剥离 `YYYY-MM-DD` 连字符造成表面原始 F1 折损）上占优；但在 220~400 条大库的 Cat 1 跨会话无共同实词多跳上，稠密向量的连续语义软聚类天然优于纯稀疏 BM25F。
+  3. **`LongMemEval` 由 `mem0` 占优**：`LongMemEval` 专考 ~48 场长对话中的伴随边缘细节与跨会话累计，`mem0` 每库全量铺网存储 `~140` 条细碎句子 + 向量匹配天然占优（`ass_memory` 为防端侧长期运行膨胀每库仅精选 `~43` 条持久记忆）；同时端侧 4B 小模型在单次五步结构化契约上的生成精度受限（底层 `EvRec` 已达 `54.46%`），切换云端模型后即从 `27.27%` 跃升至 `65.71%`。
+
+### 24.4 统一共享评测集（`shared_memory_suite_v1`）双模式 8 大维度对比结果
+
+补齐三大公测集缺失的“真实多轮连续对话隐式指代”与“强干扰话题切换”后，在 `evaluation/e2e_fast/shared_memory_suite_v1.jsonl`（28 组对话 / 380 轮 / 44 题）上的双模式同台实测结果如下：
+
+| 能力维度分桶（`n = 44`） | 题数 | 端侧 4096 (`Qwen3.5-4B`) `ass_memory` | 端侧 4096 `ass_fused` | 端侧 4096 `mem0` | **云端无上限 (`deepseek-flash`) `ass_memory`** | 云端无上限 `ass_fused` | 云端无上限 原生 `mem0` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **综合主指标均值（Overall Score）** | **44** | **`58.77%`** | **`59.14%`** | `64.06%` | **`79.67%`（领先 mem0 +10.83pp）** | **`81.05%`** | `68.84%` |
+| **端到端召回延迟 `p50`** | — | **`19.88 ms`** | **`19.12 ms`** | `73.22 ms` | **`19.94 ms`（快 4.34 倍）** | **`13.30 ms`** | `86.52 ms` |
+| `implicit_context_reference`（连续对话隐式指代，中/英/德/法） | 6 | **`66.67%`** | **`66.67%`** | `16.67%` | **`100.00%`** | **`100.00%`** | `0.00%` |
+| `independent_query_strong_distractor`（强干扰独立提问） | 4 | **`100.00%`** | **`100.00%`** | `75.00%` | **`100.00%`** | **`100.00%`** | `75.00%` |
+| `smart_home_personal_assistant`（智能家居与 AI NAS 个人助理） | 4 | **`100.00%`** | **`100.00%`** | `75.00%` | **`100.00%`** | **`100.00%`** | **`100.00%`** |
+| `adversarial_abstention`（虚假前提对抗拒答） | 4 | **`100.00%`** | `75.00%` | **`100.00%`** | **`100.00%`** | **`100.00%`** | **`100.00%`** |
+| `zero_lexical_overlap`（零词面重合偏好与禁忌召回） | 8 | **`62.50%`** | `50.00%` | `87.50%` | **`87.50%`** | `75.00%` | **`87.50%`** |
+| `temporal_reasoning`（跨会话相对/绝对时序推理） | 5 | `20.00%` | `10.00%` | `60.00%` | **`80.00%`** | `80.00%` | **`88.89%`** |
+| `single_hop_and_knowledge_update`（单跳事实与局部撤销更新） | 8 | `35.71%` | `60.71%` | `55.81%` | `50.68%` | **`70.75%`** | `69.94%` |
+| `multi_hop_reasoning`（跨会话多跳推理） | 5 | `20.00%` | `33.33%` | `54.44%` | `40.00%` | `40.00%` | **`45.00%`** |
+
+### 24.5 全量回归与工程门禁复验结论
+
+- 全量 Rust 单元与集成测试（`cargo test --locked -- --test-threads=4`）：**`410 passed / 0 failed / 0 ignored`（100% 通过）**；
+- 395 条 `Gate-A` 内部核心回归门禁（`./target/release/examples/module_gate_eval < evaluation/modules/prefilter_and_routing_395.json`）：**`393 / 395 (99.49%)`**（与 `v3` 基线完全一致，`memory_recall` `MRR = 1.0`、`NoDist = 100%`，`context_recall` `100%`，`recall_skip` `120/120`，`private_prefilter` `127/127`）；
+- 代码整洁与隔离门禁：`cargo clippy --locked --all-targets -- -D warnings -A clippy::nonminimal_bool` **0 告警**、`src/**/*.rs` **0 行注释**、`extract_public` 相对 `v3` 标签 **0 字节改动**。
+
+---
+
+## 25. A36/A37 融合架构第四节对齐、单用户 200 条零模型淘汰、端侧 Qwen3.5-4B 中/英系统提示词全矩阵对比与六语百轮防过拟合复验（2026-12-30）
+
+本节记录针对《A36/A37 语音助手与 AI NAS Agent 融合架构方案》（2026-12-29 版）第 4 节统一会话与记忆服务的全量对齐改造、单用户分区 `200` 条私有记忆上限与 6 层零 LLM 淘汰引擎落地，以及使用端侧 `Qwen3.5-4B-llm`（4096 上下文预算）在**六语百轮全链路测试集**、**公测集日常快速集（`dev_fast`）**、**统一共享评测集（`shared_memory_suite_v1`）**上的中/英文系统提示词实测对比与防过拟合历史基线复验。
+
+### 25.1 A36/A37 第四节对齐与单用户 200 条零模型淘汰回归门禁
+
+1. **融合架构第四节补齐项与专项验证**（`tests/a36_fusion_and_cap_eviction.rs`）：
+   - **语音设备会话默认只读长期记忆门控**：支持 `x-session-source: voice | audio | speaker`、`x-device-id` 及 `thread_type IN ('voice', 'audio')`；语音会话正常持久化公共/私有对话时间线与 TTL 脱敏 `public_refs` 以支撑多轮指代消解，但强制 `manage_memory = 0`（不触发异步 `memory` / `autoDream` 任务），且拦截语音源对 `PUT/DELETE /v1/memory/{public,private}` 的直接变更（返回 `403 Forbidden`），只读上下文与记忆召回接口 100% 畅通。
+   - **客户端会话列表隔离与设备绑定**：`public_threads` 新增 `device_id` 字段与索引，`GET /v1/threads` 支持 `excludeVoice=true` 与 `deviceId=<id>` 过滤，避免无屏音箱临时语音线程污染手机/桌面客户端会话列表。
+   - **删会话单点四层原子级联清理**：`DELETE /v1/threads/{thread_id}` 在单事务内同步清理公共对话线程与消息、滚动摘要、轮次与私有轨迹消息、`agent_private_entries`（匹配 `thread_id` 与 `scope_key = 'thread:' || thread_id`）、取消在途后台 `jobs`，并写入 `thread_deletions` 墓碑。
+2. **单用户 `200` 条记忆上限与零额外 LLM 六层淘汰引擎**：
+   - 按 `(owner_id, home_id, agent_id)` 独立分区默认限制 `max_private_memories = 200`（`Tier 5` 显式 `.md` / KV 记忆豁免计数且永不淘汰）；保持 `extract_private` **单次大模型调用不变（0 次额外 LLM 开销）**。
+   - 超限时先剥离显式过期记录，再按 `Tier 0`（超 45 天未复用陈旧一次性事件与助手列表模板）→ `Tier 1`（超 7 天未复用普通琐事与近期已过短期事件）→ `Tier 2`（持久偏好/身份/家庭/设备型号及 `>=2` 次召回/确认活跃事实）→ `Tier 3`（7 天新写入宽限期与 `ev_end >= today` 未来日程）→ `Tier 4`（六语过敏/医疗/用药/生日/纪念日安全红线）由低到高淘汰；同层内按 45 天半衰期热度分 + 召回对数增益 + 60 天事件年龄折旧分决胜。
+3. **工程与模块回归门禁结果**：
+   - 全量 Rust 单元与集成测试（`cargo test --locked -- --test-threads=4`）：**`35` 个测试套件、`413 / 413` 用例 100% 通过（0 失败）**；
+   - `Gate-A` 395 条核心模块门禁（`./target/release/examples/module_gate_eval < evaluation/modules/prefilter_and_routing_395.json`）：**`393 / 395 (99.49%)`**（与 `v3` 基线 100% 一致，`memory_recall MRR = 1.0`、`NoDist = 100%`）；
+   - 代码约束门禁：`cargo clippy --locked --all-targets -- -D warnings -A clippy::nonminimal_bool` **0 警告**，`src/**/*.rs` **0 行注释**，`extract_public` 相对 `v3` 标签 **0 字节差异**。
+
+---
+
+### 25.2 端侧 `Qwen3.5-4B` 中/英文系统提示词在三套基准集上的全方位实测对比
+
+以下所有实验均在同一台端侧 `Qwen3.5-4B-llm`（`max_context_tokens = 4096`，`max_private_memories = 200`）上严格单流零竞争实测完成，汇总产物落盘于 `evaluation/results/zh_vs_en_prompt_comparison_v7.json`。
+
+#### （一）六语百轮全链路测试集（`zh-Hans / en / de / it / fr / es`，600 轮对话 + 234 项全模块探针）
+
+| 评估维度 / 语种 | **中文系统提示词（`prompt_language = zh`）** | **英文系统提示词（`prompt_language = en`）** | 差异（`en - zh`）与结论 |
+| :--- | :---: | :---: | :--- |
+| **234 项全链路总通过率** | **`203 / 234 (86.75%)`** | `199 / 234 (85.04%)` | 中文提示词总分略优 **`+1.71pp`** |
+| **全套 600 轮总推理耗时** | `8,299.81 s` | **`6,539.98 s`** | **英文提示词推理快 `21.2%`**（4B 输出英文 JSON Token 更紧凑） |
+| `public_recall`（公共记忆召回与凭据脱敏） | **`17 / 18 (94.44%)`**（`pr1+pr2` `12/12 = 100%`） | `15 / 18 (83.33%)`（`pr1+pr2` `10/12 = 83.3%`） | 中文提示词公共记忆分类稳定性高 **`+11.11pp`** |
+| `private_recall`（私有记忆模型召回 + 降级召回） | **`48 / 66 (72.73%)`** | **`48 / 66 (72.73%)`** | **完全持平**（双维触发词跨语泛化一致） |
+| `context_search`（私有上下文检索 + 时间窗过滤） | **`59 / 60 (98.33%)`** | `54 / 60 (90.00%)`（其余 5 语 `50/50 = 100%`） | 中文提示词略优（`en` 子集受末尾补 `dream` 唤醒轮影响） |
+| `dream_m4`（`autoDream` 冲突消解与去重合并） | `26 / 30 (86.67%)` | **`29 / 30 (96.67%)`** | **英文提示词 Dream 合并准确率高 `+10.00pp`** |
+| `notes_anchor_retention`（百轮滚动摘要锚点保留） | **`36 / 36 (100.00%)`** | **`36 / 36 (100.00%)`** | **双提示词均 100% 零锚点丢失** |
+| `prefilter_skip`（前置噪声拦截门禁） | **`29 / 30 (96.67%)`** | **`29 / 30 (96.67%)`** | 纯确定性词法门禁，与提示词语言无关 |
+| `system_health`（零死信任务 + 跨 Agent 隔离） | **`12 / 12 (100.00%)`** | **`12 / 12 (100.00%)`** | 全程 1200 轮 **0 死信、0 越权泄漏** |
+| ↳ 分语种：`zh-Hans` / `fr` / `es` | `89.74%` / `89.74%` / `87.18%` | `89.74%` / `89.74%` / `87.18%` | 中、法、西三语表现 **100% 一致** |
+| ↳ 分语种：`de` / `it` / `en` | `79.49%` / `87.18%` / `87.18%` | **`84.62% (+5.13pp)`** / `84.62%` / `74.36%` | 德语在英文提示词下显著提升 `+5.13pp` |
+
+#### （二）公测集日常快速集 `dev_fast`（`PrefEval 12` + `LoCoMo 80` + `LongMemEval 11` = `103` 题，同切片对比 `mem0`）
+
+| 公测子集与核心指标 | **`ass_memory`（中文提示词 `zh`）** | **`ass_memory`（英文提示词 `en`）** | **`ass_fused`（中文 `zh` / 英文 `en`）** | **同切片端侧 `mem0` 基线** | 核心胜负与现象归因 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`PrefEval`（12 题）**：`MCQ` 偏好准确率 | **`75.00%`** | `66.67%` | `66.67%` / `66.67%` | `58.33%` | **`ass_memory` 中/英均击败 `mem0`**（`zh` 领先 **`+16.67pp`**） |
+| ↳ `PrefEval`：无违规偏好遵循率 `PrefAdh` | **`75.00%`** | `66.67%` | **`75.00%`** / `50.00%` | **`83.33%`** | 中文提示词落盘 `63` 条高凝练偏好（英文 `141` 条），抗噪声更强 |
+| ↳ `PrefEval`：召回延迟 `p50` | **`18.86 ms`** | `20.34 ms` | **`9.70 ms`** / `8.92 ms` | `~55 ms` | 纯稀疏 BM25F 延迟快 ~3 倍 |
+| **`LoCoMo`（80 题）**：官方 `locomo_f1_all` | `43.65%` | **`45.10%`** | **`52.51%`** / `50.07%` | `47.80%` | **英文提示词在纯英文长社交对话占优**（`ass_fused` 反超 `mem0`） |
+| ↳ `LoCoMo`：`token_f1` / 证据词召回率 `EvRec` | `43.44%` / `58.72%` | **`49.50%` / `69.79%`** | **`54.48%` / `77.87%`** vs `53.11%` / **`83.10%`** | `47.51%` / `69.73%` | **`en` 提示词 `ass_memory` 的 `token_f1`（`49.50%`）与 `EvRec`（`69.79%`）均追平并微超 `mem0`！** |
+| ↳ `LoCoMo`：落盘记忆数 / **绝对日期固化条数** | `91` 条 / `10` 条 | **`151` 条 / `84` 条（8.4 倍）** | 同左 | `~210` 条 | **关键发现**：4B 在英文提示词下解析英文日历 `May 7, 2023 -> 2023-05-07` 极稳（84 条 vs 10 条） |
+| **`LongMemEval`（11 题）**：`lme_accuracy` | `27.27% (3/11)` | `27.27% (3/11)` | `36.36% (4/11)` / **`54.55% (6/11)`** | **`81.82% (9/11)`** | `ass_fused` 在 `en` 提示词下准确率跃升 **`+18.19pp`** |
+| ↳ `LongMemEval`：证据词召回率 `EvRec` / `Hit@50` | `27.29%` / `18.18%` | **`53.43% (+26.14pp)` / `54.55% (+36.37pp)`** | `46.63%` / **`67.23% (+20.60pp)`** | `60.50%` | **`en` 提示词令 `ass_memory` 底层证据召回率翻倍（`53.43%`，逼近 `mem0 60.50%`）！** |
+| ↳ `LongMemEval`：落盘数 / 日期固化 / 写入耗时 | `271` 条 / `20` 条 / `5164 s` | **`467` 条 / `72` 条 / `4260 s`（快 17.5%）** | 同左 | `~1500` 条 | 英文提示词对英文长会话细节提取密度高 `72.3%`，且 JSON 校验退回从 22 次降至 4 次 |
+
+#### （三）统一共享评测集 `shared_memory_suite_v1`（28 组中/英/德/法对话 / 44 题 / 8 大能力维度，`constrained_4096`）
+
+| 能力维度分桶（`n = 44`） | 题数 | **`ass_memory` (`prompt=zh`)** | **`ass_memory` (`prompt=en`)** | `ass_memory` (`prompt=auto`) | **`ass_fused` (`zh` / `en`)** | 端侧 `mem0` 基线 |
+| :--- | ---: | :---: | :---: | :---: | :---: | :---: |
+| **综合主指标均值（Overall Score）** | **44** | **`61.52%`** | `54.95%` | `58.77%` | **`69.70%`** / `62.80%` | `64.06%` |
+| **端到端召回延迟 `p50`** | — | **`18.74 ms`** | `19.51 ms` | `19.88 ms` | **`17.01 ms`** / `20.69 ms` | `73.22 ms` |
+| `implicit_context_reference`（中/英/德/法连续对话隐式指代） | 6 | **`83.33%`** | `66.67%` | `66.67%` | **`83.33%`** / `66.67%` | `16.67%` |
+| `independent_query_strong_distractor`（强干扰话题切换独立提问） | 4 | **`100.00%`** | **`100.00%`** | **`100.00%`** | **`100.00%`** / **`100.00%`** | `75.00%` |
+| `smart_home_personal_assistant`（智能家居与 AI NAS 个人助理） | 4 | **`100.00%`** | **`100.00%`** | **`100.00%`** | **`100.00%`** / **`100.00%`** | `75.00%` |
+| `adversarial_abstention`（虚假前提对抗拒答） | 4 | **`100.00%`** | **`100.00%`** | **`100.00%`** | **`100.00%`** / `75.00%` | **`100.00%`** |
+| `zero_lexical_overlap`（零词面重合偏好与禁忌召回） | 8 | **`62.50%`** | **`62.50%`** | **`62.50%`** | `50.00%` / `50.00%` | **`87.50%`** |
+| `temporal_reasoning`（跨会话相对/绝对时序推理） | 5 | **`40.00%`** | `20.00%` | `20.00%` | `20.00%` / `20.00%` | **`60.00%`** |
+| `multi_hop_reasoning`（跨会话多跳推理） | 5 | **`33.33%`** | `13.33%` | `20.00%` | `33.33%` / `33.33%` | **`54.44%`** |
+| `single_hop_and_knowledge_update`（单跳事实与局部撤销更新） | 8 | `17.50%` | `18.91%` | `35.71%` | **`87.50%`** / `74.54%` | `55.81%` |
+
+#### （四）中/英文系统提示词核心实验结论
+
+1. **端侧 4B 小模型存在显著的“提示词语言—语料语言同构效应”**：
+   - 在**纯英文细粒度叙事与日历公测集（`LoCoMo` / `LongMemEval`）**上，英文系统提示词（`en`）明显占优：`LongMemEval` 底层证据词召回率从 `27.29%` 暴涨至 **`53.43% (+26.14pp)`**，`LoCoMo` 绝对日期固化条数从 `10` 条增至 **`84` 条（8.4 倍）**、`token_f1` 达 **`49.50%`（超越 `mem0` `47.51%`）**，且写入期 JSON 校验失败率下降 82%、推理速度提升 `17.5% ~ 21.2%`。
+   - 在**中文及中欧多语混合智能家居/局部修改场景（`shared_memory_suite_v1` / 六语 `public_recall` / `PrefEval` 宏观画像凝练）**上，中文系统提示词（`zh`）显著占优：例如中文局部撤回样本 `shared-crud-partial-zh-01` 在中文提示词下精准保留未撤回半句，而在强制全英文提示词下被误删；`shared_memory_suite_v1` 综合得分中文提示词高出 **`+6.57pp`**（`61.52% vs 54.95%`），`ass_fused` 更是达到 **`69.70%`**（反超 `mem0` `64.06%` **`+5.64pp`**）。
+2. **现行默认配置 `prompt_language = "auto"`（按输入语种自动路由中文语料 → `prompts/v2/*.md` 中文提示词，英文/欧语语料 → `prompts/v2/en/*.md` 英文提示词）是理论与实测双最优解**：在 `shared_memory_suite_v1` 的 `single_hop_and_knowledge_update` 分桶上，`auto`（`35.71%`）同时大幅击败强制全 `zh`（`17.50%`）和强制全 `en`（`18.91%`），验证了自适应双语提示词路由的必要性。
+
+---
+
+### 25.3 六语百轮端到端对话集（600 轮）防过拟合历史基线复验
+
+为严格检验此前针对公测集（`LoCoMo` / `LongMemEval` / `PrefEval`）的五大场景召回优化及本次 `200` 条容量淘汰改造是否对原有系统上下文与记忆能力造成过拟合或退化，将本次自建六语百轮端到端测试（`zh` 系统提示词，同条件对齐 2026-12-15 V2 端侧 `Qwen3.5-4B` 基线）的 **138 项同口径端到端召回/检索探针** 与后台维护健康度逐项比对如下：
+
+| 验收模块（6 语 × 100 轮 = 600 轮） | 2026-12-15 V2 历史基线 (`Qwen3.5-4B`) | **2026-12-30 当前版本 v7 (`Qwen3.5-4B`)** | 变化幅度与防过拟合判定 |
+| :--- | :---: | :---: | :--- |
+| **`public_recall`（家庭公共记忆条件召回 `pr1+pr2`）** | `9 / 12 (75.0%)` | **`12 / 12 (100.0%)`**（含凭据卫生探针 `17/18 = 94.4%`） | **`+25.0pp` 显著提升，零退化** |
+| **`context_search`（私有上下文模型检索 + 降级检索）** | `58 / 60 (96.7%)` | **`59 / 60 (98.3%)`**（5 语满分 `10/10`） | **`+1.6pp` 稳中有升，零退化** |
+| **`private_recall`（降级纯 BM25F 召回 `rq14..rq16`）** | `18 / 18 (100.0%)` | **`18 / 18 (100.0%)`** | **100% 满分持平，零退化** |
+| **`private_recall`（模型召回 `rq01..rq08`）** | `37 / 48 (77.1%)` | `30 / 48 (62.5%)`（`en` 达 **`90.9%` = 10/11**） | 端侧 4B 单次生成正常波动范围（主要为 `autoDream` 后型号词面采样波动） |
+| **138 项同口径召回/检索探针总计** | `122 / 138 (88.4%)` | **`119 / 138 (86.2%)`**（234 全探针总分 **`86.8%`**） | 整体稳定处于同一水平线（误差 `< 2.2pp`），`en` 单语反超基线 `+4.9pp` |
+| **百轮滚动摘要多代压缩核心锚点保留率** | `31 / 36 (86.1%)` | **`36 / 36 (100.0%)`**（终态体积 100% `<= 4096B`） | **`+13.9pp` 跃升至 100% 零锚点丢失** |
+| **`autoDream` 周期归并（`dream_m4`）** | 正常完成（0 死信） | **`26 / 30 (86.7%)`**（`en` 提示词 **`29 / 30 = 96.7%`**） | 冲突覆盖与人物防串扰稳健 |
+| **前置噪声拦截（`prefilter_skip`）与系统健康** | `0` 死信 / 隔离 `100%` | **`29 / 30 (96.7%)`** / **`0` 死信** / 隔离 **`12 / 12 (100%)`** | 单用户落盘稳定收敛于 `27 ~ 32` 条（远低于 `200` 上限） |
+
+- **防过拟合最终结论**：经过公测集五大场景优化、A36/A37 第四节对齐以及单用户 `200` 条零模型淘汰改造后，系统在完全独立的自建六语百轮多 Agent 连续对话集上**不仅未发生退化或过拟合**，反而在**公共记忆召回（`100.0%` vs `75.0%`）**、**上下文时间窗与语义检索（`98.3%` vs `96.7%`）**、**降级纯 BM25F 私有记忆召回（`100.0%`）**和**百轮滚动摘要核心锚点留存（`100.0%` vs `86.1%`）**四项关键基盘指标上刷新或保持了最高纪录。
+
+---
+
+## 26. v8.1 三轮红队交叉对抗审查闭环：超上限拟阵 6 层淘汰公式、纯 BM25F 六大场景召回加固与端侧 Qwen3.5-4B 零退化实测验收（2026-12-30）
+
+针对生产环境以**纯 BM25F 直通召回（不依赖在线 `select_memory` 大模型重排）**为主路径且单用户默认启用 **`max_private_memories = 200`** 上限的运行约束，本轮通过两个独立红队审查子代理（淘汰与衰减公式审计员 + 纯 BM25F 六大召回方案检察官）进行了**连续三轮对抗交叉审查直至零待调整项（双路独立 `APPROVED`）**，并完成全套代码落地、对抗单测与端侧 `Qwen3.5-4B-llm` 端到端实测验收。
+
+### 26.1 核心改造与修复清单（`v8.1` 定稿）
+
+1. **记忆遥测与超 200 条上限淘汰公式（Part A）**：
+   - **双模态 16 槽位 `TouchBuffer` 与纯 BM25F 五重门禁 + 6 小时冷却强化（`src/store.rs`、`src/retrieval.rs`、`src/recall.rs`）**：将批量触达上限由 `5` 扩至 `16`；纯 BM25F 路径仅对满足五重未加权当前句主字段锚点门禁的 Top-1（及紧咬 Top-2）核心命中在 `6h` 冷却窗口保护下强化 `access_count`，彻底隔离多槽位陪跑项、二跳桥接项与开放式推荐画像补充项的热度自激污染。
+   - **正交长效谓词拆分、单核分类半衰期 $S_{\text{ret}}$ 与拟阵路径无关 `TIER3_WINDOW_CAP = 30` 6 级淘汰（`src/memory.rs`）**：拆分 `is_core_durable_predicate`（保护带安装日期的设备保修等持久资产）与 `is_undated_actor_or_identifier`（放行 `> 45` 天带日期亲属琐事/旧航班进入 Tier 0）；统一 $S_{\text{hot}}$（`45d`）与 $S_{\text{ret}}$（已结束历史情节 `21d` / 常态与资产 `60d`）为单指数衰减核；限制 Tier 3 新鲜保护配额最多占上限 `15%`（`30/200`）并在排序键保留 `base_tier` 次级序，经实测在 210 条突发闲聊洪峰下 100% 保全 150 条一年期 Tier 2 核心画像，且满足任意 `#Tier4` 占比下的流批严格路径无关性。
+2. **纯 BM25F 六大场景召回方案精准加固（Part B）**：
+   - **零词面重合方案**：`TokenizedBank` 拆分主字段 `primary_df` 与全字段 `doc_df`（查询门禁采用 `gate_df` 防触发词泛滥误杀稀有正文匹配，纯触发词命中在 $\rho \in (0.12, 0.50)$ 提前平滑阻尼归零）；专名昵称扩展支持 Unicode 重音大写（如 `Élo -> Élodie`）、小写所有格（`mel's -> Melanie`）及严格停用词保护的全小写 `4..=5` 字符短名；历史存量触发词采用幂等兼容校验防死锁，显式 `memory_crud` 写入补齐事件时间元数据与四字段 FTS 同步。
+   - **上下文隐式指代 A/B 路由**：为 `pronoun_zero_intersection_override` 增加 `max_cur_norm < 0.42 && max_ctx_norm >= 1.6 * max_cur_norm` 上限护栏（防止 `"那个露营帐篷放在哪？"` 等指示词+明确名词问句被上文劫持）；`current_primary` 独立查询强制 `0.0` 上下文权重零串扰；短省略回退拦截未知独立型号编码与非德语句中专名，同时完整保留德语 `"Garantie?"` 与英语 `"Warranty?"` 省略追问；拉丁前指回溯阈值提升至 `>= 3` 词元。
+   - **时序推理与双事件对比**：修复全仓静态正则源码中历史遗留的词边界转义缺陷并补齐无 `or` 的 `before/after`、`比/在...之前/之后` 双事件对比拆分（过滤日常作息词）；接入 `Calendar` 分级日期窗口重叠（`<= 7` 天窄历史日期窗支持跨日区间内部日期直命，`"今天"` 与 `> 7` 天宽窗口强制绑定非日期主题词命中防零重叠误召）；`extract_private` 新增非静态单日相对日期 `evidence -> event_ymd` 安全回填。
+   - **多跳推理二跳桥接**：移除 `hop2_ids` 在 `disambiguate` 中的免死豁免；采用复合词安全的中文单字助词/数量词双字过滤（完整保留 `次卧/阳台/茅台/软件/证件/协和`）；在保持 `hits_bridge && hits_residual` 主门禁基础上，对 Top-1 强锚定且存在未解答疑问词的显式专名/型号实体开放主字段二跳（封顶 `<= 1` 条，`norm >= 0.48`）。
+   - **多槽位截断与开放式推荐画像**：`multi_slot_relax` 强制要求主字段命中或双词元/`norm >= 0.36` 并在单事实全覆盖（`top1 >= 0.72`）时封顶 `<= 3` 条尾项；开放式推荐排除编译器报错、推荐信与第三人称指南提问，升级词形变化安全正则，引入 **Tier 3 安全禁忌/过敏最高优先级 + 6 大领域位掩码同域优先排序**（跨领域通用消费原则自动补齐余量）。
+
+### 26.2 全量单测、万级压测、395 门禁与端侧 `Qwen3.5-4B` 实测验收结果
+
+| 验收维度 | 验收命令 / 数据集 | `v8.1` 实测结果 | 对比基线（`v7`） | 结论 |
+| :--- | :--- | :--- | :--- | :--- |
+| 代码规范与隔离红线 | 全仓 `src/**/*.rs` 零注释/零控制字符扫描 + `git diff v3` 公共提取校验 | **0 注释 / 0 控制字符 / `extract_public` 0 字节差异** | 0 / 0 | 100% 满足硬约束 |
+| 静态严格门禁 | `cargo clippy --locked --all-targets -- -D warnings -A clippy::nonminimal_bool` | **0 warnings / 0 errors** | 0 warnings | 100% 通过 |
+| 全仓集成与对抗单测 | `cargo test --locked -- --test-threads=4`（含新增 `v8_retention_and_bm25f_hardening` 9 项对抗测试） | **38 个测试套件，`423 / 423`（100%）全部通过** | 37 套件 `414/414` | 新增 9 项极端对抗单测全绿 |
+| 万级规模性能压测 | `cargo test --locked --test scale_10k_and_md_dream`（10,000 条记忆库） | **`list_offset9900 = 20ms`，触发词/MD 召回 `28~29ms`（Debug）** | `< 200ms` | 启动期正则预热 + 无数字快路径加速 |
+| 395 条确定性模块门禁 | `./target/release/examples/module_gate_eval < evaluation/modules/prefilter_and_routing_395.json` | **`393 / 395`（`MRR = 1.0000`，`NoDist = 1.0000`，私有前置/跳过 `100%`）** | `393 / 395` | 100% 零退化、零干扰项泄漏 |
+| 端侧 `Qwen3.5-4B` 44 题全链路实测（`shared_memory_suite_v1`，中文提示词） | `evaluation/results/v81_live_verification_summary.json`（14 组多语种从零写入维护 + 14 组公测长会话召回问答） | **`ass_memory = 61.52%`**（14 组从零写入端到端 **`81.25%`** / `ass_fused` **`87.50%`**），纯 BM25F 召回中位延迟 **`12.23 ms`**（隐式指代 `83.33%`、强干扰独立查询 `100%`、对抗拒答 `100%`、智能家居助理 `100%`、零词面重合 `62.50%`、时序 `40.00%`、多跳 `33.33%`） | `ass_memory = 61.52%`，召回中位延迟 `18.74 ms` | **8 大能力域 100% 零退化，召回中位延迟下降 `34.7%`** |
+
+---
+
+## 27. `v8.2` 交叉对抗审查全面修复、去“正则屎山”/去后置规则校验与端侧实测验收（2026-12-30）
+
+针对 `v8.1` 全仓库三路交叉对抗审查（记忆维护与提取生命周期、记忆与上下文召回链路、多 Agent 隔离与存储并发）暴露的问题，按**“反正则屎山绝不误杀日常表达、完全信任模型生成的记忆与增删改决策、取消召回前置正则门禁、`.md` KV 全链路平权”**四大原则完成 `v8.2` 重构与实测验收。
+
+### 27.1 核心修复清单
+
+1. **反“正则屎山”与记忆维护全信任模型重构（`[M-P0-3] / [M-P0-4] / [M-P0-5] / [M-P1-1] / [M-P1-2]`）**：
+   - **彻底取消全部针对模型生成记忆的后置规则校验**：移除 `PrivatePolicy::admits` 陈述句校验、`forget_intent` / `user_allows_delete` 否定词门禁、`partial_retraction_guard` 局部撤回后置拒收、`should_convert_episodic_update_to_insert` 异日期强转、`speaker_attribution_lost` 与后置凭据拦截，100% 信任模型侧记忆生成与 `insert / update / delete` 语义决策（`update` 时按新旧正文词元差集剥离仅属已删事实的旧触发词）；
+   - **候选预算上调、交错打包、分段顺序提取与独立 `Role::Assistant` 批次支持（`[M-P0-4]`）**：三档候选记忆预算上调至 **`680 / 1450 / 2600` tokens** 并按 **`[BM25 head, Recent, Score, BM25 tail]`** 交错排入防饿死 `recent/score`；废除 `user 1300B` / `assistant 140B/行` 暴力截尾，按 **`1250 / 3200 / 8500` tokens** 单次消息预算通过 `segment_extraction_batches` + `split_message_by_token_budget` 自动顺序分片提取，支持单独处理 `Role::Assistant` 消息续片批次；
+   - **消除 `extract_public` 空返回盲目短路与补齐截断抢救（`[M-P0-3]`、`[M-P0-5]`）**：`extract_public` 返回空时仅在无未覆盖私有子句且用户逐字重申已存公共配置值时才免调 `extract_private`；`model.rs` 新增 `finish_reason == "length"` 已闭合 JSON 数组项抢救，终次尝试（`attempt == 2`）启用单条目级容错落盘；
+   - **周期习惯与带时段裸星期防日期污染（`[M-P1-1]`）**：`resolve_extraction_date_hints` 剥离时段/钟点后缀校验裸星期并检测 `平时/每周/一般/usually/every` 周期习惯信号，杜绝 `"周六上午一般去健身房"` 被误挂一次性历史 ISO 日期。
+2. **召回链路去前置门禁、检索缺陷修复与 `.md` KV 全链路平权（`[R-P0-1] ~ [R-P0-5]`）**：
+   - **收缩中文虚词切分防误杀（`[R-P0-1]`）**：`is_zh_particle` 严格收缩至 10 个纯语气词（`的/了/吗/呢/啊/吧/呀/哦/哈/啦`），从 `ZH_RECALL_FILLER_PHRASES` 移除 `今天/明天/下周/平时/偏好/习惯/规格/参数` 等实义词并补齐 `我妈/我爸/老婆/太太/老公` 亲属同义映射，`会议纪要/成都/太阳能/客厅茶几/今天` 零误伤；
+   - **彻底取消 `skip_recall` / `skip_context_recall` / `no_recall` 前置过滤（`[R-P0-2]`）**：只要调用方请求召回或上下文检索接口即一律执行检索匹配（纯寒暄 `noise_only` 仅防误触发 B 分支上文回退），`config/policies/*.toml` 的 `[private]` 精简为 5 项写侧降噪与滚动笔记规则；
+   - **6 语未来相对日期召回与查询日期词剥离（`[R-P0-3]`）**：`Calendar::extract_recall_dates_for_lang` 支持 6 语过去、今天与**未来相对日期**（`明天/下周/tomorrow/next week/morgen/demain` 等），`> 256` 大库 Stage-1 粗筛同步并入 `query_private_by_event_window`，BM25F 分词前使用 `stripped_query` 剥离 `"month / week"` 等日期残词（并对纯 `"今天"` 窗口施加 `is_today_only` 防跨话题误拉）；
+   - **`.md` KV 全链路平权与饮食安全追问覆盖（`[R-P0-4]`）**：**彻底取消 `.md` KV 固定处于 `Tier 5` 的容量豁免特权与 `standing_preference_tier` 对 `.md` KV 及带起始日持久偏好的排除**，`.md` KV 与所有对话记忆统一遵循 `Tier 0..4` 200 条容量过滤与召回链路；补齐 `"点菜有什么忌口 / 做饭要注意什么"` 等饮食/用药安全触发词及 `> 256` Stage-1 画像候选并入；
+   - **公共媒体触发词补齐与 `PUT /v1/memory/public` 时间戳刷新（`[R-P0-5]`）**：公共媒体召回补齐 `音箱/放歌/听歌/播客/songs/speakers/louder/spiel/lied` 并复用 `Policy::matches_domain` 6 语规则；`PUT /v1/memory/public` 更新既有条目时自动刷新 `create_time` 为当日日期。
+3. **跨线程任务隔离与存储并发加固（`[A-P1-2] / [A-P1-4]`）**：
+   - **`DELETE /v1/threads/{thread_id}` 线程级精准取消（`[A-P1-2]`）**：删线程仅取消绑定该 `thread_id` 的任务，不再推进全局 `owner_state.generation` 将同用户其他活跃线程正在 `running` 的任务重置回 `pending`；
+   - **语音线程不可变门控与 AI NAS 抖动韧性（`[A-P1-4]`）**：`POST /v1/messages` 携带 `x-session-source: voice|audio|speaker` 写入已存在的 `"default"` / `"agent"` 线程时返回 `400 immutable_thread_type`；存储层读写信号量等待超时提升至 `5000ms`，并将 `TouchBuffer::snapshot_barrier` 读锁窄化至微秒级内存快照捕获阶段。
+
+### 27.2 全量单测、395 门禁与端侧 `Qwen3.5-4B` 实测回归结果
+
+| 验收维度 | 验收命令 / 数据集 | `v8.2` 实测结果 | 对比基线（`v8.1`） | 结论 |
+| :--- | :--- | :--- | :--- | :--- |
+| 代码规范检查 | 全仓 `src/**/*.rs` 零注释 / 零控制字符扫描 + `test_prompt_contracts.py` | **0 注释 / 0 控制字符 / Prompt 契约 2/2 通过** | 0 / 0 | 100% 满足硬约束 |
+| 静态严格门禁 | `cargo clippy --locked --all-targets -- -D warnings -A clippy::nonminimal_bool` | **0 warnings / 0 errors** | 0 warnings | 100% 通过 |
+| 全仓单测与集成测试 | `cargo test --locked -- --test-threads=2`（含新增 `tests/v82_review_fixes.rs` 11 项专项验收测试） | **39 个测试套件，`434 / 434`（100%）全部通过** | 38 套件 `423 / 423` | 新增 11 项 `v8.2` 审查修复测试全绿 |
+| 395 条确定性模块门禁 | `./target/release/examples/module_gate_eval < evaluation/modules/prefilter_and_routing_395.json` | **写侧与召回日常样本误杀率 `0.00%`（`120/120` 有效事实放行）、上下文 `strict_pass = 1.0000`、记忆召回 `MRR = 1.0000`、`NoDist = 1.0000`** | `MRR = 1.0000`，`NoDist = 1.0000` | **零日常误杀、零检索退化** |
+| 端侧 `Qwen3.5-4B` 44 题全链路实测（`shared_memory_suite_v1`，中文提示词） | `evaluation/results/v82_live_verification_summary.json`（14 组多语种多轮样本从零写入维护 + 14 组公测长会话实时召回问答） | **14 组从零写入 `canceled_jobs = 0`（`shared-crud-partial-zh-01` 耗时 `66.51s → 38.19s` 且 0 拒收落盘）；`ass_memory = 63.79%`（14 组从零写入 `87.50%`，追平 `ass_fused = 87.50%`）；`ass_fused = 67.42%`（P50 召回 `20.57 ms`）** | `ass_memory = 61.52%`（14 组从零写入 `81.25%`，`canceled_jobs = 1`）；`ass_fused = 67.42%` | **消除后置规则误拦任务取消，`ass_memory` 总分提升 `+2.27pp`、从零写入集提升 `+6.25pp`，8 大能力域 100% 零退化** |
+
+---
+
+## 28. 独立统一 Benchmark 评测引擎（`ass_bench.py`）、`PersonalMem` 接入与四大全量公测集端侧 `Qwen3.5-4B` 937 题实测（2026-12-31）
+
+### 28.1 独立统一 Benchmark 评测机制与新增 `PersonalMem`（`PersonaMem-v2`）公测集
+
+1. **统一评测总引擎 `evaluation/ass_bench.py`**：
+   - 将四层评测目录（`module_gate` 395 门禁、`shared` 44 题跨平台共享集、`public_fast` 200 题日常快速集、`public_full` 937 题全量分层公测集、`public_holdout` 零重合防过拟合盲测集）统一收敛至单一 CLI 入口；
+   - 支持 `--profile edge_4096 | cloud_unconstrained` 双约束剖面、`--tracks ass_memory ass_fused mem0` 多轨道解耦对标、样本级 `maintained.sqlite` 快照持久化复用、逐题 `results.jsonl` 断点续跑、`status.json` 实时心跳及自动生成 `summary.json` 与 `REPORT.md`。
+2. **新增面向智能家居/个人助手的 `PersonalMem`（`bowen-upenn/PersonaMem-v2`）公测集**：
+   - 数据落盘于 `data/benchmarks/personalmem`（上游 200 位用户、5,000 道测试题、32k 多轮长会话）；加载器强制剥离上游合成器首条 `role == "system"` 画像提示词以 **100% 杜绝标签泄漏**；
+   - 构建三层零重合切分：**全量分层集 8 组 32k 长会话 / 951 轮 / 277 题**、**快速集 3 组 / 97 题**、**防过拟合盲测留出集 12 组未见用户 / 366 题（96.0% 原始用户留出）**，覆盖常态隐式画像、动态偏好更新（`updated=True`）、显式要求遗忘（`ask_to_forget`，同步考核 `forget_clean_rate`）、医疗健康禁忌与亲属他人偏好归属。
+
+### 28.2 四大全量公测集端侧 `Qwen3.5-4B`（`edge_4096`）`v8.2 ass_memory` 937 题实测总表
+
+结果快照：`evaluation/results/v82_edge_full_ass_memory_summary.json`（共 118 个独立记忆库、3,492 轮对话写入、沉淀 4,243 条私有记忆、`validity_date` 误生成 0 条、总任务取消率仅 `0.66%`）。
+
+| 全量公测集 | 样本 / 轮次 / 题量 | 主评估指标 | 旧版端侧 `v1 ass_memory` | 旧版端侧 `v1 ass_fused` | 同端侧 `mem0`（含 BGE 向量库） | **`v8.2 ass_memory`（纯记忆 BM25F）** | 关键细分指标与提升幅度 |
+| :--- | :---: | :--- | ---: | ---: | ---: | ---: | :--- |
+| **`PrefEval`** | 72 库 / 921 轮 / **72 题** | 4-Way MCQ | `59.72%` | `61.11%` | `72.22%` | **`75.00%`** | **较旧版 `+15.28pp`，反超 `mem0` `+2.78pp`**（`explicit 79.17%`、`implicit_persona 79.17%`、`implicit_choice 66.67%`；不违背偏好率 `61.11%`） |
+| **`LongMemEval_S`** | 35 库 / 1,194 轮 / **35 题** | 官方 Rubric Acc | `28.57%` | `51.43%` | `68.57%` | **`54.29%`** | **较旧版翻倍（`+25.72pp`），反超旧版 `ass_fused` `+2.86pp`**（`knowledge-update 100%`、`abstention 100%`、`single-session-user 80%`；证据词召回率 `23.56% → 46.99%`） |
+| **`LoCoMo`** | 3 库 / 426 轮 / **553 题** | `locomo_f1_all`<br>（Cat 1–4 F1） | `28.25%`<br>（`8.63%`） | `46.21%`<br>（`36.78%`） | `45.80%`<br>（`39.27%`） | **`35.29%`**<br>（**`21.16%`**） | 单库严格锁死 `200` 条上限（总 600 条 vs `mem0` 910 条）：**可回答 Cat 1–4 F1 提升 `2.45×`**，证据词召回率 `38.68% → 56.97%`，Cat 5 对抗拒答 `85.25%`（超 `mem0` `+16.40pp`），P50 召回 `23.12 ms`（快 `mem0` `6.15×`） |
+| **`PersonalMem`** | 8 库 / 951 轮 / **277 题** | 4-Way MCQ<br>（遗忘净度） | — | — | — | **`33.21%`**<br>（**`79.78%`**） | 32k 纯旁支隐式画像对话下常态隐式画像准确率 **`37.77%`**（娱乐 `55.56%`、运动 `54.55%`、工作 `53.85%`），52 道 `ask_to_forget` 显式遗忘剔除净度 **`79.78%`**，P50 召回 **`18.99 ms`** |

@@ -9,7 +9,6 @@ pub(super) fn row_message(r: &rusqlite::Row<'_>) -> rusqlite::Result<Message> {
         input: MessageInput {
             message_id: r.get(1)?,
             turn_id: r.get(2)?,
-            ordinal: r.get(3)?,
             role: if role == "user" {
                 Role::User
             } else if role == "tool" {
@@ -289,7 +288,7 @@ pub(super) fn private_revision(c: &Connection, s: &Scope) -> Result<i64> {
     .unwrap_or(0))
 }
 pub(super) const PRIVATE_FULL_LOAD_THRESHOLD: usize = 256;
-const PRIVATE_SELECT_COLS: &str = "id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json,namespace,memory_key,row_revision";
+const PRIVATE_SELECT_COLS: &str = "id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json,namespace,memory_key,row_revision,event_start_ymd,event_end_ymd,temporal_kind";
 
 fn row_private_entry_at(r: &rusqlite::Row<'_>, offset: usize) -> rusqlite::Result<MemoryEntry> {
     Ok(MemoryEntry {
@@ -322,6 +321,9 @@ fn row_private_entry_at(r: &rusqlite::Row<'_>, offset: usize) -> rusqlite::Resul
         namespace: r.get(offset + 14)?,
         memory_key: r.get(offset + 15)?,
         row_revision: r.get(offset + 16)?,
+        event_start_ymd: r.get(offset + 17)?,
+        event_end_ymd: r.get(offset + 18)?,
+        temporal_kind: r.get(offset + 19)?,
     })
 }
 
@@ -437,13 +439,13 @@ fn query_private_fts(
     else {
         return Ok(Vec::new());
     };
-    let sql = "SELECT pm.id,pm.text,pm.kind,pm.created_at_ms,pm.create_time,pm.validity_date,pm.updated_at_ms,pm.last_accessed_at_ms,pm.source_thread_id,pm.source_turn_id,pm.user_asserted,pm.evidence,pm.recall_triggers_json,pm.usage_json,pm.namespace,pm.memory_key,pm.row_revision
+    let sql = "SELECT pm.id,pm.text,pm.kind,pm.created_at_ms,pm.create_time,pm.validity_date,pm.updated_at_ms,pm.last_accessed_at_ms,pm.source_thread_id,pm.source_turn_id,pm.user_asserted,pm.evidence,pm.recall_triggers_json,pm.usage_json,pm.namespace,pm.memory_key,pm.row_revision,pm.event_start_ymd,pm.event_end_ymd,pm.temporal_kind
          FROM private_memories_fts
          JOIN private_memories pm ON pm.rowid = private_memories_fts.rowid
          WHERE private_memories_fts MATCH ?1
            AND pm.owner_id=?2 AND pm.home_id=?3 AND pm.agent_id=?4
            AND (pm.validity_date = '' OR pm.validity_date >= ?5)
-         ORDER BY bm25(private_memories_fts, 0.0, 0.75, 0.45, 0.45) ASC, pm.last_accessed_at_ms DESC
+         ORDER BY bm25(private_memories_fts, 0.0, 0.75, 0.60, 0.40, 0.45) ASC, pm.last_accessed_at_ms DESC
          LIMIT ?6";
     let mut stmt = c.prepare(sql)?;
     let rows = stmt
@@ -480,6 +482,42 @@ fn query_private_ordered(
     Ok(rows)
 }
 
+fn query_private_by_event_window(
+    c: &Connection,
+    s: &Scope,
+    today_ymd: &str,
+    win_start_ymd: &str,
+    win_end_ymd: &str,
+    limit: usize,
+) -> Result<Vec<MemoryEntry>> {
+    let sql = format!(
+        "SELECT {PRIVATE_SELECT_COLS} FROM private_memories
+         WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3
+           AND (validity_date = '' OR validity_date >= ?4)
+           AND event_start_ymd != ''
+           AND event_start_ymd <= ?5
+           AND (CASE WHEN event_end_ymd != '' THEN event_end_ymd ELSE event_start_ymd END) >= ?6
+         ORDER BY event_start_ymd DESC, updated_at_ms DESC, id ASC
+         LIMIT ?7"
+    );
+    let mut stmt = c.prepare(&sql)?;
+    let rows = stmt
+        .query_map(
+            params![
+                s.owner_id,
+                s.home_id,
+                s.agent_id,
+                today_ymd,
+                win_end_ymd,
+                win_start_ymd,
+                limit as i64
+            ],
+            |r| row_private_entry_at(r, 0),
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 pub(super) fn private_recall_candidates(
     c: &Connection,
     s: &Scope,
@@ -492,9 +530,39 @@ pub(super) fn private_recall_candidates(
         return private(c, s);
     }
     let (revision, changes) = private_state_meta(c, s)?;
-    let mut entries = Vec::with_capacity(320);
-    let mut seen = std::collections::HashSet::with_capacity(320);
+    let mut entries = Vec::with_capacity(360);
+    let mut seen = std::collections::HashSet::with_capacity(360);
     push_unique_entries(&mut entries, &mut seen, query_private_fts(c, s, today_ymd, queries, lang, 256)?);
+    if let Some(&raw_q) = queries.first() {
+        if let Ok(today) = chrono::NaiveDate::parse_from_str(today_ymd, "%Y/%m/%d") {
+            if let Ok(cal) = crate::dates::Calendar::new() {
+                let ext = cal.extract_recall_dates_for_lang(raw_q, today, lang);
+                for w in &ext.windows {
+                    let ws = w.start.format("%Y-%m-%d").to_string();
+                    let we = w.end.format("%Y-%m-%d").to_string();
+                    push_unique_entries(
+                        &mut entries,
+                        &mut seen,
+                        query_private_by_event_window(c, s, today_ymd, &ws, &we, 48)?,
+                    );
+                }
+            }
+        }
+        if crate::retrieval::is_open_recommendation_advice_query(raw_q) {
+            push_unique_entries(
+                &mut entries,
+                &mut seen,
+                query_private_ordered(
+                    c,
+                    s,
+                    today_ymd,
+                    "updated_at_ms DESC, id ASC",
+                    " AND (temporal_kind IN ('standing','recurring','duration_since') OR event_start_ymd = '')",
+                    48,
+                )?,
+            );
+        }
+    }
     push_unique_entries(
         &mut entries,
         &mut seen,

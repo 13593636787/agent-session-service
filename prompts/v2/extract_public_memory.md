@@ -75,7 +75,7 @@
 {"shared":[{"operation":"delete","category":"clarification_defaults","id":"c0","value":{},"evidence":"以后我说开洒水器别直接开，先问一下我"},{"operation":"delete","category":"volume_preference","id":"c1","value":{},"evidence":"音量也不用限着了"}]}
 ```
 
-### 例 4：跳过临时/假设/一次性指令
+### 例 4：跳过临时/假设/一次性设备执行指令
 输入用户：`今晚临时把音量调到20吧，对了如果我说打开遮阳棚会怎样？`
 ```json
 {"shared":[]}

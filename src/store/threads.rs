@@ -27,6 +27,8 @@ pub struct PublicThread {
     pub subject_kind: String,
     pub security_tier: String,
     pub thread_type: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub device_id: String,
     pub title: Option<String>,
     pub pinned_expert_id: Option<String>,
     pub preferences: Value,
@@ -65,6 +67,8 @@ pub struct UpsertThreadInput {
     pub thread_id: Option<String>,
     pub home_id: Option<String>,
     pub thread_type: Option<String>,
+    #[serde(default, alias = "device_id", deserialize_with = "deserialize_nullable_opt")]
+    pub device_id: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_nullable_opt")]
     pub title: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_nullable_opt")]
@@ -81,6 +85,10 @@ pub struct ListThreadsInput {
     pub limit: Option<usize>,
     pub cursor: Option<String>,
     pub thread_type: Option<String>,
+    #[serde(default, alias = "exclude_voice")]
+    pub exclude_voice: Option<bool>,
+    #[serde(default, alias = "device_id")]
+    pub device_id: Option<String>,
     #[serde(alias = "deleted_since_seq")]
     pub deleted_since_seq: Option<i64>,
 }
@@ -201,10 +209,12 @@ pub(crate) fn has_implicit_legacy_thread(
     home_id: &str,
     thread_id: &str,
 ) -> Result<bool> {
+    let scope_key = format!("thread:{thread_id}");
     let exists: bool = c.query_row(
         "SELECT EXISTS(SELECT 1 FROM turns WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3)
-             OR EXISTS(SELECT 1 FROM summaries WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3)",
-        params![owner_id, home_id, thread_id],
+             OR EXISTS(SELECT 1 FROM summaries WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3)
+             OR EXISTS(SELECT 1 FROM agent_private_entries WHERE owner_id=?1 AND home_id=?2 AND (thread_id=?3 OR scope_key=?4))",
+        params![owner_id, home_id, thread_id, scope_key],
         |r| r.get(0),
     )?;
     Ok(exists)
@@ -228,6 +238,7 @@ fn row_public_thread(r: &rusqlite::Row<'_>) -> rusqlite::Result<PublicThread> {
         created_at_ms: r.get(11)?,
         updated_at_ms: r.get(12)?,
         last_activated_at_ms: r.get(13)?,
+        device_id: r.get(14)?,
     })
 }
 
@@ -238,7 +249,7 @@ pub(crate) fn load_public_thread_raw(
     thread_id: &str,
 ) -> Result<Option<PublicThread>> {
     c.query_row(
-        "SELECT owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,title,pinned_expert_id,preferences_json,content_revision,mutation_revision,created_at_ms,updated_at_ms,last_activated_at_ms
+        "SELECT owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,title,pinned_expert_id,preferences_json,content_revision,mutation_revision,created_at_ms,updated_at_ms,last_activated_at_ms,device_id
          FROM public_threads
          WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",
         params![owner_id, home_id, thread_id],
@@ -492,17 +503,7 @@ fn delete_legacy_thread_in_tx(
     home_id: &str,
     thread_id: &str,
 ) -> Result<()> {
-    let has_owner: bool = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM owner_state WHERE owner_id=?1 AND home_id=?2)",
-        params![owner_id, home_id],
-        |r| r.get(0),
-    )?;
-    if has_owner {
-        tx.execute(
-            "UPDATE owner_state SET generation=generation+1 WHERE owner_id=?1 AND home_id=?2",
-            params![owner_id, home_id],
-        )?;
-    }
+    let now = now_ms();
     tx.execute(
         "DELETE FROM summaries WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",
         params![owner_id, home_id, thread_id],
@@ -515,24 +516,24 @@ fn delete_legacy_thread_in_tx(
         "DELETE FROM shared_sources WHERE owner_id IN (?1, ?2) AND home_id=?3 AND thread_id=?4",
         params![owner_id, HOME_SHARED_OWNER, home_id, thread_id],
     )?;
+    let thread_scope_key = format!("thread:{thread_id}");
+    tx.execute(
+        "DELETE FROM agent_private_entries WHERE owner_id=?1 AND home_id=?2 AND (thread_id=?3 OR scope_key=?4)",
+        params![owner_id, home_id, thread_id, thread_scope_key],
+    )?;
+    tx.execute(
+        "UPDATE jobs SET state='canceled',lease_until_ms=0,updated_at_ms=?4
+         WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND state IN ('pending','running','dead')",
+        params![owner_id, home_id, thread_id, now],
+    )?;
     tx.execute(
         "DELETE FROM private_sources WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",
         params![owner_id, home_id, thread_id],
     )?;
-    if has_owner {
-        let epoch: i64 = tx.query_row(
-            "SELECT generation FROM owner_state WHERE owner_id=?1 AND home_id=?2",
-            params![owner_id, home_id],
-            |r| r.get(0),
-        )?;
-        tx.execute(
-            "UPDATE jobs SET generation=?1,state='pending',attempts=0,lease_until_ms=0,next_at_ms=0 WHERE owner_id=?2 AND home_id=?3 AND state IN ('pending','running')",
-            params![epoch, owner_id, home_id],
-        )?;
-    }
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn mirror_legacy_append_to_public_thread(
     tx: &mut rusqlite::Transaction<'_>,
     s: &Scope,
@@ -540,16 +541,26 @@ pub(super) fn mirror_legacy_append_to_public_thread(
     stored_ordinal: u32,
     now: i64,
     public_refs_json: &str,
+    voice_session: bool,
+    device_id: Option<&str>,
 ) -> Result<()> {
     if m.role == Role::Tool {
         return Ok(());
     }
+    let init_type = if voice_session { "voice" } else { "default" };
+    let init_dev = device_id.unwrap_or("");
     let sp = tx.savepoint()?;
     sp.execute(
-        "INSERT OR IGNORE INTO public_threads(owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,created_at_ms,updated_at_ms,last_activated_at_ms)
-         VALUES(?1,?2,?3,'user','verified','default',?4,?4,?4)",
-        params![s.owner_id, s.home_id, s.thread_id, now],
+        "INSERT OR IGNORE INTO public_threads(owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,device_id,created_at_ms,updated_at_ms,last_activated_at_ms)
+         VALUES(?1,?2,?3,'user','verified',?4,?5,?6,?6,?6)",
+        params![s.owner_id, s.home_id, s.thread_id, init_type, init_dev, now],
     )?;
+    if !init_dev.is_empty() {
+        sp.execute(
+            "UPDATE public_threads SET device_id=?1 WHERE owner_id=?2 AND home_id=?3 AND thread_id=?4 AND device_id='' AND thread_type IN ('voice','audio')",
+            params![init_dev, s.owner_id, s.home_id, s.thread_id],
+        )?;
+    }
     let tier: Option<String> = sp
         .query_row(
             "SELECT security_tier FROM public_threads WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",
@@ -602,135 +613,182 @@ pub(super) fn mirror_legacy_append_to_public_thread(
     Ok(())
 }
 
-pub(super) fn append_non_verified_public_message(
+pub(super) fn append_non_verified_public_batch(
     c: &mut Connection,
     p: &CallerPrincipal,
     thread_id: &str,
-    m: &MessageInput,
+    messages: &[MessageInput],
     public_refs: Option<&Value>,
+    voice_session: bool,
+    device_id: Option<&str>,
 ) -> Result<Value> {
-    validate_thread_id(thread_id)?;
-    m.validate()?;
-    if m.role == Role::Tool {
-        return Err(Error::Invalid("invalid_role"));
+    if messages.is_empty() || messages.len() > 64 {
+        return Err(Error::Invalid("invalid_messages"));
     }
-    let public_refs_json = validate_public_refs(public_refs, p.security_tier)?;
-    let now = now_ms();
+    validate_thread_id(thread_id)?;
+    for m in messages {
+        m.validate()?;
+        if m.role == Role::Tool {
+            return Err(Error::Invalid("invalid_role"));
+        }
+    }
+    let refs_target_idx = public_refs.map(|_| messages.len() - 1);
+    let target_refs_json = validate_public_refs(public_refs, p.security_tier)?;
+    let init_type = if voice_session || matches!(p.security_tier, SecurityTier::UnverifiedVoice) {
+        "voice"
+    } else {
+        "default"
+    };
+    let init_dev = device_id.unwrap_or("");
     let tx = c.transaction()?;
+    let now = now_ms();
     if let Some(existing) = load_public_thread_raw(&tx, &p.owner_id, &p.home_id, thread_id)? {
         if existing.security_tier != p.security_tier.as_str() {
             return Err(Error::Forbidden);
+        }
+        if voice_session && !matches!(existing.thread_type.as_str(), "voice" | "audio") {
+            return Err(Error::Invalid("immutable_thread_type"));
+        }
+        if !init_dev.is_empty() && existing.device_id.is_empty() {
+            tx.execute(
+                "UPDATE public_threads SET device_id=?1 WHERE owner_id=?2 AND home_id=?3 AND thread_id=?4",
+                params![init_dev, p.owner_id, p.home_id, thread_id],
+            )?;
         }
     } else {
         if has_implicit_legacy_thread(&tx, &p.owner_id, &p.home_id, thread_id)? {
             return Err(Error::Forbidden);
         }
         tx.execute(
-            "INSERT INTO public_threads(owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,created_at_ms,updated_at_ms,last_activated_at_ms)
-             VALUES(?1,?2,?3,?4,?5,'default',?6,?6,?6)",
+            "INSERT INTO public_threads(owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,device_id,created_at_ms,updated_at_ms,last_activated_at_ms)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8,?8)",
             params![
                 p.owner_id,
                 p.home_id,
                 thread_id,
                 p.subject_kind.as_str(),
                 p.security_tier.as_str(),
+                init_type,
+                init_dev,
                 now
             ],
         )?;
     }
-
-    let dup: Option<(i64, String, String, String, String)> = tx
-        .query_row(
-            "SELECT message_seq, turn_id, role, content_text, public_refs_json
-             FROM public_thread_messages
-             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND message_id=?4",
-            params![p.owner_id, p.home_id, thread_id, m.message_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-        )
-        .optional()?;
-    if let Some((seq, old_turn, old_role, old_content, old_refs)) = dup {
-        if old_turn == m.turn_id
-            && old_role == role_str(&m.role)
-            && old_content == m.content
-            && old_refs == public_refs_json
-        {
-            tx.commit()?;
-            return Ok(json!({
-                "message_seq": seq,
-                "duplicate": true,
-                "completed": m.role == Role::Assistant,
-                "memory_extracted": false
-            }));
+    let mut results = Vec::with_capacity(messages.len());
+    let mut last_seq = 0_i64;
+    let mut all_dup = true;
+    let mut last_completed = false;
+    for (idx, m) in messages.iter().enumerate() {
+        let item_refs_json = if refs_target_idx == Some(idx) {
+            target_refs_json.as_str()
+        } else {
+            "[]"
+        };
+        let dup: Option<(i64, String, String, String, String)> = tx
+            .query_row(
+                "SELECT message_seq, turn_id, role, content_text, public_refs_json
+                 FROM public_thread_messages
+                 WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND message_id=?4",
+                params![p.owner_id, p.home_id, thread_id, m.message_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .optional()?;
+        if let Some((seq, old_turn, old_role, old_content, old_refs)) = dup {
+            if old_turn == m.turn_id
+                && old_role == role_str(&m.role)
+                && old_content == m.content
+                && old_refs == item_refs_json
+            {
+                last_seq = seq;
+                last_completed = m.role == Role::Assistant;
+                results.push(json!({
+                    "message_seq": seq,
+                    "duplicate": true,
+                    "completed": last_completed,
+                    "memory_extracted": false
+                }));
+                continue;
+            }
+            return Err(Error::Conflict("idempotency_conflict"));
         }
-        return Err(Error::Conflict("idempotency_conflict"));
-    }
-
-    let has_user: bool = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM public_thread_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4 AND role='user')",
-        params![p.owner_id, p.home_id, thread_id, m.turn_id],
-        |r| r.get(0),
-    )?;
-    if m.role == Role::Assistant && !has_user {
-        return Err(Error::Conflict("turn_must_start_with_user"));
-    }
-
-    let turn_bytes: i64 = tx.query_row(
-        "SELECT coalesce(sum(length(CAST(content_text AS BLOB))),0) FROM public_thread_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4",
-        params![p.owner_id, p.home_id, thread_id, m.turn_id],
-        |r| r.get(0),
-    )?;
-    if turn_bytes + m.content.len() as i64 > 65536 {
-        return Err(Error::Capacity);
-    }
-    let next_ordinal: i64 = tx.query_row(
-        "SELECT coalesce(max(ordinal) + 1, 0) FROM public_thread_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4",
-        params![p.owner_id, p.home_id, thread_id, m.turn_id],
-        |r| r.get(0),
-    )?;
-    let source_user_message_id: Option<String> = if m.role == Role::Assistant {
-        tx.query_row(
-            "SELECT message_id FROM public_thread_messages
-             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4 AND role='user'
-             ORDER BY message_seq DESC LIMIT 1",
+        all_dup = false;
+        let has_user: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM public_thread_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4 AND role='user')",
             params![p.owner_id, p.home_id, thread_id, m.turn_id],
             |r| r.get(0),
-        )
-        .optional()?
-    } else {
-        None
-    };
-    let idem = format!("{}:{}:{}", m.turn_id, role_str(&m.role), next_ordinal);
-    tx.execute(
-        "INSERT INTO public_thread_messages(owner_id,home_id,thread_id,message_id,turn_id,role,message_kind,ordinal,source_user_message_id,producer_agent_id,executed_agents_json,content_text,blocks_json,public_refs_json,input_snapshot_json,idempotency_key,row_revision,created_at_ms,updated_at_ms)
-         VALUES(?1,?2,?3,?4,?5,?6,'turn',?7,?8,?9,'[]',?10,'[]',?11,NULL,?12,1,?13,?13)",
-        params![
-            p.owner_id,
-            p.home_id,
-            thread_id,
-            m.message_id,
-            m.turn_id,
-            role_str(&m.role),
-            next_ordinal,
-            source_user_message_id,
-            p.agent_id,
-            m.content,
-            public_refs_json,
-            idem,
-            now
-        ],
-    )?;
-    let seq = tx.last_insert_rowid();
-    tx.execute(
-        "UPDATE public_threads SET content_revision=content_revision+1, updated_at_ms=?1, last_activated_at_ms=max(last_activated_at_ms,?1)
-         WHERE owner_id=?2 AND home_id=?3 AND thread_id=?4",
-        params![now, p.owner_id, p.home_id, thread_id],
-    )?;
+        )?;
+        if m.role == Role::Assistant && !has_user {
+            return Err(Error::Conflict("turn_must_start_with_user"));
+        }
+        let turn_bytes: i64 = tx.query_row(
+            "SELECT coalesce(sum(length(CAST(content_text AS BLOB))),0) FROM public_thread_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4",
+            params![p.owner_id, p.home_id, thread_id, m.turn_id],
+            |r| r.get(0),
+        )?;
+        if turn_bytes + m.content.len() as i64 > 65536 {
+            return Err(Error::Capacity);
+        }
+        let next_ordinal: i64 = tx.query_row(
+            "SELECT coalesce(max(ordinal) + 1, 0) FROM public_thread_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4",
+            params![p.owner_id, p.home_id, thread_id, m.turn_id],
+            |r| r.get(0),
+        )?;
+        let source_user_message_id: Option<String> = if m.role == Role::Assistant {
+            tx.query_row(
+                "SELECT message_id FROM public_thread_messages
+                 WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND turn_id=?4 AND role='user'
+                 ORDER BY message_seq DESC LIMIT 1",
+                params![p.owner_id, p.home_id, thread_id, m.turn_id],
+                |r| r.get(0),
+            )
+            .optional()?
+        } else {
+            None
+        };
+        let idem = format!("{}:{}:{}", m.turn_id, role_str(&m.role), next_ordinal);
+        let item_now = now_ms();
+        tx.execute(
+            "INSERT INTO public_thread_messages(owner_id,home_id,thread_id,message_id,turn_id,role,message_kind,ordinal,source_user_message_id,producer_agent_id,executed_agents_json,content_text,blocks_json,public_refs_json,input_snapshot_json,idempotency_key,row_revision,created_at_ms,updated_at_ms)
+             VALUES(?1,?2,?3,?4,?5,?6,'turn',?7,?8,?9,'[]',?10,'[]',?11,NULL,?12,1,?13,?13)",
+            params![
+                p.owner_id,
+                p.home_id,
+                thread_id,
+                m.message_id,
+                m.turn_id,
+                role_str(&m.role),
+                next_ordinal,
+                source_user_message_id,
+                p.agent_id,
+                m.content,
+                item_refs_json,
+                idem,
+                item_now
+            ],
+        )?;
+        let seq = tx.last_insert_rowid();
+        tx.execute(
+            "UPDATE public_threads SET content_revision=content_revision+1, updated_at_ms=?1, last_activated_at_ms=max(last_activated_at_ms,?1)
+             WHERE owner_id=?2 AND home_id=?3 AND thread_id=?4",
+            params![item_now, p.owner_id, p.home_id, thread_id],
+        )?;
+        last_seq = seq;
+        last_completed = m.role == Role::Assistant;
+        results.push(json!({
+            "message_seq": seq,
+            "duplicate": false,
+            "completed": last_completed,
+            "memory_extracted": false
+        }));
+    }
     tx.commit()?;
     Ok(json!({
-        "message_seq": seq,
-        "duplicate": false,
-        "completed": m.role == Role::Assistant,
-        "memory_extracted": false
+        "count": results.len(),
+        "message_seq": last_seq,
+        "duplicate": all_dup,
+        "completed": last_completed,
+        "memory_extracted": false,
+        "results": results
     }))
 }
 
@@ -738,6 +796,7 @@ pub(super) fn upsert_thread(
     c: &mut Connection,
     p: &CallerPrincipal,
     input: &UpsertThreadInput,
+    voice_session: bool,
 ) -> Result<PublicThread> {
     let thread_id = match input.thread_id.as_deref() {
         Some(id) => {
@@ -773,9 +832,17 @@ pub(super) fn upsert_thread(
             Some(Some(v)) => validate_preferences(v)?,
         };
         let next_type = match &input.thread_type {
-            None => existing.thread_type.clone(),
+            None => {
+                if voice_session && !matches!(existing.thread_type.as_str(), "voice" | "audio") {
+                    return Err(Error::Invalid("immutable_thread_type"));
+                }
+                existing.thread_type.clone()
+            }
             Some(tt) => {
                 validate_thread_type(tt)?;
+                if voice_session && !matches!(tt.as_str(), "voice" | "audio") {
+                    return Err(Error::Invalid("invalid_thread_type"));
+                }
                 if (matches!(existing.thread_type.as_str(), "voice" | "audio")
                     || matches!(tt.as_str(), "voice" | "audio"))
                     && tt != &existing.thread_type
@@ -783,6 +850,16 @@ pub(super) fn upsert_thread(
                     return Err(Error::Invalid("immutable_thread_type"));
                 }
                 tt.clone()
+            }
+        };
+        let next_device_id = match &input.device_id {
+            None => existing.device_id.clone(),
+            Some(None) => String::new(),
+            Some(Some(d)) => {
+                if !d.is_empty() {
+                    validate_short_id(d, 128, "invalid_device_id")?;
+                }
+                d.clone()
             }
         };
         let now = now_ms();
@@ -794,13 +871,14 @@ pub(super) fn upsert_thread(
         tx.execute(
             "UPDATE public_threads
              SET title=?1, pinned_expert_id=?2, preferences_json=?3, thread_type=?4,
-                 updated_at_ms=?5, last_activated_at_ms=?6
-             WHERE owner_id=?7 AND home_id=?8 AND thread_id=?9",
+                 device_id=?5, updated_at_ms=?6, last_activated_at_ms=?7
+             WHERE owner_id=?8 AND home_id=?9 AND thread_id=?10",
             params![
                 next_title,
                 next_expert,
                 next_prefs,
                 next_type,
+                next_device_id,
                 now,
                 next_activated,
                 p.owner_id,
@@ -819,8 +897,19 @@ pub(super) fn upsert_thread(
     {
         return Err(Error::Forbidden);
     }
-    let thread_type = input.thread_type.as_deref().unwrap_or("default");
+    let default_type = if voice_session { "voice" } else { "default" };
+    let thread_type = input.thread_type.as_deref().unwrap_or(default_type);
     validate_thread_type(thread_type)?;
+    if voice_session && !matches!(thread_type, "voice" | "audio") {
+        return Err(Error::Invalid("invalid_thread_type"));
+    }
+    let device_id = match &input.device_id {
+        Some(Some(d)) if !d.is_empty() => {
+            validate_short_id(d, 128, "invalid_device_id")?;
+            d.clone()
+        }
+        _ => String::new(),
+    };
     let title = match &input.title {
         Some(Some(t)) => {
             validate_title(t)?;
@@ -841,8 +930,8 @@ pub(super) fn upsert_thread(
     };
     let now = now_ms();
     tx.execute(
-        "INSERT INTO public_threads(owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,title,pinned_expert_id,preferences_json,content_revision,mutation_revision,created_at_ms,updated_at_ms,last_activated_at_ms)
-         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,1,0,?10,?10,?10)",
+        "INSERT INTO public_threads(owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,device_id,title,pinned_expert_id,preferences_json,content_revision,mutation_revision,created_at_ms,updated_at_ms,last_activated_at_ms)
+         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?11,?11)",
         params![
             p.owner_id,
             p.home_id,
@@ -850,6 +939,7 @@ pub(super) fn upsert_thread(
             p.subject_kind.as_str(),
             p.security_tier.as_str(),
             thread_type,
+            device_id,
             title,
             pinned_expert_id,
             prefs_json,
@@ -874,9 +964,13 @@ pub(super) fn list_threads(
     if let Some(ref tt) = input.thread_type {
         validate_thread_type(tt)?;
     }
+    if let Some(ref dev) = input.device_id {
+        validate_short_id(dev, 128, "invalid_device_id")?;
+    }
     if input.deleted_since_seq.is_some_and(|v| v < 0) {
         return Err(Error::Invalid("invalid_deleted_since_seq"));
     }
+    let exclude_voice = i32::from(input.exclude_voice.unwrap_or(false));
     let cursor = match input.cursor.as_deref() {
         None => None,
         Some(raw) => {
@@ -891,11 +985,13 @@ pub(super) fn list_threads(
         }
     };
     let mut stmt = c.prepare(
-        "SELECT owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,title,pinned_expert_id,preferences_json,content_revision,mutation_revision,created_at_ms,updated_at_ms,last_activated_at_ms
+        "SELECT owner_id,home_id,thread_id,subject_kind,security_tier,thread_type,title,pinned_expert_id,preferences_json,content_revision,mutation_revision,created_at_ms,updated_at_ms,last_activated_at_ms,device_id
          FROM public_threads
          WHERE owner_id=?1 AND home_id=?2 AND security_tier=?3
            AND (?4 IS NULL OR thread_type=?4)
            AND (?5 IS NULL OR last_activated_at_ms < ?5 OR (last_activated_at_ms = ?5 AND thread_id < ?6))
+           AND (?8 = 0 OR thread_type NOT IN ('voice','audio'))
+           AND (?9 IS NULL OR device_id = ?9)
          ORDER BY last_activated_at_ms DESC, thread_id DESC
          LIMIT ?7",
     )?;
@@ -912,7 +1008,9 @@ pub(super) fn list_threads(
                 input.thread_type,
                 c_ts,
                 c_tid,
-                (limit + 1) as i64
+                (limit + 1) as i64,
+                exclude_voice,
+                input.device_id
             ],
             row_public_thread,
         )?
@@ -985,6 +1083,11 @@ pub(super) fn delete_single_thread(
         if existing.security_tier != p.security_tier.as_str() {
             return Err(Error::Forbidden);
         }
+        let thread_scope_key = format!("thread:{thread_id}");
+        tx.execute(
+            "DELETE FROM agent_private_entries WHERE owner_id=?1 AND home_id=?2 AND security_tier=?3 AND (thread_id=?4 OR scope_key=?5)",
+            params![p.owner_id, p.home_id, p.security_tier.as_str(), thread_id, thread_scope_key],
+        )?;
         tx.execute(
             "DELETE FROM public_threads WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",
             params![p.owner_id, p.home_id, thread_id],

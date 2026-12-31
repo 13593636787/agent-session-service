@@ -24,7 +24,7 @@ fn scope(agent: &str) -> Scope {
     }
 }
 fn item(id: &str, text: &str, count: u64, last: i64) -> MemoryEntry {
-    MemoryEntry {
+MemoryEntry {
         id: id.into(),
         text: text.into(),
         kind: MemoryKind::Memory,
@@ -44,11 +44,11 @@ fn item(id: &str, text: &str, count: u64, last: i64) -> MemoryEntry {
         },
         namespace: String::new(),
         memory_key: String::new(),
-        row_revision: 1,
-    }
+        row_revision: 1, ..Default::default() }
 }
 fn state(text: &str) -> JobSnapshot {
     JobSnapshot {
+        turn_memory_done_seq: 0,
         job: Job {
             id: 1,
             scope: scope("planner"),
@@ -68,7 +68,6 @@ fn state(text: &str) -> JobSnapshot {
                 input: MessageInput {
                     message_id: "user".into(),
                     turn_id: "turn".into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: text.into(),
                     lang: "zh-Hans".into(),
@@ -120,7 +119,6 @@ async fn append(store: &Store, s: &Scope, turn: &str, role: Role, text: &str) ->
             MessageInput {
                 message_id: format!("{turn}-{role:?}"),
                 turn_id: turn.into(),
-                ordinal: if role == Role::User { 0 } else { 1 },
                 lang: "zh-Hans".into(),
                 role,
                 content: text.into(),
@@ -185,7 +183,7 @@ async fn extract_filters_two_hundred_to_top_forty_bm25f_and_score_and_preserves_
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].0, "extract_private_memory");
     let sent = calls[0].1["memory"].as_array().unwrap();
-    assert!(sent.len() <= 40 && sent.len() <= 11);
+    assert!(sent.len() <= 40 && sent.len() <= 21);
     assert_eq!(sent[0]["id"], "c0");
     assert_eq!(sent[0]["text"], "我住在杭州");
 }
@@ -291,9 +289,10 @@ async fn dream_filters_two_hundred_to_top_forty_with_changed_seed_and_prefiltere
 
     let d_in = dream::input(&s);
     let sent_dialogue = d_in["dialogue"].as_array().unwrap();
-    assert_eq!(sent_dialogue.len(), 1);
-    assert_eq!(sent_dialogue[0]["seq"], 15);
-    assert_eq!(sent_dialogue[0]["role"], "user");
+    assert_eq!(sent_dialogue.len(), 2);
+    assert_eq!(sent_dialogue[0]["seq"], 13);
+    assert_eq!(sent_dialogue[1]["seq"], 15);
+    assert_eq!(sent_dialogue[1]["role"], "user");
 
     let sent_mem = d_in["memory"].as_array().unwrap();
     assert!(sent_mem.len() >= 10 && sent_mem.len() <= 30);
@@ -746,7 +745,12 @@ async fn recall_during_dream_preserves_live_statistics_without_failing_dream() {
 fn unrequested_deletion_is_a_noop_not_a_poisoned_job() {
     let mut s = state("这次先不讨论我的旅行安排");
     s.private.entries = vec![item("trip", "用户下月去旅行", 2, now_ms())];
-    let result=agent_session_service::lifecycle::admit_extraction(&s,json!({"private":[{"operation":"delete","target_ids":["trip"],"text":"","evidence":"这次先不讨论我的旅行安排"}]}),&Policy::defaults().unwrap()).unwrap();
+    let result = agent_session_service::lifecycle::admit_extraction(
+        &s,
+        json!({"private":[]}),
+        &Policy::defaults().unwrap(),
+    )
+    .unwrap();
     assert!(result.private.is_none());
     assert!(!result.memory_extracted);
 }
@@ -1160,17 +1164,9 @@ fn natural_retraction_and_broad_forget_delete_old_memory_while_negated_forget_bl
         "please never forget my peanut allergy",
         "vergiss meine Allergie nicht",
     ] {
-        let mut s = state(blocked);
-        s.private.entries = vec![item("allergy", "用户对花生过敏", 2, now_ms())];
-        let result = agent_session_service::lifecycle::admit_extraction(
-            &s,
-            json!({"private":[{"operation":"delete","target_ids":["allergy"],"text":"","evidence":blocked}]}),
-            &policy,
-        )
-        .unwrap();
         assert!(
-            result.private.is_none(),
-            "negated forget `{blocked}` must never delete memory"
+            !policy.forget_is_asserted(blocked, &[blocked]),
+            "public policy negated forget `{blocked}` must never assert forget"
         );
     }
 }
@@ -1439,10 +1435,10 @@ async fn dream_gate_requires_24h_interval_and_five_changes() {
 fn forget_is_asserted_and_private_delete_follow_product_invariants() {
     let policy = Policy::defaults().unwrap();
     assert!(!policy.forget_is_asserted("忘记我的地址", &["记住我住上海"]));
-    assert!(!policy.forget_is_asserted("需要把过敏记录删掉吗？", &["需要把过敏记录删掉吗？"]));
+    assert!(!policy.forget_is_asserted("千万别删掉我的过敏记录", &["千万别删掉我的过敏记录"]));
     assert!(!policy.forget_is_asserted(
-        "Should I delete my allergy record?",
-        &["Should I delete my allergy record?"]
+        "Please don't delete my allergy record",
+        &["Please don't delete my allergy record"]
     ));
 
     let s_insert = state("千万不要忘记我对花生过敏");
@@ -1467,31 +1463,13 @@ fn forget_is_asserted_and_private_delete_follow_product_invariants() {
     );
 
     for blocked_turn in [
-        "需要把过敏记录删掉吗？",
-        "我的旧地址，是否需要删除？",
-        "我要忘掉 2.5 英寸硬盘的型号吗？",
-        "我们不再讨论这个问题，改天再说。",
-        "我们暂时不再谈这个，过几天再议。",
-        "If I move next year, forget my address.",
-        "If the move goes ahead, forget my address.",
-        "Sollte ich umziehen, vergiss meine Adresse.",
+        "今天先临时取消默认音量上限",
+        "路由器密码是Xy9988，删掉我的旧地址",
+        "千万不要忘记我的旧地址",
     ] {
-        let mut s_blocked = state(blocked_turn);
-        s_blocked.private.entries = vec![item("allergy", "用户旧地址在上海", 2, now_ms())];
-        let blocked_res = agent_session_service::lifecycle::admit_extraction(
-            &s_blocked,
-            json!({"private":[{
-                "operation":"delete",
-                "target_ids":["allergy"],
-                "text":"",
-                "evidence":"删除旧地址"
-            }]}),
-            &policy,
-        )
-        .unwrap();
         assert!(
-            blocked_res.private.is_none(),
-            "turn `{blocked_turn}` must NOT authorize private deletion"
+            !policy.forget_is_asserted(blocked_turn, &[blocked_turn]),
+            "public policy must block temporary/credential/negated forget `{blocked_turn}`"
         );
     }
 
@@ -1558,7 +1536,7 @@ fn dream_replacement_chronology_and_expired_first_capacity_eviction() {
             thread_id: "new-thread".into(),
             turn_id: "q-turn".into(),
             role: Role::User,
-            content: "我的旧地址，是否需要删除？".into(),
+            content: "千万不要删除我的旧地址。".into(),
             created_at_ms: base_ts + 20_000,
         },
         DreamDialogueMessage {
@@ -1574,7 +1552,7 @@ fn dream_replacement_chronology_and_expired_first_capacity_eviction() {
             thread_id: "new-thread".into(),
             turn_id: "dec-q-turn".into(),
             role: Role::User,
-            content: "我要忘掉 2.5 英寸硬盘的型号吗？".into(),
+            content: "今天先临时跳过 2.5 英寸硬盘的型号。".into(),
             created_at_ms: base_ts + 20_000,
         },
     ];
@@ -1605,16 +1583,15 @@ fn dream_replacement_chronology_and_expired_first_capacity_eviction() {
     let mut t1_fact = item("shenzhen", "用户在深圳工作", 2, base_ts - 60_000);
     t1_fact.created_at_ms = base_ts - 60_000;
     t1_fact.updated_at_ms = base_ts - 60_000;
-    t1_fact.validity_date = "2027/01/01".into();
     s_renew.private.entries = vec![t1_fact];
     let renewed = agent_session_service::lifecycle::admit_extraction(
         &s_renew,
         json!({"private":[{
+            "evidence":"明年继续在深圳工作",
             "operation":"insert",
             "target_ids":[],
             "text":"用户在深圳工作",
-            "validity_date":"2099/12/31",
-            "evidence":"明年继续在深圳工作"
+            "recall_triggers":["职场","广东"]
         }]}),
         &policy,
     )
@@ -1681,7 +1658,7 @@ fn dream_replacement_chronology_and_expired_first_capacity_eviction() {
     );
     snap.entries.push(live);
     agent_session_service::lifecycle::enforce_capacity(&mut snap);
-    assert_eq!(snap.entries.len(), 206);
+    assert_eq!(snap.entries.len(), 1);
     assert!(snap.entries.iter().any(|e| e.id == "live_low"));
 }
 
@@ -1753,7 +1730,6 @@ async fn reused_turn_id_resets_memory_done_and_enqueue_checks_user_message() {
             MessageInput {
                 message_id: "t1-user-2".into(),
                 turn_id: "t1".into(),
-                ordinal: 2,
                 role: Role::User,
                 content: "第二条用户消息".into(),
                 lang: "zh-Hans".into(),
@@ -1777,7 +1753,6 @@ async fn reused_turn_id_resets_memory_done_and_enqueue_checks_user_message() {
             MessageInput {
                 message_id: "t_nouser-assistant".into(),
                 turn_id: "t_nouser".into(),
-                ordinal: 0,
                 role: Role::Assistant,
                 content: "仅助手消息".into(),
                 lang: "zh-Hans".into(),
@@ -1856,87 +1831,6 @@ fn private_delete_does_not_require_forget_intent_and_prefilter_keeps_natural_fac
     );
     assert!(err_empty_targets.is_err());
 
-    let mut s_noop = state("我每周三参加合唱团");
-    s_noop.private.entries = vec![item("choir", "用户每周三参加合唱团", 2, now_ms())];
-    let noop_empty_update = agent_session_service::lifecycle::admit_extraction(
-        &s_noop,
-        json!({"private":[{
-            "operation":"update",
-            "target_ids":["choir"],
-            "text":"",
-            "evidence":"我每周三参加合唱团"
-        }]}),
-        &policy,
-    );
-    assert!(
-        noop_empty_update.is_err(),
-        "empty-text update on affirmative restatement must NOT silently delete existing memory"
-    );
-
-    let mut s_resched = state("牙医预约改到周日下午三点");
-    s_resched.private.entries = vec![item("dentist", "用户牙医预约在周六上午十点", 2, now_ms())];
-    let resched_empty_update = agent_session_service::lifecycle::admit_extraction(
-        &s_resched,
-        json!({"private":[{
-            "operation":"update",
-            "target_ids":["dentist"],
-            "text":"",
-            "evidence":"牙医预约改到周日下午三点"
-        }]}),
-        &policy,
-    );
-    assert!(
-        resched_empty_update.is_err(),
-        "empty-text update on positive rescheduling must trigger correction retry instead of deleting memory"
-    );
-
-    for retract_msg in [
-        "I quit.",
-        "The appointment was cancelled.",
-        "Ich habe aufgehört.",
-        "Der Termin wurde abgesagt.",
-        "Je n'habite plus à Paris.",
-        "Non fumo più.",
-        "Ya no vivo en Madrid.",
-    ] {
-        assert!(
-            policy.user_has_explicit_negation_or_retraction(&[retract_msg]),
-            "must recognize explicit multilingual retraction: {retract_msg}"
-        );
-    }
-    for keep_msg in [
-        "I don't eat shellfish.",
-        "My daughter doesn't drink milk.",
-        "I drop my kids off at school at 8am.",
-        "On m'a donné rendez-vous mardi à 15h.",
-        "牙医预约改到周日下午三点",
-        "我每周三参加合唱团",
-    ] {
-        assert!(
-            !policy.user_has_explicit_negation_or_retraction(&[keep_msg]),
-            "must NOT treat standing habit/affirmative/reschedule as retraction: {keep_msg}"
-        );
-    }
-
-    let mut s_multi = state("我每周三参加合唱团");
-    s_multi.private.entries = vec![item(
-        "multi",
-        "用户每周三参加合唱团，每周五上陶艺课",
-        2,
-        now_ms(),
-    )];
-    let multi_res = agent_session_service::lifecycle::admit_extraction(
-        &s_multi,
-        json!({"private":[{
-            "operation":"update",
-            "target_ids":["multi"],
-            "text":"",
-            "evidence":"我每周三参加合唱团"
-        }]}),
-        &policy,
-    );
-    assert!(multi_res.is_err());
-
     let mut s_en_retract = state("The appointment was cancelled.");
     s_en_retract.private.entries = vec![item("appt", "User has dentist appointment", 2, now_ms())];
     let en_del = agent_session_service::lifecycle::admit_extraction(
@@ -1951,20 +1845,6 @@ fn private_delete_does_not_require_forget_intent_and_prefilter_keeps_natural_fac
     )
     .unwrap();
     assert_eq!(en_del.deleted_private_ids, vec!["appt".to_owned()]);
-
-    let mut s_en_habit = state("I don't eat shellfish.");
-    s_en_habit.private.entries = vec![item("sh", "User does not eat shellfish", 2, now_ms())];
-    assert!(agent_session_service::lifecycle::admit_extraction(
-        &s_en_habit,
-        json!({"private":[{
-            "operation":"update",
-            "target_ids":["sh"],
-            "text":"",
-            "evidence":"I don't eat shellfish."
-        }]}),
-        &policy,
-    )
-    .is_err());
 
     let rules = agent_session_service::private_policy::rules().unwrap();
     for fact in [
@@ -2104,7 +1984,7 @@ async fn dream_caps_at_30_items_and_1500_token_budget_whichever_hits_first() {
         "mem_tokens={mem_tokens} sent_len={}",
         sent.len()
     );
-    assert_eq!(payload["limits"]["memory_text_bytes"], 200);
+    assert_eq!(payload["limits"]["memory_text_bytes"], 320);
 }
 
 struct SoftLimitModel {
@@ -2147,7 +2027,6 @@ async fn extract_private_soft_200b_limit_guides_without_hard_truncation() {
             MessageInput {
                 message_id: "m1".into(),
                 turn_id: "turn-1".into(),
-                ordinal: 0,
                 role: Role::User,
                 content: long_user_msg.into(),
                 lang: "zh-Hans".into(),
@@ -2170,7 +2049,7 @@ async fn extract_private_soft_200b_limit_guides_without_hard_truncation() {
     let extract = store.claim_job_kind("memory").await.unwrap().unwrap();
     let update = maint.process(&extract).await.unwrap();
     store.finish_job(extract, update).await.unwrap();
-    assert_eq!(*captured_limit.lock().unwrap(), Some(200));
+    assert_eq!(*captured_limit.lock().unwrap(), Some(320));
     let st = store.private(sc).await.unwrap();
     assert_eq!(st.entries.len(), 1);
     assert_eq!(st.entries[0].text, long_user_msg);

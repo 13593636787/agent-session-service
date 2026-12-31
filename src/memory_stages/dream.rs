@@ -417,12 +417,7 @@ fn dream_lang(state: &JobSnapshot) -> &'static str {
 struct DreamPreparedInput {
     active_indices: Vec<usize>,
     filtered_dialogue: Vec<DreamDialogueMessage>,
-    active_total: usize,
     changed_count: usize,
-    memory_est_tokens: u32,
-    memory_budget_tokens: u32,
-    dialogue_est_tokens: u32,
-    dialogue_budget_tokens: u32,
     dialogue_truncated: bool,
     payload: Value,
 }
@@ -433,9 +428,9 @@ fn input_with_stats_as_of(
     now: i64,
 ) -> DreamPreparedInput {
     let raw_filtered_dialogue = filter_dialogue_messages(&state.dream.messages);
-    let (filtered_dialogue, dialogue_est_tokens, dialogue_truncated) =
+    let (filtered_dialogue, _, dialogue_truncated) =
         cap_dialogue_by_token_budget(raw_filtered_dialogue, DREAM_DIALOGUE_TOKEN_BUDGET);
-    let (active_total, changed_indices, selected_indices, memory_est_tokens) =
+    let (_, changed_indices, selected_indices, _) =
         select_dream_indices_as_of(state, today, now, &filtered_dialogue);
     let changed_count = changed_indices.len();
     let payload = json!({
@@ -461,12 +456,7 @@ fn input_with_stats_as_of(
     DreamPreparedInput {
         active_indices: selected_indices,
         filtered_dialogue,
-        active_total,
         changed_count,
-        memory_est_tokens,
-        memory_budget_tokens: DREAM_MEMORY_TOKEN_BUDGET,
-        dialogue_est_tokens,
-        dialogue_budget_tokens: DREAM_DIALOGUE_TOKEN_BUDGET,
         dialogue_truncated,
         payload,
     }
@@ -491,22 +481,6 @@ pub async fn maintain(
     )
     .await
 }
-pub async fn maintain_with_role(
-    model: &dyn Model,
-    state: &JobSnapshot,
-    deadline: Instant,
-    public_writer: bool,
-) -> Result<MaintenanceUpdate> {
-    maintain_with_role_and_langfuse(
-        model,
-        state,
-        deadline,
-        public_writer,
-        &crate::langfuse::LangfuseClient::disabled(),
-    )
-    .await
-}
-
 pub fn effective_page_end_seq(state: &JobSnapshot) -> i64 {
     let today = chrono::Local::now().date_naive();
     let prepared = input_with_stats_as_of(state, today, now_ms());
@@ -520,12 +494,11 @@ pub fn effective_page_end_seq(state: &JobSnapshot) -> i64 {
     }
 }
 
-pub async fn maintain_with_role_and_langfuse(
+pub async fn maintain_with_role(
     model: &dyn Model,
     state: &JobSnapshot,
     deadline: Instant,
     _public_writer: bool,
-    langfuse: &crate::langfuse::LangfuseClient,
 ) -> Result<MaintenanceUpdate> {
     if state.job.kind != "dream" {
         return Err(Error::Invalid("private_dream_required"));
@@ -537,12 +510,7 @@ pub async fn maintain_with_role_and_langfuse(
     let prepared = input_with_stats_as_of(state, today, now_ms());
     let active_indices = prepared.active_indices;
     let filtered_dialogue = prepared.filtered_dialogue;
-    let active_total = prepared.active_total;
     let changed_count = prepared.changed_count;
-    let memory_est_tokens = prepared.memory_est_tokens;
-    let memory_budget_tokens = prepared.memory_budget_tokens;
-    let dialogue_est_tokens = prepared.dialogue_est_tokens;
-    let dialogue_budget_tokens = prepared.dialogue_budget_tokens;
     let effective_end_seq = if prepared.dialogue_truncated {
         filtered_dialogue
             .last()
@@ -552,10 +520,7 @@ pub async fn maintain_with_role_and_langfuse(
     };
     let is_final_page = effective_end_seq == state.dream.through_seq;
     let original_input = prepared.payload;
-    let mut attempts_used = 0u32;
-    let mut salvaged_flag = false;
     let mut rejection_codes: Vec<String> = Vec::new();
-    let dream_start = chrono::Utc::now();
     if !active_indices.is_empty()
         && (!filtered_dialogue.is_empty()
             || (is_final_page
@@ -568,7 +533,6 @@ pub async fn maintain_with_role_and_langfuse(
         let mut last_error = None;
         let is_zh = dream_lang(state) == "zh-Hans";
         for attempt in 0..=2 {
-            attempts_used = attempt + 1;
             let mut request = original_input.clone();
             if attempt > 0 {
                 request["latest_rejection"] = latest_rejection.clone().unwrap_or(Value::Null);
@@ -602,7 +566,6 @@ pub async fn maintain_with_role_and_langfuse(
                                 status = "salvaged_on_final_attempt",
                                 original_code = failure.code()
                             );
-                            salvaged_flag = true;
                             applied = Some(salvaged);
                             break;
                         }
@@ -617,110 +580,12 @@ pub async fn maintain_with_role_and_langfuse(
         let outcome = match applied {
             Some(outcome) => outcome,
             None => {
-                if let Some(ctx) = crate::langfuse::current_trace() {
-                    if ctx.sampled && langfuse.is_enabled() {
-                        langfuse.record_span(crate::langfuse::SpanRecord {
-                            id: None,
-                            trace_id: ctx.trace_id.clone(),
-                            parent_observation_id: ctx.parent_observation_id,
-                            name: "dream.apply".into(),
-                            start_time: dream_start,
-                            end_time: chrono::Utc::now(),
-                            input: Some(json!({
-                    "active_memories_total": active_total,
-                    "selected_memories": active_indices.len(),
-                    "changed_seed_memories": changed_count,
-                    "dialogue_total": state.dream.messages.len(),
-                    "dialogue_filtered": filtered_dialogue.len(),
-                    "memory_est_tokens": memory_est_tokens,
-                    "memory_budget_tokens": memory_budget_tokens,
-                    "dialogue_est_tokens": dialogue_est_tokens,
-                    "dialogue_budget_tokens": dialogue_budget_tokens,
-                })),
-                            output: Some(json!({"status": "rejected", "rejection_codes": rejection_codes})),
-                            metadata: json!({"module": "dream", "attempts": attempts_used}),
-                            level: "ERROR",
-                            status_message: Some("dream_validation_exhausted".into()),
-                        });
-                        langfuse.record_score(crate::langfuse::ScoreRecord {
-                            trace_id: ctx.trace_id,
-                            observation_id: None,
-                            name: "retry_count".into(),
-                            value: f64::from(attempts_used.saturating_sub(1)),
-                            comment: Some("dream_validation_exhausted".into()),
-                        });
-                    }
-                }
                 return Err(last_error.unwrap_or(Error::ModelOutput));
             }
         };
         private = outcome.snapshot;
         deleted_private_ids = outcome.deleted_ids;
         merged_private_sources = outcome.merged_sources;
-    }
-    if let Some(ctx) = crate::langfuse::current_trace() {
-        if ctx.sampled && langfuse.is_enabled() {
-            let level = if salvaged_flag || !rejection_codes.is_empty() {
-                "WARNING"
-            } else {
-                "DEFAULT"
-            };
-            let status_message = if salvaged_flag {
-                Some("salvaged_on_final_attempt".into())
-            } else if !rejection_codes.is_empty() {
-                Some(format!("recovered_after_{}_retries", rejection_codes.len()))
-            } else {
-                None
-            };
-            langfuse.record_span(crate::langfuse::SpanRecord {
-                id: None,
-                trace_id: ctx.trace_id.clone(),
-                parent_observation_id: ctx.parent_observation_id,
-                name: "dream.apply".into(),
-                start_time: dream_start,
-                end_time: chrono::Utc::now(),
-                input: Some(json!({
-                    "active_memories_total": active_total,
-                    "selected_memories": active_indices.len(),
-                    "changed_seed_memories": changed_count,
-                    "dialogue_total": state.dream.messages.len(),
-                    "dialogue_filtered": filtered_dialogue.len(),
-                    "memory_est_tokens": memory_est_tokens,
-                    "memory_budget_tokens": memory_budget_tokens,
-                    "dialogue_est_tokens": dialogue_est_tokens,
-                    "dialogue_budget_tokens": dialogue_budget_tokens,
-                })),
-                output: Some(json!({
-                    "before_count": state.private.entries.len(),
-                    "after_count": private.entries.len(),
-                    "deleted_count": deleted_private_ids.len(),
-                    "merged_source_count": merged_private_sources.len(),
-                    "salvaged": salvaged_flag,
-                    "rejection_codes": rejection_codes,
-                })),
-                metadata: json!({"module": "dream", "attempts": attempts_used, "salvaged": salvaged_flag}),
-                level,
-                status_message,
-            });
-            if salvaged_flag {
-                langfuse.record_score(crate::langfuse::ScoreRecord {
-                    trace_id: ctx.trace_id.clone(),
-                    observation_id: None,
-                    name: "salvaged".into(),
-                    value: 1.0,
-                    comment: Some("dream_salvaged_on_final_attempt".into()),
-                });
-            }
-            if attempts_used > 1 {
-                langfuse.record_score(crate::langfuse::ScoreRecord {
-                    trace_id: ctx.trace_id,
-                    observation_id: None,
-                    name: "retry_count".into(),
-                    value: f64::from(attempts_used - 1),
-                    comment: Some("dream_semantic_retries".into()),
-                });
-            }
-        }
     }
     if is_final_page {
         private.changes_since_review = 0;
@@ -1304,7 +1169,7 @@ pub(crate) fn apply_with_diagnostics(
             result.entries.push(orig.clone());
         }
     }
-    crate::memory::enforce_at(&mut result, now);
+    crate::memory::enforce_limit_at(&mut result, now, 0);
     Ok(DreamApplied {
         snapshot: result,
         deleted_ids,

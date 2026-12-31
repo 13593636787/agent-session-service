@@ -35,7 +35,7 @@ fn scope(agent_id: &str) -> Scope {
 fn msg(
     id: &str,
     turn: &str,
-    ordinal: u32,
+    _ordinal: u32,
     role: Role,
     content: &str,
     _final_message: bool,
@@ -43,7 +43,6 @@ fn msg(
     MessageInput {
         message_id: id.into(),
         turn_id: turn.into(),
-        ordinal,
         role,
         content: content.into(),
         lang: "zh-Hans".into(),
@@ -174,7 +173,8 @@ async fn private_extraction_relaxes_evidence_user_check_text_length_delete_text_
         .append(s.clone(), msg("a1", "t1", 1, Role::Assistant, "已为你补充记录雨伞和急救包", true))
         .await
         .unwrap();
-    assert!(store.claim_job_kind("memory").await.unwrap().is_none());
+    let job_asst = store.claim_job_kind("memory").await.unwrap().unwrap();
+    store.finish_job(job_asst, MaintenanceUpdate::default()).await.unwrap();
     store
         .append(s.clone(), msg("u1b", "t1b", 0, Role::User, "旅行清单加上雨伞和急救包", false))
         .await
@@ -246,6 +246,7 @@ async fn dream_skips_non_concise_merge_invalid_delete_and_advances_cursor_on_exh
             namespace: String::new(),
             memory_key: String::new(),
             row_revision: 1,
+            ..Default::default()
         });
         snap.changes_since_review += 1;
         store
@@ -338,6 +339,7 @@ async fn dream_config_toggle_disables_enqueue_and_claiming() {
             namespace: String::new(),
             memory_key: String::new(),
             row_revision: 1,
+            ..Default::default()
         });
         snap.changes_since_review += 1;
         store
@@ -538,6 +540,7 @@ async fn wal_reader_pool_allows_concurrent_reads_while_writer_holds_transaction(
 fn public_missing_clarify_update_without_id_infers_id_and_downgrades_to_delete() {
     use agent_session_service::shared::Operation;
     let mut state = JobSnapshot {
+        turn_memory_done_seq: 0,
         job: Job {
             id: 1,
             scope: scope(DEFAULT_PUBLIC_AGENT),
@@ -556,7 +559,6 @@ fn public_missing_clarify_update_without_id_infers_id_and_downgrades_to_delete()
                 input: MessageInput {
                     message_id: "m1".into(),
                     turn_id: "t1".into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: "Désormais demande-moi d'abord avant d'allumer la lumière.".into(),
                     lang: "fr".into(),
@@ -603,6 +605,7 @@ fn public_missing_clarify_update_without_id_infers_id_and_downgrades_to_delete()
 #[tokio::test]
 async fn dream_clips_excess_triggers_diagnoses_seq_and_salvages_final_attempt() {
     let mut state = JobSnapshot {
+        turn_memory_done_seq: 0,
         job: Job {
             id: 2,
             scope: scope("uclaw"),
@@ -639,6 +642,7 @@ async fn dream_clips_excess_triggers_diagnoses_seq_and_salvages_final_attempt() 
                     namespace: String::new(),
                     memory_key: String::new(),
                     row_revision: 1,
+                    ..Default::default()
                 },
                 MemoryEntry {
                     id: "m1".into(),
@@ -658,6 +662,7 @@ async fn dream_clips_excess_triggers_diagnoses_seq_and_salvages_final_attempt() 
                     namespace: String::new(),
                     memory_key: String::new(),
                     row_revision: 1,
+                    ..Default::default()
                 },
             ],
             changes_since_review: 5,

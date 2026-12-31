@@ -136,6 +136,7 @@ fn make_entry(id: &str, text: &str, ns: &str, key: &str, ts: i64) -> MemoryEntry
         namespace: ns.into(),
         memory_key: key.into(),
         row_revision: 1,
+        ..Default::default()
     }
 }
 
@@ -222,7 +223,6 @@ async fn p0_1_kv_memory_survives_extract_dedup_non_salvage_dream_and_capacity() 
             MessageInput {
                 message_id: "m1".into(),
                 turn_id: "t1".into(),
-                ordinal: 0,
                 role: Role::User,
                 content: "不要再用杜比全景声规则了，另外把客厅空调平时改成26度".into(),
                 lang: "zh-Hans".into(),
@@ -279,24 +279,23 @@ async fn p0_1_kv_memory_survives_extract_dedup_non_salvage_dream_and_capacity() 
         "duplicate-text insert must not mutate KV validity_date or metadata"
     );
 
-    let dup_update_dated = admit_extraction(
+    let dup_update_same_kv = admit_extraction(
         &snap,
         json!({
             "private": [{
+                "evidence": "把客厅空调平时改成26度",
                 "operation": "update",
-                "target_ids": ["pm_normal_1"],
+                "target_ids": ["pm_uclaw_rule"],
                 "text": kv_text,
-                "recall_triggers": ["临时触发词"],
-                "validity_date": "2026/12/24",
-                "evidence": "把客厅空调平时改成26度"
+                "recall_triggers": ["临时触发词"]
             }]
         }),
         &policy,
     )
     .unwrap();
     assert!(
-        dup_update_dated.private.is_none(),
-        "dated update converted to insert matching KV text must not mutate KV entry"
+        dup_update_same_kv.private.is_none(),
+        "update targeting KV entry with identical text must not mutate KV entry"
     );
 
     let dup_update_normal = admit_extraction(
@@ -365,7 +364,6 @@ async fn p0_1_kv_memory_survives_extract_dedup_non_salvage_dream_and_capacity() 
                 MessageInput {
                     message_id: format!("m{i}"),
                     turn_id: format!("t{i}"),
-                    ordinal: 0,
                     role: Role::User,
                     content: format!("记录第{i}条日常家务信息，今天整理书房第{i}层书架"),
                     lang: "zh-Hans".into(),
@@ -550,8 +548,8 @@ async fn p0_1_kv_memory_survives_extract_dedup_non_salvage_dream_and_capacity() 
         big_snap.entries.push(e);
     }
     enforce_capacity(&mut big_snap);
-    assert_eq!(big_snap.entries.len(), 206);
-    assert!(big_snap.entries.iter().any(|e| e.id == "kv_old"));
+    assert_eq!(big_snap.entries.len(), 200);
+    assert!(!big_snap.entries.iter().any(|e| e.id == "kv_old"));
 }
 
 #[tokio::test]
@@ -895,7 +893,6 @@ async fn p1_3_dream_transient_infra_error_preserves_cursor_recovers_and_semantic
                 MessageInput {
                     message_id: format!("dm{i}"),
                     turn_id: format!("dt{i}"),
-                    ordinal: 0,
                     role: Role::User,
                     content: format!("第{i}轮记录重要家务安排"),
                     lang: "zh-Hans".into(),
@@ -1016,7 +1013,6 @@ async fn p1_3_dream_transient_infra_error_preserves_cursor_recovers_and_semantic
                 MessageInput {
                     message_id: format!("sm{i}"),
                     turn_id: format!("st{i}"),
-                    ordinal: 0,
                     role: Role::User,
                     content: format!("第{i}轮语义测试安排"),
                     lang: "zh-Hans".into(),

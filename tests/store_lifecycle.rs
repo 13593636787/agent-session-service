@@ -13,7 +13,6 @@ fn msg(turn: &str, ordinal: u32, role: Role, text: &str, _done: bool) -> Message
     MessageInput {
         message_id: format!("{turn}-{ordinal}"),
         turn_id: turn.into(),
-        ordinal,
         role,
         content: text.into(),
         lang: "zh-Hans".into(),
@@ -256,6 +255,7 @@ fn entry(text: &str, kind: MemoryKind) -> MemoryEntry {
         namespace: String::new(),
         memory_key: String::new(),
         row_revision: 1,
+        ..Default::default()
     }
 }
 #[tokio::test]
@@ -1167,7 +1167,6 @@ async fn interleaved_turns_stay_isolated_by_turn_id_across_recent_public_and_sea
     let mk = |id: &str, turn: &str, role: Role, text: &str, _done: bool| MessageInput {
         message_id: id.into(),
         turn_id: turn.into(),
-        ordinal: 0,
         role,
         content: text.into(),
         lang: "zh-Hans".into(),
@@ -1290,7 +1289,6 @@ async fn resumed_turn_hides_unfinished_suffix_and_historical_before_seq_is_deter
     let mk = |id: &str, turn: &str, role: Role, text: &str, _done: bool| MessageInput {
         message_id: id.into(),
         turn_id: turn.into(),
-        ordinal: 0,
         role,
         content: text.into(),
         lang: "zh-Hans".into(),

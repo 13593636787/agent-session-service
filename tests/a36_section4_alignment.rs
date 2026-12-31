@@ -179,14 +179,13 @@ async fn public_refs_handoff_ttl_filtering_and_security_guards() {
         Some(json!({
             "thread_id": "th-refs",
             "manage_memory": false,
-            "message": {
+            "messages": [{
                 "message_id": "u1",
                 "turn_id": "t1",
-                "ordinal": 0,
                 "role": "user",
                 "content": "找一下那部男主在雨中告白的电影",
                 "lang": "zh-Hans"
-            }
+            }]
         })),
     )
     .await;
@@ -205,14 +204,13 @@ async fn public_refs_handoff_ttl_filtering_and_security_guards() {
                 "kind": "nas_video",
                 "file_path": "/mnt/volume1/private/movie.mkv"
             }],
-            "message": {
+            "messages": [{
                 "message_id": "a1-bad",
                 "turn_id": "t1",
-                "ordinal": 1,
                 "role": "assistant",
                 "content": "找到了",
                 "lang": "zh-Hans"
-            }
+            }]
         })),
     )
     .await;
@@ -227,14 +225,13 @@ async fn public_refs_handoff_ttl_filtering_and_security_guards() {
             "thread_id": "th-refs",
             "manage_memory": false,
             "public_refs": [{"ref_id": "r_forbid", "kind": "nas_video"}],
-            "message": {
+            "messages": [{
                 "message_id": "uc-u1",
                 "turn_id": "t-uc",
-                "ordinal": 0,
                 "role": "user",
                 "content": "试图越权写句柄",
                 "lang": "zh-Hans"
-            }
+            }]
         })),
     )
     .await;
@@ -265,14 +262,13 @@ async fn public_refs_handoff_ttl_filtering_and_security_guards() {
                     "expires_at_ms": expired_exp
                 }
             ],
-            "message": {
+            "messages": [{
                 "message_id": "a1",
                 "turn_id": "t1",
-                "ordinal": 1,
                 "role": "assistant",
                 "content": "为您找到 NAS 中的《爱乐之城》（4K版）。",
                 "lang": "zh-Hans"
-            }
+            }]
         })),
     )
     .await;
@@ -287,14 +283,13 @@ async fn public_refs_handoff_ttl_filtering_and_security_guards() {
             "thread_id": "th-refs",
             "manage_memory": false,
             "public_refs": [{"ref_id": "different_ref", "kind": "nas_video"}],
-            "message": {
+            "messages": [{
                 "message_id": "a1",
                 "turn_id": "t1",
-                "ordinal": 1,
                 "role": "assistant",
                 "content": "为您找到 NAS 中的《爱乐之城》（4K版）。",
                 "lang": "zh-Hans"
-            }
+            }]
         })),
     )
     .await;
@@ -353,14 +348,13 @@ async fn public_refs_handoff_ttl_filtering_and_security_guards() {
         &dev_hdr,
         Some(json!({
             "thread_id": "th-spk",
-            "message": {
+            "messages": [{
                 "message_id": "du1",
                 "turn_id": "dt1",
-                "ordinal": 0,
                 "role": "user",
                 "content": "查一下客厅监控",
                 "lang": "zh-Hans"
-            }
+            }]
         })),
     )
     .await;
@@ -374,14 +368,13 @@ async fn public_refs_handoff_ttl_filtering_and_security_guards() {
         Some(json!({
             "thread_id": "th-spk",
             "public_refs": [{"ref_id": "p_1", "kind": "doc", "scope": "user_private"}],
-            "message": {
+            "messages": [{
                 "message_id": "da1-bad",
                 "turn_id": "dt1",
-                "ordinal": 1,
                 "role": "assistant",
                 "content": "禁止",
                 "lang": "zh-Hans"
-            }
+            }]
         })),
     )
     .await;

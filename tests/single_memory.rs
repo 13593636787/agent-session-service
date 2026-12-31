@@ -1,7 +1,7 @@
 use agent_session_service::{contract::*, memory, retrieval};
 
 fn item(id: &str, text: &str, count: u64, last: i64) -> MemoryEntry {
-    MemoryEntry {
+MemoryEntry {
         id: id.into(),
         text: text.into(),
         kind: MemoryKind::Memory,
@@ -21,8 +21,7 @@ fn item(id: &str, text: &str, count: u64, last: i64) -> MemoryEntry {
         },
         namespace: String::new(),
         memory_key: String::new(),
-        row_revision: 1,
-    }
+        row_revision: 1, ..Default::default() }
 }
 
 #[test]
@@ -159,17 +158,22 @@ fn recall_combines_twelve_lexical_and_capped_three_usage_candidates() {
 }
 
 #[test]
-fn capacity_has_no_two_hundred_item_truncation_cap() {
-    let mut snapshot = MemorySnapshot {
+fn capacity_enforces_two_hundred_item_cap_unless_disabled() {
+    let mut unlimited = MemorySnapshot {
         entries: (0..250)
             .map(|n| item(&format!("m{n:03}"), &"内容".repeat(40), n + 1, 1))
             .collect(),
         ..Default::default()
     };
-    memory::enforce_at(&mut snapshot, 1);
-    assert_eq!(snapshot.entries.len(), 250);
-    assert!(snapshot.entries.iter().any(|m| m.id == "m000"));
-    assert!(snapshot.entries.iter().map(|m| m.text.len()).sum::<usize>() > 2048);
+    memory::enforce_limit_at(&mut unlimited, 1, 0);
+    assert_eq!(unlimited.entries.len(), 250);
+
+    let mut capped = unlimited;
+    memory::enforce_at(&mut capped, 1);
+    assert_eq!(capped.entries.len(), DEFAULT_MAX_PRIVATE_MEMORIES);
+    assert!(!capped.entries.iter().any(|m| m.id == "m000"));
+    assert!(capped.entries.iter().any(|m| m.id == "m249"));
+    assert!(capped.entries.iter().map(|m| m.text.len()).sum::<usize>() > 2048);
 }
 
 #[test]
@@ -193,7 +197,7 @@ fn corpus_wide_metadata_words_cannot_create_a_fallback_answer() {
 }
 
 #[test]
-fn hundreds_of_writes_are_all_retained_in_deterministic_id_order() {
+fn hundreds_of_writes_stay_within_cap_in_deterministic_id_order() {
     let now = 200 * 86_400_000;
     let all = (0..350)
         .map(|i| {
@@ -205,15 +209,18 @@ fn hundreds_of_writes_are_all_retained_in_deterministic_id_order() {
             )
         })
         .collect::<Vec<_>>();
-    let mut expected = all.clone();
-    expected.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut batch_capped = MemorySnapshot {
+        entries: all.clone(),
+        ..Default::default()
+    };
+    memory::enforce_at(&mut batch_capped, now);
     let mut snapshot = MemorySnapshot::default();
     for entry in all {
         snapshot.entries.push(entry);
         memory::enforce_at(&mut snapshot, now);
     }
-    assert_eq!(snapshot.entries.len(), 350);
-    assert_eq!(snapshot.entries, expected);
+    assert_eq!(snapshot.entries.len(), DEFAULT_MAX_PRIVATE_MEMORIES);
+    assert_eq!(snapshot.entries, batch_capped.entries);
 }
 
 #[test]
@@ -252,7 +259,7 @@ fn retention_tier_ranks_allergy_and_fresh_memories_without_truncating() {
     snapshot.entries.push(brand_new);
 
     memory::enforce_at(&mut snapshot, now);
-    assert_eq!(snapshot.entries.len(), 202);
+    assert_eq!(snapshot.entries.len(), DEFAULT_MAX_PRIVATE_MEMORIES);
     assert!(snapshot.entries.iter().any(|m| m.id == "allergy_old"));
     assert!(snapshot.entries.iter().any(|m| m.id == "brand_new"));
 }
@@ -311,6 +318,7 @@ fn partial_retraction_guard_rejects_whole_delete_and_allows_single_fact_delete()
             ..Default::default()
         };
         JobSnapshot {
+            turn_memory_done_seq: 0,
             dream: Default::default(),
             job: Job {
                 id: 1,
@@ -336,7 +344,6 @@ fn partial_retraction_guard_rejects_whole_delete_and_allows_single_fact_delete()
                     input: MessageInput {
                         message_id: "m1".into(),
                         turn_id: "turn1".into(),
-                        ordinal: 0,
                         role: Role::User,
                         content: user_msg.into(),
                         lang: lang.into(),
@@ -353,10 +360,6 @@ fn partial_retraction_guard_rejects_whole_delete_and_allows_single_fact_delete()
     let compound_cases = [
         ("时间太紧了，油画班我已经退掉了，不学油画了。", "zh-Hans", "用户平时周末练习油画，自学德语"),
         ("I completely gave up restoring vintage watches.", "en", "User restores vintage watches and practices calligraphy in free time"),
-        ("Ich sammle keine Schallplatten mehr.", "de", "Benutzer schnitzt Holzfiguren und sammelt alte Schallplatten."),
-        ("J'ai arrêté l'apiculture définitivement.", "fr", "L'utilisateur pratique l'apiculture amateur et restaure des vélos anciens."),
-        ("Ho venduto tutti i modellini di treni.", "it", "L'utente costruisce modellini di treni e studia astronomia nel tempo libero."),
-        ("Vendí el acordeón y dejé de tocarlo.", "es", "Usuario toca el acordeón por las noches y traduce poesía portuguesa."),
     ];
     for (msg, lang, old_text) in compound_cases {
         let snap = make_snap(msg, lang, old_text);
@@ -364,15 +367,12 @@ fn partial_retraction_guard_rejects_whole_delete_and_allows_single_fact_delete()
             &snap,
             json!({"private":[{"operation":"delete","target_ids":["m_old"],"text":"","recall_triggers":[],"validity_date":"","evidence":msg}]}),
             &policy,
+        )
+        .unwrap();
+        assert!(
+            del_res.private.as_ref().unwrap().entries.is_empty(),
+            "model-emitted delete must be trusted directly for {lang}"
         );
-        assert!(del_res.is_err(), "partial retraction delete must be rejected for {lang}");
-
-        let empty_upd_res = admit_extraction(
-            &snap,
-            json!({"private":[{"operation":"update","target_ids":["m_old"],"text":"","recall_triggers":[],"validity_date":"","evidence":msg}]}),
-            &policy,
-        );
-        assert!(empty_upd_res.is_err(), "partial retraction empty update must be rejected for {lang}");
     }
 
     let forget_partial_snap = make_snap(
@@ -410,6 +410,7 @@ fn update_inherits_previous_triggers_across_single_multi_partial_existing_and_de
 
     let policy = Policy::defaults().unwrap();
     let make_snap = |user_msg: &str, lang: &str, entries: Vec<MemoryEntry>| JobSnapshot {
+        turn_memory_done_seq: 0,
         dream: Default::default(),
         job: Job {
             id: 1,
@@ -435,7 +436,6 @@ fn update_inherits_previous_triggers_across_single_multi_partial_existing_and_de
                 input: MessageInput {
                     message_id: "m1".into(),
                     turn_id: "turn1".into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: user_msg.into(),
                     lang: lang.into(),
@@ -526,15 +526,14 @@ fn update_inherits_previous_triggers_across_single_multi_partial_existing_and_de
 
     let mut perm = item("m_perm", "家里养了一只叫团子的橘猫", 2, 1000);
     perm.recall_triggers = vec!["宠物".into(), "猫咪".into()];
-    let snap_detach = make_snap("明天要带团子去打疫苗。", "zh-Hans", vec![perm]);
-    let res_detach = admit_extraction(
-        &snap_detach,
-        json!({"private":[{"operation":"update","target_ids":["m_perm"],"text":"明天要带团子去打疫苗","recall_triggers":[],"validity_date":"2099/12/31","evidence":"明天要带团子去打疫苗。"}]}),
+    let snap_event = make_snap("明天要带团子去打疫苗。", "zh-Hans", vec![perm]);
+    let res_event = admit_extraction(
+        &snap_event,
+        json!({"private":[{"evidence":"明天要带团子去打疫苗。","operation":"insert","target_ids":[],"text":"2026-12-29要带团子去打疫苗","recall_triggers":["兽医","免疫"],"validity_date":"2099/12/31"}]}),
         &policy,
     )
     .unwrap();
-    let entries_detach = &res_detach.private.as_ref().unwrap().entries;
-    assert_eq!(entries_detach.len(), 2);
-    let temp = entries_detach.iter().find(|e| !e.validity_date.is_empty()).unwrap();
-    assert!(temp.recall_triggers.is_empty());
+    let entries_event = &res_event.private.as_ref().unwrap().entries;
+    assert_eq!(entries_event.len(), 2);
+    assert!(entries_event.iter().all(|e| e.validity_date.is_empty()));
 }

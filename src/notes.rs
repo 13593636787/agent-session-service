@@ -417,13 +417,12 @@ async fn compress(
     Ok(after)
 }
 
-pub async fn summarize_with_budget_and_langfuse(
+pub async fn summarize_with_budget(
     model: &dyn Model,
     policy_rules: &Policy,
     state: &JobSnapshot,
     deadline: Instant,
     summary_max_bytes: usize,
-    langfuse: &crate::langfuse::LangfuseClient,
 ) -> Result<MaintenanceUpdate> {
     let budget = SummaryBudget::from_max_bytes(summary_max_bytes);
     let mut doc = import_legacy(state);
@@ -432,65 +431,11 @@ pub async fn summarize_with_budget_and_langfuse(
         doc.lang = lang.to_owned();
     }
     let before_bytes = render(&doc).len();
-    let mut compressed = false;
-    let mut after_compress_bytes = before_bytes;
     if before_bytes > budget.max_bytes {
-        let comp_start = chrono::Utc::now();
         let comp_res = compress(model, &doc, lang, state.job.attempts, &budget, deadline).await;
-        let comp_end = chrono::Utc::now();
-        if let Some(ctx) = crate::langfuse::current_trace() {
-            if ctx.sampled && langfuse.is_enabled() {
-                let (level, status_message, out_bytes, status) = match &comp_res {
-                    Ok(next) => {
-                        let b = render(next).len();
-                        ("DEFAULT", None, Some(b), "ok")
-                    }
-                    Err(e) => ("ERROR", Some(e.to_string()), None, "error"),
-                };
-                langfuse.record_span(crate::langfuse::SpanRecord {
-                    id: None,
-                    trace_id: ctx.trace_id,
-                    parent_observation_id: ctx.parent_observation_id,
-                    name: "notes.compress".into(),
-                    start_time: comp_start,
-                    end_time: comp_end,
-                    input: Some(json!({"before_bytes": before_bytes, "max_bytes": budget.max_bytes, "lang": lang, "attempt": state.job.attempts})),
-                    output: Some(json!({"after_bytes": out_bytes, "status": status})),
-                    metadata: json!({"module": "notes", "before_bytes": before_bytes, "after_bytes": out_bytes, "max_bytes": budget.max_bytes}),
-                    level,
-                    status_message,
-                });
-            }
-        }
         doc = comp_res?;
-        compressed = true;
-        after_compress_bytes = render(&doc).len();
     }
-    let refine_start = chrono::Utc::now();
     let refine_res = refine(model, policy_rules, state, deadline).await;
-    let refine_end = chrono::Utc::now();
-    if let Some(ctx) = crate::langfuse::current_trace() {
-        if ctx.sampled && langfuse.is_enabled() {
-            let (level, status_message, has_value, refined_len) = match &refine_res {
-                Ok(Some(item)) => ("DEFAULT", None, true, item.text.len()),
-                Ok(None) => ("DEFAULT", Some("no_value_or_filtered".into()), false, 0),
-                Err(e) => ("ERROR", Some(e.to_string()), false, 0),
-            };
-            langfuse.record_span(crate::langfuse::SpanRecord {
-                id: None,
-                trace_id: ctx.trace_id,
-                parent_observation_id: ctx.parent_observation_id,
-                name: "notes.refine".into(),
-                start_time: refine_start,
-                end_time: refine_end,
-                input: Some(json!({"turn_id": state.turn.turn_id, "lang": lang, "message_count": state.turn.messages.len()})),
-                output: Some(json!({"has_value": has_value, "refined_bytes": refined_len})),
-                metadata: json!({"module": "notes", "compressed": compressed, "before_bytes": before_bytes, "after_compress_bytes": after_compress_bytes, "max_bytes": budget.max_bytes}),
-                level,
-                status_message,
-            });
-        }
-    }
     if let Some(item) = refine_res? {
         if let Some(existing) = doc
             .refined

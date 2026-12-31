@@ -1,55 +1,62 @@
-# agent-session-service 单层记忆功能规格
+# agent-session-service 单层记忆功能规格（Schema v21）
 
-当前合同为单层 memory / 多语言融合架构（中/英/德/意/法/西 6 语）。接口统一使用 `/v1/` 路由；私有状态结构仅维护单层 `memory`，不再保留旧版 `profile/active/outdated`。
+当前合同为单层 `private_memories`（默认单用户分区上限 `200` 条对话记忆 + 6 级零模型确定性保留过滤，显式 `.md` KV 豁免且支持 `max_private_memories = 0` 万级无上限 FTS5 索引模式）+ 6 类结构化 `shared_memories` 多语言融合架构（中/英/德/意/法/西 6 语）。接口统一使用 `/v1/` 路由；完整对齐 A36/A37 融合方案标准 `OpenID + threadId` 统一会话、语音设备会话长期记忆只读门控与删会话四层单点级联清理。
 
 ## 1. 身份与存储
 
-- UDS peer UID、固定 `agent_id`、可信用户与 home 身份构成访问边界。
+- UDS peer UID、固定 `agent_id`、三档主体安全头（`verified` / `unverified_voice` / `device_public`）与 home 身份构成硬访问边界。
 - 上下文按 `owner/home/thread` 隔离，私有上下文额外按 `agent` 隔离。
-- 公共记忆按 `owner/home` 隔离；私有 memory 按 `owner/home/agent` 隔离，跨 thread 复用。
-- 删除 thread 不删除任何持久记忆。清空记忆使旧提取和 Dream 失效，不能通过旧任务恢复。
+- 公共记忆按家庭级（`device_aliases`、`clarification_defaults`）与用户级（其余 4 类）双作用域隔离；私有记忆按 `owner/home/agent` 隔离，跨 thread 复用。
+- **语音设备会话长期记忆只读门控**：当请求携带 `x-session-source: voice|audio|speaker` 或目标线程 `thread_type IN ('voice','audio')` 时，正常记录多轮上下文与脱敏 `public_refs` 接力句柄并开放公共/私有长期记忆只读召回，但强制关闭该会话的自动长期记忆提取（`manage_memory = 0` 且不入队 `memory` 任务，`autoDream` 自动跳过）并拒绝显式 `PUT/DELETE /v1/memory/{public,private}`（返回 `403`），防止访客或环境音污染家庭拓扑与宿主长期偏好。
+- 删除 thread 单点级联清理该线程下公开消息、认知轮次、滚动摘要、各 Agent 绑定该线程的 `agent_private_entries` 私有轨迹及在途任务（同时写入 `thread_deletions` 增量墓碑），不删除任何持久长期记忆；清空记忆推进作用域屏障使在途旧提取和 Dream 失效，不能通过旧任务复活。
 
 ## 2. 写入与上下文
 
-- `role` 接受 `user`、`assistant`、`tool`；严格以 `turn_id`（非空、≤ 128 字节、无空白与控制字符，已移除 `final_message`）管理轮次边界，`ordinal` 可省略并由服务端单调分配。
-- 记忆提取仅针对 `user` 消息触发（`tool` 与 `assistant` 不触发记忆抽取）；`public_writer` 写入 `assistant` 时异步入队该完整轮次的公共笔记精炼。
-- 原话落盘、FTS5 词干索引与 `jobs` 入队在同一事务完成（`SAVEPOINT` 保护队列超额仅跳过入队或分区内淘汰，不回滚对话落盘）；仅真实记忆处理完成后标记 `user` 消息 `memory_extracted`。
-- 公共笔记先按需压缩旧笔记，再精炼当前轮，精炼追加上限 200 字节；现有笔记达到 4096 字节触发压缩。
-- `private/recent` 默认两完整轮，支持 `turn_count`；`private/search` 支持 6 语自然日期解析（默认按 NAS 本地时区）与支持多轮隐式指代补全的 `fts5_bm25_fallback` 降级，返回完整轮消息，默认 10 轮 / 4096 content 字节。
+- `POST /v1/messages` 统一且仅采用 `messages` 消息列表写入模式（`1..=64` 条单事务原子落库，单条消息亦传单元素数组；已移除 `message` 单条字段与 `ordinal` 字段）；`role` 接受 `user`、`assistant`、`tool`，严格以 `turn_id`（非空、≤ 128 字节、无空白与控制字符）管理轮次边界，轮次内消息顺序由输入顺序与单调自增 `seq` 唯一决定。
+- 记忆提取任务仅由 `user` 消息触发入队（`tool` 与 `assistant` 不单独入队提取任务，但同轮已落库的 `assistant` / 摘要化 `tool` 作为本轮只读事实辅助背景供 `extract_private` 消解指代与固化事实）；`public_writer` 写入 `assistant` 且 `summary_enabled = true` 时异步入队该完整轮次的公共笔记精炼。
+- 原话落盘、FTS5 词干索引与 `jobs` 入队在同一事务完成（`SAVEPOINT` 保护队列超额仅在分区内淘汰最旧待跑任务或跳过入队，绝不回滚对话落盘）；仅真实记忆处理完成后标记 `user` 消息 `memory_extracted`。
+- 公共笔记先按需压缩旧笔记（默认阈值 `4096` 字节，可配置 `1024..=65536`），再精炼当前轮（追加上限 200 字节）。
+- `private/recent` 默认返回最近两完整轮，支持 `turn_count`；`private/search` 支持 6 语自然历史日期（含单日时段/时刻）解析与支持多轮隐式指代补全的两阶段双通道 `fts5_bm25_fallback` 降级，默认 10 轮 / 4096 content 字节。
 
 ## 3. 公共记忆
 
-仅配置为 `public_writer=true` 的 Agent（标准架构下为 `master-agent`）维护面向设备/助手执行的六类偏好：设备别名、澄清默认、媒体偏好、音量、语言、回复偏好。严格区分“个人喜好”与“设备执行偏好”，按 `eligible_shared_upserts` + 多语言 BM25 按需送入存量参考项，配合 `device_aliases` 两层方向兜底与 `media_preferences` 按 `create_time` 极性消歧；公共召回不调用 LLM。
+全部 `verified` Agent 在 `POST /v1/messages`（`manage_memory = true`）上统一按 `home_id` 串行执行阶段 1 公共记忆前置过滤与提取（显式 `PUT/DELETE /v1/memory/public` 仍仅限 `public_writer = true`）。严格区分“个人日常喜好”与“家庭设备/助手执行偏好”，按 `eligible_shared_upserts` + 多语言 BM25 按需送入存量参考项，配合 `device_aliases` 两层方向兜底与 `media_preferences` 按 `create_time` 极性消歧；公共召回不调用 LLM。
 
-## 4. 私有 extract
+## 4. 私有 extract（单次高保真提取）
 
-- 唯一类型 `kind=memory`，每分区最多 200 条；程序准入硬上限 <= 512 UTF-8 字节（旧迁移文本原样保留），并在 `extract_private` 的 `limits.memory_text_bytes` 与 V2 提示词中软引导单条 <= 200 UTF-8 字节（超 200B 且 ≤ 512B 不截断、不拒收）。
-- 提取前自动过滤过期记忆；活跃条目 `> 40` 时按三路独立上限筛选送入模型：**6 语 BM25F Top 30 + 最近更新（Recent）Top 5 + 平滑衰减 Score Top 5（合计 ≤ 40 条）**，未选条目在提交阶段完整保留。
-- extract 同时提炼、新增、更新、删除（`update` + 空 `text` 自动归一为 `delete`，无 `target_ids` 的非空 `update` 自动转为 `insert`）；带 `validity_date` 的一次性事件不会覆盖永久记忆。
-- 每条有效 memory 可带最多 8 个、总计最多 512 字节的 `recall_triggers`；程序负责去重、剔除正文已有词、过滤控制字符并截断，不维护泛词黑名单。
-- 成功路径一次 extract 模型调用；没有独立 conflict/verify/profile 角色。用户显式新增/更新同步刷新 `usage.last_confirmed_at_ms`。
-- 程序验证 ID、容量、凭据、否定遗忘保护与原子性；格式/局部校验失败走三层容错后处理与精准结构化升温重试（上限 3 次，耗尽安全跳过，不维护死信队列）。
+- 唯一类型 `kind = memory`，单分区 `(owner_id, home_id, agent_id)` 默认上限 `[maintenance].max_private_memories = 200` 条非 KV 对话记忆（`0` 表示不限条数）；程序准入硬上限 `<= 512` UTF-8 字节（显式 API `PUT /v1/memory/private` 支持 `<= 16 KiB` 纯文本），并在 `extract_private` 的 `limits.memory_text_bytes` 与 V2 提示词中软引导单条 `<= 320` UTF-8 字节。
+- 按 `[model].max_context_tokens` 自适应三档筛选参考候选（`<= 4096` 时 `BM25F Top 10 + Recent Top 2 + Score Top 2 = 14 条`；`<= 8192` 时 `16 + 3 + 3 = 22 条`；更大窗口 `24 + 4 + 4 = 32 条`）；当分区记忆规模庞大时先经 SQLite FTS5 `private_memories_fts` Top-128 索引粗筛避免全表扫描，未选中记忆在提交阶段 100% 完整保留。
+- V2 提示词强制要求先填写原文 `evidence` 证据锚点、再落盘 `text` 正文，结合会话时间戳将相对时间固化为绝对日历日期（写入 `event_start_ymd` / `event_end_ymd`，自动剥离 `YYYY-XX-XX` 等伪占位符；`extract_private` 已彻底移除 `validity_date` 抽取逻辑）。
+- 支持同轮多原子事实拆分提取（单次最多 16 操作）；`update` + 空 `text` 仅在明确否定/撤销语义下降级为 `delete`，复合记忆局部撤回由 `partial_retraction_guard` 强制拦截误删并引导精准 `update`；显式 KV（`.md`）条目在 `extract_private` 中只读参考、严禁覆写或删除。
+- 每条有效 memory 可携带最多 **10 个**（总计 `<= 512` 字节）双维 `recall_triggers`（兼顾同义口语词与零词面场景/上位品类检索锚点）；成功路径仅需 **1 次** `extract_private_memory` 模型调用。
 
 ## 5. autoDream
 
-- 双重门控：仅当 `dream_enabled=true`、距上次 Dream `>= 24h`（首次除外）且自上次 Dream 后变更 `>= 5` 条时才入队独立任务。与 extract 同分区互斥；提取优先，待执行 Dream 合并。
-- 背景为游标后公共与本 agent 私有对话（分页 64 条 / 32 KiB），先经前置过滤仅保留有效 `user` 原话（剔除 `assistant`、寒暄、纯控家与凭据）。
-- 过滤过期记忆后，按 **变更种子（≤ 10 条）+ BM25F 补齐至 ≤ 25 条 + 确定性冷记忆轮巡 Top 5（缺触发词优先，其次最久未审 `last_reviewed_at_ms`），总计 ≤ 30 条且累计估算 ≤ 1500 tokens（先到为准）** 送入模型，对话按 `550 tokens` 预算截取，输出 `triggers`、`merges`、`deletes`；发生子集筛选的末页提交时回写送审条目的 `last_reviewed_at_ms`（不修改 `access_count`/`last_accessed_at_ms`）。所有模型调用统一受 `[model].max_context_tokens`（默认 `4096`）总上下限约束，并支持 HTTP 500/400 Token 超限自动裁剪重试（至多 2 轮）。
-- 任一源为永久记忆则合并结果保持永久 `""`；多次合并拼接 `evidence` 按 UTF-8 上限截断；终次重试允许安全局部抢救（Salvage）合法项；游标重置前执行快照变更校验，防止跳过并发新增的积压对话。
-- 合并复制最高 score 源条目的整组访问次数和时间；无访问递增或年龄归零。Dream 失败不推进游标、不重置门，也不回滚之前 extract。
+- 双重门控：仅当 `dream_enabled = true`、距上次 Dream `>= 24h`（首次除外）且自上次 Dream 后变更 `>= 5` 条时才入队独立任务；与同分区 extract 互斥且提取优先。
+- 背景为游标后 `manage_memory = 1` 的公共与本 Agent 私有有效 `user` 原话（正向 450-token 预算分页，不跳过未审对话）；按 **变更种子（≤ 10）+ BM25F 补齐至 ≤ 25 + 冷记忆轮巡 Top 5（总计 ≤ 30 条且 ≤ 1300 tokens）** 送入模型，输出 `triggers`、`merges`、`deletes`。
+- **显式 KV（`.md`）记忆只扩触发词不改正文**：`autoDream` 自动跳过指向显式 KV 条目的 `deletes` 与 `merges`，仅允许为其扩写 `recall_triggers`（保持正文与 `row_revision` 不变）。
+- 基础设施临时故障耗尽重试后保游标按 60s 退避重排；终次语义重试支持安全局部抢救（Salvage，严防已删条目复活）。
 
-## 6. 统计与容量
+## 6. 统计与无限容量索引
 
-平滑衰减公式移除 60 天硬冻结地板：`CAP = 2.0`、`SCALE = 6.0`、`HALF_LIFE = 45d`、`BASELINE = 0.10`，最近活跃时间取 `created_at_ms`/`updated_at_ms`/`last_accessed_at_ms`/`last_recalled_at_ms`/`last_confirmed_at_ms` 最大值，并提供固定尺度归一化热度 $U_i \in [0, 1]$。新条目 `access_count = 1`；仅正常模型路径命中召回才递增 `access_count` 并刷新访问时间，**降级召回仅递增审计 `recall_count`**；修改、合并与 Dream 轮巡不虚增热度。超 200 条按 4 层 `compare_for_retention` 淘汰：过期/非法日期最先淘汰 → 受保护持久安全/过敏/医疗/重要日程事实 → 7 天新写入/刚确认冷静期 → 其余普通条目按平滑 `score` 及确定性次序淘汰。
+- 平滑半衰期衰减公式：`CAP = 2.0`、`SCALE = 6.0`、`HALF_LIFE = 45d`、`BASELINE = 0.10`，提供固定尺度归一化热度 $U_i \in [0, 1]$。
+- 仅正常有模型路径命中召回递增 `access_count` 并刷新访问时间，**降级召回仅递增审计 `recall_count`**，经内存 `TouchBuffer` 批量异步 CAS 落盘。
+- **单用户分区 200 条默认上限与零 LLM 6 级淘汰过滤**：当单分区非 KV 私有记忆超过 `max_private_memories`（默认 `200`，保持在 `<= 256` 全量内存 BM25F 甜点区内）时，在写事务内按确定性 6 级优先级淘汰（显式 KV 永久豁免 → 先清理已过期 `validity_date` → 优先淘汰 Tier 0 超 45 天未复访一次性历史事件与未访问助手套话 → Tier 1 久远未用琐事 → 保护 Tier 2 常态偏好/家庭/设备规格与复访事实 → Tier 3 7 天新近及未来日程 → Tier 4 过敏/忌口/医疗/生日安全事实）；设 `max_private_memories = 0` 时底层依靠 `private_memories_fts` 倒排索引仍可保证万级记忆规模下读写与粗召 `< 5ms`。
 
 ## 7. 召回
 
-6 语 fielded BM25F 将 `text` 与 `recall_triggers` 作为两个独立长度归一化字段（等效词频权重 `text = 0.75`、`recall_triggers = 0.45`，二者非概率分配无需和为 1，锁死正文 `0.75` 保证正文精确命中压倒触发词且不漂移下游阈值；词频饱和系数 `k1 = 1.2`；长度惩罚 `b_text = 0.75` 强抑制长正文、`b_triggers = 0.25` 轻惩罚富触发词），并在私有记忆召回入口执行 6 语口语追问虚词清洗。私有召回先读最近 3 轮私有对话，再执行三路粗召：**当前 Query BM25F Top 12 + 近 1–2 轮用户上下文 BM25F Top 4 + 独立封顶平滑 `score` Top 3**（大库 `> 19` 严格封顶防 0 命中热噪灌入，小库 `<= 19` 保留全量排序）；送交 LLM 挑选 0–5 条。
+- 6 语四字段独立长度归一化 Fielded BM25F 综合 `text`（`w = 0.75, b = 0.75`）、`memory_key`（`w = 0.60, b = 0.25`）、`date`（`w = 0.40, b = 0.15`）与 `recall_triggers`（`w = 0.45, b = 0.25`）（`k1 = 1.2`，超长 `.md` 启用截尾均值防稀释，高频主体词施加 $\alpha(\rho)$ 平滑阻尼与 $\text{tf} \le 1$ 饱和封顶），入口统一执行 6 语口语追问虚词清洗及语料验证复合词/亲属词/句中专名昵称扩展。
+- 有模型路径先加载最近 3 轮私有对话，执行三路粗召（Query BM25F Top 12 + 近 1–2 轮上下文 BM25F Top 4 + 独立封顶热度 Top 3）送 LLM 选 0–5 条（默认超时 `4000ms`，`timeout_ms <= 0` 直走降级）。
+- 降级路径（`< 5ms`）采用有界乘法弱加成 $H_i = B_{\text{eff}}(i) \cdot (1 + 0.12 \cdot U_i)$ 并协同覆盖 6 大纯 BM25F 易损场景：
+  - **连续对话隐式指代 A/B 路由**：尺度无关 $\text{IDF}_{\max}(N)$ 归一化下 A 分支底线 `0.18`、B 分支隐式指代上文底线 `0.22`，独立未命中查询直接返回空集零泄漏；
+  - **零词面重合召回**：写入期双维 `10` 触发词 + `b_triggers = 0.25` 轻长度惩罚 + 查询期语料验证复合词拆分、亲属同义词与唯一前缀专名昵称同义扩展；
+  - **时序推理召回**：写入期 `resolved_dates` 绝对日期固化与异日期情节事件 `update -> insert` 防覆写 + 双端无裸数字复合日期词元合成 + 析取时序/对比双子查询均衡交错选入；
+  - **受控残差二跳桥接**：仅当 Top-1 强锚定（`norm_score >= 0.45`）且存在未覆盖显著查询残差 $U_{\text{res}} \neq \emptyset$ 时抽取窄带专名桥接实体，强制要求 `hits_bridge && hits_residual` 双命中（`norm_score >= 0.55`）补充至多 2 条，单跳问题零误触发；
+  - **多槽位自适应截断与互补救援**：小库（`bank_size < 16`）保持默认 Top 3 与 `0.45` 紧凑截断；中大型库（`bank_size >= 16` / `>= 40`）或枚举/对比查询自动扩槽至 `10` / `12` 条，启用 `0.24` 多槽位放宽与 `0.22` 未覆盖显著词互补救援；
+  - **6 语开放式推荐常态偏好画像补充**：命中开放式推荐/建议意图（排除“上次推荐了什么”历史回查）且主槽位未满时，自动从通过净度过滤的无日期显式禁忌/过敏/偏好画像中按 `(tier, score)` 补齐至多 4 个剩余槽位。
 
-模型默认超时 `4000ms`（可配置 `[recall].private_memory_timeout_ms`，支持单次请求 `timeout_ms` 覆盖，`<= 0` 直接跳过模型走降级）。超时、熔断器打开（连续 3 次超时/不可用触发，初始冷却 20s 指数退避，10ms 内快速降级）、模型失败或并发 revision 变更时，回退至有界乘法弱加成 $H_i = B_{\text{eff}}(i) \cdot (1 + 0.12 \cdot U_i)$ + 尺度无关 $\text{IDF}_{\max}(N)$ 条件上下文分支（**A 分支底线 `norm_cur >= 0.18`** 卡在全库高频泛词 `< 0.15` 与有效单触发词 `> 0.25` 之间判定当前句有效命中，未触发弱单 bigram 上文覆写时 Top 3；**B 分支上文底线 `norm_ctx >= 0.22`** 较 A 分支更严以抑制多轮口语上文弱碰瓷，仅在隐式指代场景启用并限 Top 2；无代词独立未命中直接返回空，话题切换零泄漏），之后统一执行冲突消歧 `disambiguate`，并在 Langfuse 完整记录 6 语虚词命中、BM25F 参数与全部边界判定参数。响应必须暴露降级状态、原因与统计写回状态。
+## 8. 统一四层评测与验收标准
 
-## 8. 验收
+默认离线测试（`cargo test --locked -- --test-threads=4`、`module_gate_eval`、`test_prompt_contracts.py`）零模型依赖，覆盖身份隔离、单事务写入、万级 FTS5 扩容、6 语分词词干与日期解析、JSON/语义三层自愈、显式 `.md` KV 保护、A/B 条件上下文路由、多槽位自适应召回与前后台分片熔断器。全链路端到端快速/全量与第三方记忆框架（`mem0`）对比评测统一归口于 [`evaluation/`](evaluation/README.md) 四层目录执行。
 
-默认离线测试不得访问模型，覆盖身份隔离、单事务写入、6 语分词词干、JSON/语义自愈、4 层容量淘汰、三路候选、乘法降级、隐式指代上下文补全、降级热度隔离与熔断器。真实端侧 `Qwen3.5-4B` 与可选 Langfuse 全链路评测通过 `scripts/langfuse_eval.py` 批量运行并执行零退化门禁。
-
-详细架构见 [DESIGN.md](DESIGN.md)，接口契约见 [AGENT_SESSION_SERVICE_API.md](AGENT_SESSION_SERVICE_API.md)，全模块实测报告见 [AGENT_SESSION_SERVICE_TEST.md](AGENT_SESSION_SERVICE_TEST.md)。
+详细架构见 [DESIGN.md](DESIGN.md)，接口契约见 [AGENT_SESSION_SERVICE_API.md](AGENT_SESSION_SERVICE_API.md)，实测报告见 [AGENT_SESSION_SERVICE_TEST.md](AGENT_SESSION_SERVICE_TEST.md)。

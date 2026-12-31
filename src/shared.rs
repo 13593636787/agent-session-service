@@ -169,8 +169,6 @@ pub enum Operation {
 }
 
 struct PublicRulePack {
-    deny: Option<Regex>,
-    negated_hypothesis: Option<Regex>,
     temporary: Option<Regex>,
     forget: Option<Regex>,
     negated_forget: Option<Regex>,
@@ -203,18 +201,12 @@ fn parse_optional_pack(mut values: BTreeMap<String, String>) -> Result<(PublicRu
             None => Ok(None),
         }
     };
-    let deny = take_opt("disallowed_context")?;
-    let negated_hypothesis = take_opt("negated_hypothesis")?;
     let temporary = take_opt("temporary_context")?;
     let forget = take_opt("forget_intent")?;
     let negated_forget = take_opt("negated_forget_intent")?;
     let retraction = take_opt("retraction_intent")?;
-    let _ = take_opt("correction_intent")?;
-    let _ = take_opt("public_forget_subject")?;
     let credentials = take_opt("credential_terms")?;
     let clauses = take_opt("clause_boundaries")?;
-    let _ = take_opt("private_fact_boundaries")?;
-    let _ = take_opt("negated_relation")?;
     let media_negative = take_opt("negative_preference")?;
 
     let mut deletion_subjects = BTreeMap::new();
@@ -266,8 +258,6 @@ fn parse_optional_pack(mut values: BTreeMap<String, String>) -> Result<(PublicRu
     }
     Ok((
         PublicRulePack {
-            deny,
-            negated_hypothesis,
             temporary,
             forget,
             negated_forget,
@@ -292,23 +282,27 @@ impl Policy {
     pub fn parse(text: &str) -> Result<Self> {
         let mut values: BTreeMap<String, String> =
             toml::from_str(text).map_err(|_| Error::Invalid("memory_policy_invalid"))?;
+        for legacy in [
+            "disallowed_context",
+            "negated_hypothesis",
+            "correction_intent",
+            "public_forget_subject",
+            "private_fact_boundaries",
+            "negated_relation",
+        ] {
+            let _ = values.remove(legacy);
+        }
         let mut take = |name: &str| -> Result<Regex> {
             let value = values
                 .remove(name)
                 .ok_or(Error::Invalid("memory_policy_missing_field"))?;
             compile_bounded_regex(&value)
         };
-        let deny = take("disallowed_context")?;
-        let negated_hypothesis = take("negated_hypothesis")?;
         let temporary = take("temporary_context")?;
         let forget = take("forget_intent")?;
         let negated_forget = take("negated_forget_intent")?;
-        let _ = take("correction_intent")?;
-        let _ = take("public_forget_subject")?;
         let credentials = take("credential_terms")?;
         let clauses = take("clause_boundaries")?;
-        let _ = take("private_fact_boundaries")?;
-        let _ = take("negated_relation")?;
         let media_negative = take("negative_preference")?;
         let mut deletion_subjects = BTreeMap::new();
         for (category, field) in [
@@ -375,8 +369,6 @@ impl Policy {
         }
         Ok(Self {
             packs: vec![PublicRulePack {
-                deny: Some(deny),
-                negated_hypothesis: Some(negated_hypothesis),
                 temporary: Some(temporary),
                 forget: Some(forget),
                 negated_forget: Some(negated_forget),
@@ -425,28 +417,10 @@ impl Policy {
         Ok(Self { packs, clauses })
     }
 
-    fn is_denied(&self, text: &str) -> bool {
-        let cleaned = self.strip_negated_hypothesis(text);
-        self.packs
-            .iter()
-            .any(|p| p.deny.as_ref().is_some_and(|r| r.is_match(&cleaned)))
-    }
-    fn strip_negated_hypothesis(&self, text: &str) -> String {
-        let mut out = text.to_owned();
-        for p in &self.packs {
-            if let Some(r) = &p.negated_hypothesis {
-                if r.is_match(&out) {
-                    out = r.replace_all(&out, "").into_owned();
-                }
-            }
-        }
-        strip_zh_polite_request_tag(&out)
-    }
     fn is_temporary(&self, text: &str) -> bool {
         self.packs
             .iter()
             .any(|p| p.temporary.as_ref().is_some_and(|r| r.is_match(text)))
-            || crate::rsi::matches_extra_public_temporary(text)
     }
     fn matches_forget(&self, text: &str) -> bool {
         self.packs
@@ -475,12 +449,11 @@ impl Policy {
         self.packs
             .iter()
             .any(|p| p.eligible.get(category).is_some_and(|r| r.is_match(text)))
-            || crate::rsi::matches_extra_public_eligible(category, text)
     }
     fn has_domain(&self, category: &str) -> bool {
         self.packs.iter().any(|p| p.domains.contains_key(category))
     }
-    fn matches_domain(&self, category: &str, text: &str) -> bool {
+    pub(crate) fn matches_domain(&self, category: &str, text: &str) -> bool {
         self.packs
             .iter()
             .any(|p| p.domains.get(category).is_some_and(|r| r.is_match(text)))
@@ -519,33 +492,26 @@ impl Policy {
         let matching_sentences: Vec<&str> = user_messages
             .iter()
             .flat_map(|m| self.sentences_with_boundaries(m))
-            .filter(|sentence| {
-                sentence.contains(evidence)
-                    && !self.is_denied(sentence)
-                    && !self.is_temporary(sentence)
-            })
+            .filter(|sentence| sentence.contains(evidence) && !self.is_temporary(sentence))
             .collect();
         let evidence_sub_sentences: Vec<&str> = self
             .sentences_with_boundaries(evidence)
             .into_iter()
             .filter(|sub| {
-                !self.is_denied(sub)
-                    && !self.is_temporary(sub)
+                !self.is_temporary(sub)
                     && user_messages.iter().any(|m| {
-                        self.sentences_with_boundaries(m).into_iter().any(|s| {
-                            s.contains(sub) && !self.is_denied(s) && !self.is_temporary(s)
-                        })
+                        self.sentences_with_boundaries(m)
+                            .into_iter()
+                            .any(|s| s.contains(sub) && !self.is_temporary(s))
                     })
             })
             .collect();
         let has_blocked_sub_sentence = self
             .sentences_with_boundaries(evidence)
             .into_iter()
-            .any(|s| self.is_denied(s) || self.is_temporary(s));
+            .any(|s| self.is_temporary(s));
         let single_clean_evidence = !matching_sentences.is_empty()
-            || (!has_blocked_sub_sentence
-                && !self.is_denied(evidence)
-                && !self.is_temporary(evidence));
+            || (!has_blocked_sub_sentence && !self.is_temporary(evidence));
         let sub_satisfies = |s: &str| {
             let dom = !self.has_domain(&proposal.category)
                 || self.matches_domain(&proposal.category, s);
@@ -604,24 +570,36 @@ impl Policy {
                     if !message.contains(evidence) {
                         return false;
                     }
-                    (!self.is_denied(message) && !self.is_temporary(message))
+                    !self.is_temporary(message)
                         || self.clauses.split(message).any(|clause| {
-                            clause.contains(evidence)
-                                && !self.is_denied(clause)
-                                && !self.is_temporary(clause)
+                            clause.contains(evidence) && !self.is_temporary(clause)
                         })
                 }))
             && content_ok
     }
+
     pub fn contains_credentials(&self, text: &str) -> bool {
-        let candidate = if text.contains("密码锁") {
-            std::borrow::Cow::Owned(text.replace("密码锁", "智能锁"))
-        } else {
-            std::borrow::Cow::Borrowed(text)
-        };
+        const SAFE_NON_SECRETS: &[(&str, &str)] = &[
+            ("密码门锁", "智能门锁"),
+            ("密码锁", "智能锁"),
+            ("密码箱", "储物箱"),
+            ("密码盒", "储物盒"),
+            ("语音口令", "语音触发词"),
+            ("唤醒口令", "唤醒词"),
+            ("快捷口令", "快捷词"),
+            ("绕口令", "语言游戏"),
+        ];
+        let mut owned: Option<String> = None;
+        for &(pat, rep) in SAFE_NON_SECRETS {
+            let cur = owned.as_deref().unwrap_or(text);
+            if cur.contains(pat) {
+                owned = Some(cur.replace(pat, rep));
+            }
+        }
+        let candidate = owned.as_deref().unwrap_or(text);
         self.packs
             .iter()
-            .any(|p| p.credentials.as_ref().is_some_and(|r| r.is_match(&candidate)))
+            .any(|p| p.credentials.as_ref().is_some_and(|r| r.is_match(candidate)))
     }
 
     fn locale_value(&self, evidence: &str, value: &Value) -> bool {
@@ -632,6 +610,7 @@ impl Policy {
             .or_else(|| value["locale"].as_str());
         locale.is_some_and(|locale| self.matches_locale(locale, evidence)) || self.forgets(evidence)
     }
+
     pub fn eligible_upserts(&self, messages: &[&str]) -> Vec<&'static str> {
         if messages
             .iter()
@@ -646,12 +625,12 @@ impl Policy {
                     self.sentences_with_boundaries(message)
                         .into_iter()
                         .filter(|sentence| {
-                            !self.is_denied(sentence)
-                                && !(self.matches_negated_forget(sentence)
-                                    && !sentence.contains(['，', ',', '；', ';']))
+                            !(self.matches_negated_forget(sentence)
+                                && !sentence.contains(['，', ',', '；', ';']))
                         })
                         .any(|sentence| {
                             if !self.is_temporary(sentence)
+                                && !self.matches_negated_forget(sentence)
                                 && self.eligible_clause(sentence, category)
                             {
                                 return true;
@@ -672,10 +651,7 @@ impl Policy {
     }
 
     fn eligible_clause(&self, clause: &str, category: &str) -> bool {
-        if self.is_denied(clause)
-            || self.is_temporary(clause)
-            || self.matches_negated_forget(clause)
-        {
+        if self.is_temporary(clause) || self.matches_negated_forget(clause) {
             return false;
         }
         let has_cat_domain = !self.has_domain(category) || self.matches_domain(category, clause);
@@ -706,12 +682,13 @@ impl Policy {
         }
         ok
     }
+
     pub fn has_any_blocked_sentence(&self, text: &str) -> bool {
         let parts = self.sentences_with_boundaries(text);
         if parts.len() <= 1 {
-            return self.is_denied(text) || self.is_temporary(text);
+            return self.is_temporary(text);
         }
-        parts.iter().any(|s| self.is_denied(s) || self.is_temporary(s))
+        parts.iter().any(|s| self.is_temporary(s))
     }
 
     pub fn has_uncovered_private_clause(&self, text: &str) -> bool {
@@ -761,23 +738,25 @@ impl Policy {
         }
         let has_valid_sentence = matching.iter().any(|m| {
             self.sentences_with_boundaries(m).into_iter().any(|s| {
-                !self.is_denied(s)
-                    && !self.is_temporary(s)
+                !self.is_temporary(s)
                     && (s.contains(evidence)
                         || self
                             .sentences_with_boundaries(evidence)
                             .into_iter()
-                            .any(|sub| !self.is_denied(sub) && !self.is_temporary(sub) && s.contains(sub)))
+                            .any(|sub| !self.is_temporary(sub) && s.contains(sub)))
             })
         });
-        !has_valid_sentence && matching.iter().all(|m| self.is_denied(m) || self.is_temporary(m))
+        !has_valid_sentence && matching.iter().all(|m| self.is_temporary(m))
     }
+
     pub fn forgets(&self, evidence: &str) -> bool {
         self.matches_forget(evidence) && !self.matches_negated_forget(evidence)
     }
+
     pub fn negates_forget(&self, text: &str) -> bool {
         self.matches_negated_forget(text)
     }
+
     fn sentences_with_boundaries<'a>(&self, message: &'a str) -> Vec<&'a str> {
         let mut punctuated = Vec::new();
         let mut start = 0;
@@ -810,6 +789,7 @@ impl Policy {
         }
         out
     }
+
     fn clauses_with_boundaries<'a>(&self, message: &'a str) -> Vec<&'a str> {
         let mut out = Vec::new();
         let mut start = 0;
@@ -826,68 +806,36 @@ impl Policy {
         }
         out
     }
-    pub fn user_has_explicit_negation_or_retraction(&self, messages: &[&str]) -> bool {
-        if !self.user_allows_delete(messages) {
+
+    pub fn user_allows_delete(&self, messages: &[&str]) -> bool {
+        if messages.is_empty()
+            || messages.iter().any(|m| self.contains_credentials(m))
+        {
             return false;
         }
         messages.iter().any(|message| {
             self.sentences_with_boundaries(message)
                 .into_iter()
                 .any(|sentence| {
+                    if !self.matches_negated_forget(sentence)
+                        && !is_explicit_negated_delete(sentence)
+                    {
+                        return !self.is_temporary(sentence);
+                    }
                     self.clauses_with_boundaries(sentence)
                         .into_iter()
                         .any(|clause| {
-                            if self.matches_negated_forget(clause) || self.is_temporary(clause) {
-                                return false;
-                            }
-                            let cleaned = self.strip_negated_hypothesis(clause);
-                            let allowed_ctx =
-                                !self.is_denied(&cleaned) || is_polite_delete_request(clause);
-                            allowed_ctx
+                            !self.matches_negated_forget(clause)
+                                && !is_explicit_negated_delete(clause)
+                                && !self.is_temporary(clause)
                                 && (self.forgets(clause)
-                                    || is_polite_delete_request(clause)
-                                    || is_explicit_negation_or_retraction_clause(clause))
+                                    || self.matches_retraction(clause)
+                                    || is_polite_delete_request(clause))
                         })
                 })
         })
     }
-    pub fn user_allows_delete(&self, messages: &[&str]) -> bool {
-        if messages.is_empty()
-            || messages
-                .iter()
-                .any(|m| self.contains_credentials(m) || is_explicit_negated_delete(m))
-        {
-            return false;
-        }
-        let any_negated_forget = messages.iter().any(|m| self.matches_negated_forget(m));
-        messages.iter().any(|message| {
-            self.sentences_with_boundaries(message)
-                .into_iter()
-                .any(|sentence| {
-                    if any_negated_forget {
-                        self.clauses_with_boundaries(sentence)
-                            .into_iter()
-                            .any(|clause| {
-                                if self.matches_negated_forget(clause) || self.is_temporary(clause)
-                                {
-                                    return false;
-                                }
-                                let cleaned = self.strip_negated_hypothesis(clause);
-                                let allowed_ctx = !self.is_denied(&cleaned)
-                                    || is_polite_delete_request(clause);
-                                allowed_ctx
-                                    && (self.forgets(clause)
-                                        || self.matches_retraction(clause)
-                                        || is_polite_delete_request(clause))
-                            })
-                    } else {
-                        let cleaned = self.strip_negated_hypothesis(sentence);
-                        !self.is_temporary(sentence)
-                            && (!self.is_denied(&cleaned) || is_polite_delete_request(sentence))
-                    }
-                })
-        })
-    }
+
     pub fn forget_is_asserted(&self, evidence: &str, messages: &[&str]) -> bool {
         let evidence = evidence.trim();
         if evidence.is_empty()
@@ -902,7 +850,7 @@ impl Policy {
         if matching.is_empty()
             || matching
                 .iter()
-                .any(|message| self.contains_credentials(message) || is_explicit_negated_delete(message))
+                .any(|message| self.contains_credentials(message))
         {
             return false;
         }
@@ -911,14 +859,12 @@ impl Policy {
             self.sentences_with_boundaries(message)
                 .into_iter()
                 .any(|sentence| {
-                    let cleaned_sentence = self.strip_negated_hypothesis(sentence);
-                    if self.is_temporary(sentence)
-                        || (self.is_denied(&cleaned_sentence)
-                            && !is_polite_delete_request(sentence))
-                    {
+                    if self.is_temporary(sentence) {
                         return false;
                     }
-                    if !self.matches_negated_forget(sentence) {
+                    if !self.matches_negated_forget(sentence)
+                        && !is_explicit_negated_delete(sentence)
+                    {
                         return if whole_message {
                             self.forgets(sentence) || is_polite_delete_request(sentence)
                         } else {
@@ -927,24 +873,21 @@ impl Policy {
                     }
                     self.clauses_with_boundaries(sentence)
                         .into_iter()
-                        .any(|clause| {
+                         .any(|clause| {
                             let clause_matches = if whole_message {
                                 self.forgets(clause) || is_polite_delete_request(clause)
                             } else {
                                 clause.contains(evidence)
                             };
-                            if !clause_matches
-                                || self.matches_negated_forget(clause)
-                                || self.is_temporary(clause)
-                            {
-                                return false;
-                            }
-                            let cleaned_clause = self.strip_negated_hypothesis(clause);
-                            !self.is_denied(&cleaned_clause) || is_polite_delete_request(clause)
+                            clause_matches
+                                && !self.matches_negated_forget(clause)
+                                && !is_explicit_negated_delete(clause)
+                                && !self.is_temporary(clause)
                         })
                 })
         })
     }
+
     pub fn media_item_asserted_with_polarity(
         &self,
         key: &str,
@@ -989,40 +932,6 @@ impl Policy {
     }
 }
 
-fn is_explicit_negation_or_retraction_clause(text: &str) -> bool {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    static COMP_FR_IT_RE: OnceLock<Regex> = OnceLock::new();
-    static FR_IT_PLUS_RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| {
-        Regex::new(concat!(
-            r"(?i)",
-            r"(?:不再|不怎么|没再|没有再|不用再|不要再|别再|不打算|不准备|不再是|不是.{0,12}了|没(?:有)?在做|已经没(?:有)?(?:养|住|用|过敏|忌口|参加|上))",
-            r"|(?:不喜欢|不爱|不吃|不喝|不抽|不玩|不看|不听|不住|不用|不做|不去|不买|不养|不过敏|不忌口).{0,20}了",
-            r"|(?:没养|没宠物|没有宠物|没住|无宠物|不养猫|不养狗)",
-            r"|(?:戒(?:烟|酒|糖|咖啡|掉|了)|放弃|退(?:出|掉|课|订|卡|会)|取消|撤销|作废|无效|不生效|停(?:止|掉|用|课)|过敏.{0,8}好了)",
-            r"|(?:卖(?:了|掉)|送(?:走|人|给.{0,12}(?:寄养|养))|丢(?:了|掉)|去世了|走失了|搬走|离职|辞职|分手|删(?:掉|除)|忘(?:记|掉)|不用了|不限了|恢复默认)",
-            r"|\b(?:no\s+longer|anymore|any\s+more|(?:don['’]?t|do\s+not)\s+(?:have|own|keep)\s+(?:a\s+|any\s+)?(?:pets?|cats?|dogs?)|stopped|quit|resigned|moved\s+out|not\s+allergic|gave\s+up|cancelled|canceled|called\s+off|sold|gave\s+away|no\s+pets?|no\s+cats?|no\s+dogs?|delete|remove|forget|erase|revoke|not\s+into|not\s+a\s+fan|never\s+mind)\b",
-            r"|\b(?:nicht\s+mehr|kein(?:e|en|em|er|es)?\s+(?:\S+\s+){1,3}mehr|aufgeh[öo]rt|aufgehoert|gek[üu]ndigt|weggezogen|abgesagt|beendet|storniert|verkauft|weggegeben|vergiss|l[öo]sche|loesche|entferne|streiche|aufheben)\b",
-            r"|\b(?:erinnerung|ged[äa]chtnis|eintrag|allergie|termin|abo|vertrag|notiz|pr[äa]ferenz).{0,24}(?:l[öo]schen|loeschen|entfernen|streichen)\b",
-            r"|\b(?:n['’]aime\s+plus|arr[êe]t[ée]e?s?|annul[ée]e?s?|supprim[ée]e?s?|vendue?s?|quitt[ée]|r[ée]sili[ée]e?s?|oublie|efface|je\s+retire|retire(?:r|z)?\s+(?:le|la|les|mon|ma|mes|ce|cette|cet))\b",
-            r"|\b(?:smesso\s+di|ho\s+smesso|ho\s+regalato|basta\s+con|annullat[oiae]|cancellat[oiae]|vendut[oiae]|dimentica|elimina|rimuovi)\b",
-            r"|\b(?:ya\s+no|dej[ée]\s+de|dejado\s+de|cancelad[oa]s?|anulad[oa]s?|vend[íi]|vendid[oa]s?|renunci[ée]|olvida|borra|elimina|quita)\b",
-        ))
-        .expect("valid explicit negation/retraction regex")
-    });
-    if re.is_match(text) {
-        return true;
-    }
-    let fr_it_plus = FR_IT_PLUS_RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(?:(?:ne\s+|n['’])\S.{0,20}\s+plus|non\s+.{0,20}\s+pi[ùu])\b")
-            .expect("valid fr/it plus regex")
-    });
-    let comp = COMP_FR_IT_RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(?:pas\s+plus\s+d(?:e\b|['’])|plus\s+d(?:e\s+\d|['’])|pi[ùu]\s+di\b)")
-            .expect("valid fr/it comparative regex")
-    });
-    fr_it_plus.is_match(text) && !comp.is_match(text)
-}
 fn is_explicit_negated_delete(text: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
@@ -1043,19 +952,7 @@ fn is_explicit_negated_delete(text: &str) -> bool {
 }
 
 fn is_polite_delete_request(text: &str) -> bool {
-    static HYP_RE: OnceLock<Regex> = OnceLock::new();
     static REQ_RE: OnceLock<Regex> = OnceLock::new();
-    let hyp_re = HYP_RE.get_or_init(|| {
-        Regex::new(concat!(
-            r"(?i)",
-            r"(?:假如|假设|如果|例如|举例|比如|据说|他说|她说|助手建议|测试用|是不是|是否)",
-            r"|\b(?:if|suppose|what\s+if|pretend|for\s+example|hypothetically|he\s+said|she\s+said|for\s+testing|falls|sofern|wenn|angenommen|zum\s+beispiel|si\s+(?:je|tu|il|elle|yo|t[úu])|supposons|par\s+exemple|se\s+(?:io|tu|per\s+caso)|supponiamo|per\s+esempio|supongamos|por\s+ejemplo)\b",
-        ))
-        .expect("valid polite delete hypothesis block regex")
-    });
-    if hyp_re.is_match(text) {
-        return false;
-    }
     let req_re = REQ_RE.get_or_init(|| {
         Regex::new(concat!(
             r"(?i)",
@@ -1129,45 +1026,6 @@ fn split_spoken_topic_pivots<'a>(segment: &'a str, out: &mut Vec<&'a str>) {
     if !rest.trim().is_empty() {
         out.push(rest);
     }
-}
-
-fn strip_zh_polite_request_tag(text: &str) -> String {
-    static TAG_RE: OnceLock<Regex> = OnceLock::new();
-    static BLOCK_RE: OnceLock<Regex> = OnceLock::new();
-    static DIRECTIVE_RE: OnceLock<Regex> = OnceLock::new();
-    let tag_re = TAG_RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:[,，\s]*(?:行吗|好吗|行么|好么|成吗|可以吗|行不行|好不好)[呀啊呢吧]?)\s*$")
-            .expect("valid zh polite tag regex")
-    });
-    let Some(m) = tag_re.find(text) else {
-        return text.to_owned();
-    };
-    let prefix = &text[..m.start()];
-    if prefix.trim().is_empty() {
-        return text.to_owned();
-    }
-    let block_re = BLOCK_RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:[?？]|是不是|是否|如果|假如|假设|请问|能不能|可不可以|能否|可否|要不要|会不会|难道|为什么|怎么会|你觉得|你看|你认为)")
-            .expect("valid zh polite block regex")
-    });
-    if block_re.is_match(prefix) {
-        return text.to_owned();
-    }
-    if prefix.ends_with(['还', '很', '够', '太', '算', '最', '挺', '真', '不', '这', '那', '你', '气'])
-        || prefix.ends_with("这样")
-        || prefix.ends_with("那样")
-        || prefix.ends_with("天气")
-    {
-        return text.to_owned();
-    }
-    let directive_re = DIRECTIVE_RE.get_or_init(|| {
-        Regex::new(r"(?i)(?:别|不要|不能|不再|别再|设为|设成|设在|控制在|保持在|调到|调低|改成|改为|改用|换成|叫我|叫做|叫作|称呼|回复|回答|打开|关闭|多推|少推|别推|别放|取消|恢复|以后|默认|先问|不超过|上限|[0-9]+)")
-            .expect("valid zh directive regex")
-    });
-    if !directive_re.is_match(prefix) {
-        return text.to_owned();
-    }
-    prefix.trim_end().to_owned()
 }
 
 fn object_keys(value: &Value, keys: &[&str]) -> bool {

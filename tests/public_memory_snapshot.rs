@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 fn snapshot(text: &str, shared: Vec<SharedCategory>) -> JobSnapshot {
     JobSnapshot {
+        turn_memory_done_seq: 0,
         dream: Default::default(),
         job: Job {
             id: 1,
@@ -30,7 +31,6 @@ fn snapshot(text: &str, shared: Vec<SharedCategory>) -> JobSnapshot {
                 input: MessageInput {
                     message_id: "message".into(),
                     turn_id: "turn".into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: text.into(),
                     lang: "zh-Hans".into(),

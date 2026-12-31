@@ -172,7 +172,7 @@ async fn scale_10k_storage_fts_query_plan_and_recall_latency() {
     let agent = "uclaw";
     bulk_seed_10k(&db_path, owner, home, agent, 10_000);
 
-    let store = Store::open(&db_path).await.unwrap();
+    let store = Store::open(&db_path).await.unwrap().with_max_private_memories(0);
     let p = verified_principal(owner, home, agent);
 
     store
@@ -332,7 +332,7 @@ async fn scale_10k_incremental_maintenance_claim_and_commit_is_fast_and_safe() {
     let agent = "uclaw";
     bulk_seed_10k(&db_path, owner, home, agent, 10_000);
 
-    let store = Store::open(&db_path).await.unwrap();
+    let store = Store::open(&db_path).await.unwrap().with_max_private_memories(0);
     let s = scope(owner, home, "th-m1", agent);
     store
         .append(
@@ -340,7 +340,6 @@ async fn scale_10k_incremental_maintenance_claim_and_commit_is_fast_and_safe() {
             MessageInput {
                 message_id: "m1-u".into(),
                 turn_id: "t1".into(),
-                ordinal: 0,
                 role: Role::User,
                 content: "以后我的冰岛极光摄影清单保存在蓝色移动硬盘里".into(),
                 lang: "zh-Hans".into(),
@@ -354,7 +353,6 @@ async fn scale_10k_incremental_maintenance_claim_and_commit_is_fast_and_safe() {
             MessageInput {
                 message_id: "m1-a".into(),
                 turn_id: "t1".into(),
-                ordinal: 1,
                 role: Role::Assistant,
                 content: "好的，已记住。".into(),
                 lang: "zh-Hans".into(),
@@ -403,6 +401,7 @@ async fn scale_10k_incremental_maintenance_claim_and_commit_is_fast_and_safe() {
         namespace: String::new(),
         memory_key: String::new(),
         row_revision: 1,
+        ..Default::default()
     });
 
     let partial_len = next.entries.len();
@@ -501,7 +500,6 @@ async fn autodream_only_expands_triggers_on_md_kv_and_never_modifies_body() {
             MessageInput {
                 message_id: "md-u1".into(),
                 turn_id: "t-retract".into(),
-                ordinal: 0,
                 role: Role::User,
                 content: "忘了之前的发票归档规则，以后不用归档了".into(),
                 lang: "zh-Hans".into(),
@@ -515,7 +513,6 @@ async fn autodream_only_expands_triggers_on_md_kv_and_never_modifies_body() {
             MessageInput {
                 message_id: "md-a1".into(),
                 turn_id: "t-retract".into(),
-                ordinal: 1,
                 role: Role::Assistant,
                 content: "好的".into(),
                 lang: "zh-Hans".into(),
@@ -545,6 +542,7 @@ async fn autodream_only_expands_triggers_on_md_kv_and_never_modifies_body() {
     let norm_label = format!("c{norm_pos}");
 
     let fake_dream_job = JobSnapshot {
+        turn_memory_done_seq: 0,
         dream: DreamDialoguePage {
             after_seq: 0,
             end_seq: 2,

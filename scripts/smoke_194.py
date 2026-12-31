@@ -23,8 +23,8 @@ def safe(n,fn):
     try:return fn()
     except Exception as e:check(n,False,repr(e));return None
 
-def msg(a,suffix,role,ordinal,content):
-    return call(a,'/v1/messages','POST',{'thread_id':thread,'manage_memory':False,'message':{'message_id':key+'-'+a+'-'+suffix,'turn_id':turn+'-'+a,'ordinal':ordinal,'role':role,'content':content}})
+def msg(a,suffix,role,content):
+    return call(a,'/v1/messages','POST',{'thread_id':thread,'manage_memory':False,'messages':[{'message_id':key+'-'+a+'-'+suffix,'turn_id':turn+'-'+a,'role':role,'content':content}]})
 
 p('synthetic=',key,'thread=',thread,'home=',home)
 try:
@@ -39,16 +39,16 @@ try:
     t=safe('thread create',lambda:call('master-agent','/v1/threads','PUT',{'threadId':thread,'threadType':'default','title':'在线回归','touchActivated':True})); check('thread create',t and t.get('threadId')==thread,str(t))
     t2=safe('thread update',lambda:call('master-agent','/v1/threads','PUT',{'threadId':thread,'title':'在线回归-更新','preferences':{'smoke':True}})); check('thread update',t2 and t2.get('title')=='在线回归-更新',str(t2))
     ls=safe('thread list',lambda:call('master-agent','/v1/threads?limit=100')); check('thread list',ls and any(x.get('threadId')==thread for x in ls.get('threads',[])),str(ls))
-    for suffix,role,ord_,text in [('u','user',0,'在线回归用户消息'),('t','tool',1,'在线回归工具结果'),('a','assistant',2,'在线回归助手答复')]:
-        r=safe('master '+role,lambda suffix=suffix,role=role,ord_=ord_,text=text:msg('master-agent',suffix,role,ord_,text)); check('master '+role+' accepted',r is not None,str(r))
-    dup=safe('message duplicate',lambda:msg('master-agent','u','user',0,'在线回归用户消息')); check('message duplicate',dup and dup.get('duplicate') is True,str(dup))
-    safe('message conflict',lambda:call('master-agent','/v1/messages','POST',{'thread_id':thread,'manage_memory':False,'message':{'message_id':key+'-master-agent-u','turn_id':turn+'-master-agent','ordinal':0,'role':'user','content':'冲突'}},409))
+    for suffix,role,text in [('u','user','在线回归用户消息'),('t','tool','在线回归工具结果'),('a','assistant','在线回归助手答复')]:
+        r=safe('master '+role,lambda suffix=suffix,role=role,text=text:msg('master-agent',suffix,role,text)); check('master '+role+' accepted',r is not None and r.get('count')==1,str(r))
+    dup=safe('message duplicate',lambda:msg('master-agent','u','user','在线回归用户消息')); check('message duplicate',dup and dup.get('duplicate') is True,str(dup))
+    safe('message conflict',lambda:call('master-agent','/v1/messages','POST',{'thread_id':thread,'manage_memory':False,'messages':[{'message_id':key+'-master-agent-u','turn_id':turn+'-master-agent','role':'user','content':'冲突'}]},409))
     pc=safe('master public context',lambda:call('master-agent','/v1/context/public','POST',{'thread_id':thread})); check('public context user assistant only',pc and any(x.get('turn_id')==turn+'-master-agent' and [m['role'] for m in x['messages']]==['user','assistant'] for x in pc.get('recent_turns',[])),str(pc))
     pm=safe('public thread messages',lambda:call('uclaw','/v1/threads/'+thread+'/messages?limit=20&order=asc')); check('public thread messages excludes tool',pm and [x['role'] for x in pm.get('messages',[])]==['user','assistant'],str(pm))
     # private message/turn path for each non-public agent; also master private recent
     for a in ['ha_agent','uclaw']:
-        for suffix,role,ord_,text in [('u','user','0',a+' 私有用户消息'),('t','tool','1',a+' 私有工具结果'),('a','assistant','2',a+' 私有助手答复')]:
-            r=safe(a+' '+role,lambda a=a,suffix=suffix,role=role,ord_=int(ord_),text=text:msg(a,suffix,role,ord_,text)); check(a+' '+role+' accepted',r is not None,str(r))
+        for suffix,role,text in [('u','user',a+' 私有用户消息'),('t','tool',a+' 私有工具结果'),('a','assistant',a+' 私有助手答复')]:
+            r=safe(a+' '+role,lambda a=a,suffix=suffix,role=role,text=text:msg(a,suffix,role,text)); check(a+' '+role+' accepted',r is not None and r.get('count')==1,str(r))
         rr=safe(a+' private recent',lambda a=a:call(a,'/v1/context/private/recent','POST',{'thread_id':thread,'turn_count':10})); check(a+' private recent full turn',rr and any(x.get('turn_id')==turn+'-'+a and [m['role'] for m in x['messages']]==['user','tool','assistant'] for x in rr.get('recent_turns',[])),str(rr))
     # private entry write/list/idempotency/clear before thread delete
     eb={'threadId':thread,'parentTurnId':turn+'-ha_agent','entryKind':'smoke_trace','payload':{'case':'online-v2','ok':True},'idempotencyKey':key+'-entry'}

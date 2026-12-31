@@ -766,3 +766,108 @@ pub(super) fn backfill_public_memory_keys(conn: &mut Connection) -> Result<()> {
     tx.commit()?;
     Ok(())
 }
+
+
+pub(super) fn migrate_v20_to_v21(c: &mut Connection) -> Result<()> {
+    c.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
+    let tx = c.transaction()?;
+    for (col, ddl) in [
+        ("event_start_ymd", "ALTER TABLE private_memories ADD COLUMN event_start_ymd TEXT NOT NULL DEFAULT ''"),
+        ("event_end_ymd", "ALTER TABLE private_memories ADD COLUMN event_end_ymd TEXT NOT NULL DEFAULT ''"),
+        ("temporal_kind", "ALTER TABLE private_memories ADD COLUMN temporal_kind TEXT NOT NULL DEFAULT ''"),
+    ] {
+        if !has_column(&tx, "private_memories", col)? {
+            tx.execute_batch(ddl)?;
+        }
+    }
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_private_memories_event_time ON private_memories(owner_id,home_id,agent_id,event_start_ymd,event_end_ymd) WHERE event_start_ymd != '';
+         DROP TRIGGER IF EXISTS private_memories_fts_ad;
+         DROP TABLE IF EXISTS private_memories_fts;
+         CREATE VIRTUAL TABLE private_memories_fts USING fts5(scope_key, text_tokens, key_tokens, date_tokens, trigger_tokens, tokenize='unicode61 remove_diacritics 0');
+         CREATE TRIGGER private_memories_fts_ad AFTER DELETE ON private_memories BEGIN
+           DELETE FROM private_memories_fts WHERE rowid = OLD.rowid;
+         END;",
+    )?;
+    struct V21Row {
+        rowid: i64,
+        owner_id: String,
+        home_id: String,
+        agent_id: String,
+        id: String,
+        text: String,
+        triggers_json: String,
+        memory_key: String,
+        cur_start: String,
+        cur_end: String,
+    }
+    let rows: Vec<V21Row> = {
+        let mut stmt = tx.prepare(
+            "SELECT rowid, owner_id, home_id, agent_id, id, text, recall_triggers_json, memory_key, event_start_ymd, event_end_ymd FROM private_memories",
+        )?;
+        let out = stmt
+            .query_map([], |r| {
+                Ok(V21Row {
+                    rowid: r.get(0)?,
+                    owner_id: r.get(1)?,
+                    home_id: r.get(2)?,
+                    agent_id: r.get(3)?,
+                    id: r.get(4)?,
+                    text: r.get(5)?,
+                    triggers_json: r.get(6)?,
+                    memory_key: r.get(7)?,
+                    cur_start: r.get(8)?,
+                    cur_end: r.get(9)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        out
+    };
+    for V21Row { rowid, owner_id, home_id, agent_id, id, text, triggers_json, memory_key, cur_start, cur_end } in rows {
+        let (ev_start, ev_end, ev_kind) = if cur_start.is_empty() {
+            crate::dates::extract_event_time_metadata(&text)
+        } else {
+            (cur_start, cur_end, String::new())
+        };
+        if !ev_start.is_empty() || !ev_kind.is_empty() {
+            tx.execute(
+                "UPDATE private_memories SET event_start_ymd=?1, event_end_ymd=?2, temporal_kind=CASE WHEN temporal_kind='' THEN ?3 ELSE temporal_kind END WHERE owner_id=?4 AND home_id=?5 AND agent_id=?6 AND id=?7",
+                params![ev_start, ev_end, ev_kind, owner_id, home_id, agent_id, id],
+            )?;
+        }
+        let triggers: Vec<String> = serde_json::from_str(&triggers_json).unwrap_or_default();
+        super::fts::upsert_private_memory_full(
+            &tx,
+            rowid,
+            &owner_id,
+            &home_id,
+            &agent_id,
+            &text,
+            &triggers,
+            &memory_key,
+            &ev_start,
+            &ev_end,
+        )?;
+    }
+    if !has_column(&tx, "public_threads", "device_id")? {
+        tx.execute_batch("ALTER TABLE public_threads ADD COLUMN device_id TEXT NOT NULL DEFAULT '';")?;
+    }
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_public_threads_device ON public_threads(owner_id,home_id,device_id,last_activated_at_ms DESC) WHERE device_id != '';
+         PRAGMA user_version = 21;",
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub(super) fn ensure_v21_columns(c: &mut Connection) -> Result<()> {
+    let tx = c.transaction()?;
+    if table_exists(&tx, "public_threads")? && !has_column(&tx, "public_threads", "device_id")? {
+        tx.execute_batch("ALTER TABLE public_threads ADD COLUMN device_id TEXT NOT NULL DEFAULT '';")?;
+    }
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_public_threads_device ON public_threads(owner_id,home_id,device_id,last_activated_at_ms DESC) WHERE device_id != '';",
+    )?;
+    tx.commit()?;
+    Ok(())
+}

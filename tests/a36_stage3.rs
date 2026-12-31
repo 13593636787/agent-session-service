@@ -752,7 +752,7 @@ async fn fused_recall_view_returns_four_sources_model_free_with_tier_and_agent_i
                 "thread_id": "thr-fused",
                 "lang": "zh-Hans",
                 "manage_memory": false,
-                "message": {"message_id": format!("{tid}-0"), "turn_id": tid, "role": "user", "content": u, "lang": "zh-Hans"}
+                "messages": [{"message_id": format!("{tid}-0"), "turn_id": tid, "role": "user", "content": u, "lang": "zh-Hans"}]
             })),
         )
         .await;
@@ -766,7 +766,7 @@ async fn fused_recall_view_returns_four_sources_model_free_with_tier_and_agent_i
                 "thread_id": "thr-fused",
                 "lang": "zh-Hans",
                 "manage_memory": false,
-                "message": {"message_id": format!("{tid}-1"), "turn_id": tid, "role": "assistant", "content": a, "lang": "zh-Hans"}
+                "messages": [{"message_id": format!("{tid}-1"), "turn_id": tid, "role": "assistant", "content": a, "lang": "zh-Hans"}]
             })),
         )
         .await;

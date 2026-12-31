@@ -154,7 +154,6 @@ async fn write_turn(store: &Store, s: &Scope, turn: &str, text: &str) {
             MessageInput {
                 message_id: format!("{turn}-u"),
                 turn_id: turn.into(),
-                ordinal: 0,
                 role: Role::User,
                 content: text.into(),
                 lang: "zh-Hans".into(),
@@ -168,7 +167,6 @@ async fn write_turn(store: &Store, s: &Scope, turn: &str, text: &str) {
             MessageInput {
                 message_id: format!("{turn}-a"),
                 turn_id: turn.into(),
-                ordinal: 1,
                 role: Role::Assistant,
                 content: "好的".into(),
                 lang: "zh-Hans".into(),
@@ -320,7 +318,7 @@ async fn v15_to_v16_migration_merges_home_shared_categories_and_passes_fk_check(
     assert_eq!(
         c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        20
+        21
     );
     let dlq_tables: i64 = c
         .query_row(
@@ -448,7 +446,7 @@ async fn v16_to_v17_migration_moves_kv_to_private_and_prunes_legacy_shared_categ
     assert_eq!(
         c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        20
+        21
     );
     let kv_table_exists: i64 = c
         .query_row(

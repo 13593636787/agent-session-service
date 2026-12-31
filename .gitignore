@@ -4,3 +4,5 @@
 .env.local
 *.sock
 __pycache__/
+
+/evaluation/results/

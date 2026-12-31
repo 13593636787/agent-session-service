@@ -9,9 +9,9 @@ pub const NOTE_STORAGE_BYTES: usize = WINDOW_BYTES + NOTE_REFINED_BYTES + 1;
 pub const DREAM_CHANGE_THRESHOLD: u32 = 5;
 pub const DREAM_MIN_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
 pub const MEMORY_TEXT_BYTES: usize = 512;
-pub const MEMORY_TEXT_SOFT_BYTES: usize = 200;
+pub const MEMORY_TEXT_SOFT_BYTES: usize = 320;
 pub const EXPLICIT_PRIVATE_TEXT_BYTES: usize = 16 * 1024;
-pub const RECALL_TRIGGER_ITEMS: usize = 8;
+pub const RECALL_TRIGGER_ITEMS: usize = 10;
 pub const RECALL_TRIGGER_BYTES: usize = 512;
 pub const RECALL_TRIGGER_TEXT_BYTES: usize = 64;
 pub const DEFAULT_PUBLIC_AGENT: &str = "master-agent";
@@ -28,6 +28,7 @@ pub const EPHEMERAL_PRIVATE_ENTRY_LIMIT: usize = 32;
 pub const EPHEMERAL_ACTIVE_SESSIONS_LIMIT: usize = 64;
 pub const SHARED_TOMBSTONE_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 pub const SUPERSEDED_ENTRY_RETENTION_MS: i64 = 24 * 60 * 60 * 1000;
+pub const DEFAULT_MAX_PRIVATE_MEMORIES: usize = 200;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
@@ -251,8 +252,6 @@ pub enum Role {
 pub struct MessageInput {
     pub message_id: String,
     pub turn_id: String,
-    #[serde(default)]
-    pub ordinal: u32,
     pub role: Role,
     pub content: String,
     #[serde(default)]
@@ -335,15 +334,16 @@ pub struct SharedCategory {
     pub revision: i64,
     pub updated_at_ms: i64,
 }
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum MemoryKind {
+    #[default]
     Memory,
 }
 fn is_zero_i64(value: &i64) -> bool {
     *value == 0
 }
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct MemoryEntry {
     #[serde(default)]
@@ -372,6 +372,12 @@ pub struct MemoryEntry {
     pub memory_key: String,
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub row_revision: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub event_start_ymd: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub event_end_ymd: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub temporal_kind: String,
 }
 impl MemoryEntry {
     pub fn is_kv_entry(&self) -> bool {
@@ -431,6 +437,8 @@ pub struct Job {
 pub struct JobSnapshot {
     #[serde(default)]
     pub dream: DreamDialoguePage,
+    #[serde(default)]
+    pub turn_memory_done_seq: i64,
     pub job: Job,
     pub turn: Turn,
     pub recent_turns: Vec<Turn>,

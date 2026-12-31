@@ -228,8 +228,8 @@ async fn request(
     request_method(path, method, endpoint, headers, value).await
 }
 fn write(turn: &str, role: &str, ordinal: u32, _final_message: bool, text: &str) -> Value {
-    json!({"thread_id":"thread","message":{"message_id":format!("{turn}-{ordinal}"),
-        "turn_id":turn,"ordinal":ordinal,"role":role,"content":text}})
+    json!({"thread_id":"thread","messages": [{"message_id":format!("{turn}-{ordinal}"),
+        "turn_id":turn,"role":role,"content":text}]})
 }
 async fn setup() -> (tempfile::TempDir, Store, UnixListener) {
     let dir = tempfile::tempdir().unwrap();
@@ -752,6 +752,7 @@ async fn memory_state_views_are_cross_thread_but_strictly_owner_home_agent_scope
         namespace: String::new(),
         memory_key: String::new(),
         row_revision: 1,
+        ..Default::default()
     };
     store
         .finish_job(
@@ -1022,12 +1023,12 @@ async fn messages_and_maintenance_endpoints_enforce_ha_agent_turn_id_format() {
             &h,
             Some(json!({
                 "thread_id": "thread",
-                "message": {
+                "messages": [{
                     "message_id": format!("bad-{idx}"),
                     "turn_id": bad,
                     "role": "user",
                     "content": "测试"
-                }
+                }]
             })),
         )
         .await;
@@ -1058,12 +1059,12 @@ async fn messages_and_maintenance_endpoints_enforce_ha_agent_turn_id_format() {
             &h,
             Some(json!({
                 "thread_id": "thread",
-                "message": {
+                "messages": [{
                     "message_id": format!("good-u-{idx}"),
                     "turn_id": good,
                     "role": "user",
                     "content": "开客厅灯"
-                }
+                }]
             })),
         )
         .await;
@@ -1074,12 +1075,12 @@ async fn messages_and_maintenance_endpoints_enforce_ha_agent_turn_id_format() {
             &h,
             Some(json!({
                 "thread_id": "thread",
-                "message": {
+                "messages": [{
                     "message_id": format!("good-a-{idx}"),
                     "turn_id": good,
                     "role": "assistant",
                     "content": "已打开客厅灯"
-                }
+                }]
             })),
         )
         .await;
@@ -1109,17 +1110,52 @@ async fn messages_and_maintenance_endpoints_enforce_ha_agent_turn_id_format() {
         &h,
         Some(json!({
             "thread_id": "thread",
-            "message": {
+            "messages": [{
                 "message_id": long_user_msg_id,
                 "turn_id": long_turn_id,
                 "role": "user",
                 "content": "调暗书房灯"
-            }
+            }]
         })),
     )
     .await;
     assert_eq!(code, 200, "{body}");
     assert_eq!(body["completed"], false);
+
+    let (code_legacy_single, _) = request(
+        &server.path,
+        "/v1/messages",
+        &h,
+        Some(json!({
+            "thread_id": "thread",
+            "message": {
+                "message_id": "legacy-single-rejected",
+                "turn_id": long_turn_id,
+                "role": "user",
+                "content": "单条message模式已移除"
+            }
+        })),
+    )
+    .await;
+    assert_eq!(code_legacy_single, 422);
+
+    let (code_legacy_ordinal, _) = request(
+        &server.path,
+        "/v1/messages",
+        &h,
+        Some(json!({
+            "thread_id": "thread",
+            "messages": [{
+                "message_id": "legacy-ordinal-rejected",
+                "turn_id": long_turn_id,
+                "ordinal": 0,
+                "role": "user",
+                "content": "ordinal字段已移除"
+            }]
+        })),
+    )
+    .await;
+    assert_eq!(code_legacy_ordinal, 422);
 
     let (code, reject_final) = request(
         &server.path,
@@ -1127,13 +1163,13 @@ async fn messages_and_maintenance_endpoints_enforce_ha_agent_turn_id_format() {
         &h,
         Some(json!({
             "thread_id": "thread",
-            "message": {
+            "messages": [{
                 "message_id": format!("{long_turn_id}_reject"),
                 "turn_id": long_turn_id,
                 "role": "assistant",
                 "content": "不应接受final_message",
                 "final_message": true
-            }
+            }]
         })),
     )
     .await;
@@ -1145,12 +1181,12 @@ async fn messages_and_maintenance_endpoints_enforce_ha_agent_turn_id_format() {
         &h,
         Some(json!({
             "thread_id": "thread",
-            "message": {
+            "messages": [{
                 "message_id": format!("{long_turn_id}_mid"),
                 "turn_id": long_turn_id,
                 "role": "assistant",
                 "content": "正在调整"
-            }
+            }]
         })),
     )
     .await;
@@ -1159,12 +1195,12 @@ async fn messages_and_maintenance_endpoints_enforce_ha_agent_turn_id_format() {
 
     let assistant_req = json!({
         "thread_id": "thread",
-        "message": {
+        "messages": [{
             "message_id": long_asst_msg_id,
             "turn_id": long_turn_id,
             "role": "assistant",
             "content": "已调暗书房灯"
-        }
+        }]
     });
     let (code, final_body) = request(
         &server.path,

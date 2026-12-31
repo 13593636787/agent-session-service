@@ -743,7 +743,7 @@ pub(super) fn upsert_public_memory(
             )?;
             (new_uid.clone(), new_uid, rev, today_create_time, eff_key)
         }
-        Some((id, old_uid, cur_rev, old_ct, None, old_key)) => {
+        Some((id, old_uid, cur_rev, _old_ct, None, old_key)) => {
             if let Some(exp) = input.expected_revision {
                 if exp != cur_rev {
                     return Err(Error::Conflict("revision_conflict"));
@@ -769,8 +769,8 @@ pub(super) fn upsert_public_memory(
             tx.execute(
                 "UPDATE shared_memories
                  SET value_json=?1, revision=?2, updated_at_ms=?3, memory_uid=?4, memory_key=?5,
-                     source_agent_id=?6, source_turn_id=?7
-                 WHERE owner_id=?8 AND home_id=?9 AND category=?10 AND id=?11",
+                     source_agent_id=?6, source_turn_id=?7, create_time=?8
+                 WHERE owner_id=?9 AND home_id=?10 AND category=?11 AND id=?12",
                 params![
                     value_json,
                     rev,
@@ -779,13 +779,14 @@ pub(super) fn upsert_public_memory(
                     eff_key,
                     p.agent_id,
                     input.source_turn_id,
+                    today_create_time,
                     storage_owner,
                     p.home_id,
                     input.category,
                     id
                 ],
             )?;
-            (id, uid, rev, old_ct, eff_key)
+            (id, uid, rev, today_create_time, eff_key)
         }
         None => {
             if input.memory_id.is_some() {
@@ -1126,7 +1127,8 @@ pub(super) fn upsert_private_memory(
     c: &mut Connection,
     p: &CallerPrincipal,
     input: &UpsertPrivateMemoryInput,
-) -> Result<Value> {
+    max_private_memories: usize,
+) -> Result<(Value, Vec<String>)> {
     if !p.security_tier.allows_private_memories() {
         return Err(Error::Forbidden);
     }
@@ -1167,6 +1169,18 @@ pub(super) fn upsert_private_memory(
 
     let now = now_ms();
     let tx = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if !source_thread_id.is_empty() {
+        let src_tt: Option<String> = tx
+            .query_row(
+                "SELECT thread_type FROM public_threads WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3",
+                params![p.owner_id, p.home_id, source_thread_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if src_tt.as_deref().is_some_and(|tt| matches!(tt, "voice" | "audio")) {
+            return Err(Error::Forbidden);
+        }
+    }
     let existing: Option<(String, i64, String, String, String, String, String)> =
         if let Some(ref id) = input.id {
             tx.query_row(
@@ -1210,6 +1224,7 @@ pub(super) fn upsert_private_memory(
             None
         };
 
+    let (ev_start, ev_end, ev_kind) = crate::dates::extract_event_time_metadata(&text);
     let (target_id, is_kv_write) = match existing {
         Some((id, cur_rev, old_triggers, old_validity, old_usage_raw, old_ns, old_key)) => {
             if let Some(exp) = input.expected_revision {
@@ -1247,7 +1262,8 @@ pub(super) fn upsert_private_memory(
                      updated_at_ms=max(created_at_ms, max(updated_at_ms, ?4)),
                      last_accessed_at_ms=max(last_accessed_at_ms, ?4),
                      usage_json=?5, namespace=?6, memory_key=?7,
-                     row_revision=row_revision+1, user_asserted=1
+                     row_revision=row_revision+1, user_asserted=1,
+                     event_start_ymd=?12, event_end_ymd=?13, temporal_kind=?14
                  WHERE owner_id=?8 AND home_id=?9 AND agent_id=?10 AND id=?11",
                 params![
                     text,
@@ -1260,7 +1276,10 @@ pub(super) fn upsert_private_memory(
                     p.owner_id,
                     p.home_id,
                     p.agent_id,
-                    id
+                    id,
+                    ev_start,
+                    ev_end,
+                    ev_kind
                 ],
             )?;
             (id, !eff_ns.is_empty() || !eff_key.is_empty())
@@ -1292,14 +1311,14 @@ pub(super) fn upsert_private_memory(
                 access_count: 1,
                 last_recalled_at_ms: None,
                 recall_count: 0,
-                last_confirmed_at_ms: Some(now),
+                last_confirmed_at_ms: None,
                 last_reviewed_at_ms: None,
                 retention_protected: false,
             };
             let usage_json = serde_json::to_string(&usage).map_err(|_| Error::Storage)?;
             tx.execute(
-                "INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json,namespace,memory_key,row_revision)
-                 VALUES(?1,?2,?3,?4,?5,'memory',?6,?7,?8,?6,?6,?9,?10,1,'',?11,?12,?13,?14,1)",
+                "INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json,namespace,memory_key,row_revision,event_start_ymd,event_end_ymd,temporal_kind)
+                 VALUES(?1,?2,?3,?4,?5,'memory',?6,?7,?8,?6,?6,?9,?10,1,'',?11,?12,?13,?14,1,?15,?16,?17)",
                 params![
                     p.owner_id,
                     p.home_id,
@@ -1314,7 +1333,10 @@ pub(super) fn upsert_private_memory(
                     triggers_json,
                     usage_json,
                     namespace,
-                    memory_key
+                    memory_key,
+                    ev_start,
+                    ev_end,
+                    ev_kind
                 ],
             )?;
             (new_id, !namespace.is_empty() || !memory_key.is_empty())
@@ -1341,7 +1363,7 @@ pub(super) fn upsert_private_memory(
         params![p.owner_id, p.home_id, p.agent_id, target_id],
         row_private_record,
     )?;
-    super::fts::upsert_private_memory(
+    super::fts::upsert_private_memory_full(
         &tx,
         stored_rowid,
         &p.owner_id,
@@ -1350,6 +1372,16 @@ pub(super) fn upsert_private_memory(
         &stored.text,
         &stored.recall_triggers,
         &stored.memory_key,
+        &ev_start,
+        &ev_end,
+    )?;
+    let evicted = super::maintenance::enforce_private_partition_cap_tx(
+        &tx,
+        &p.owner_id,
+        &p.home_id,
+        &p.agent_id,
+        max_private_memories,
+        now,
     )?;
     let state_rev: i64 = tx.query_row(
         "SELECT revision FROM private_state WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
@@ -1357,10 +1389,13 @@ pub(super) fn upsert_private_memory(
         |r| r.get(0),
     )?;
     tx.commit()?;
-    Ok(json!({
-        "revision": state_rev,
-        "memory": stored
-    }))
+    Ok((
+        json!({
+            "revision": state_rev,
+            "memory": stored
+        }),
+        evicted,
+    ))
 }
 
 pub(super) fn delete_private_memory_by_id(

@@ -8,15 +8,19 @@ pub(super) fn queue(
     turn_id: &str,
     kind: &str,
     message_seq: i64,
-    _public_writer: bool,
+    public_writer: bool,
 ) -> Result<()> {
     if kind == "memory" {
-        let latest_user_seq: i64 = c.query_row(
-            "SELECT coalesce(max(seq),0) FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4 AND turn_id=?5 AND role='user'",
+        let (first_seq, latest_ext_seq): (i64, i64) = c.query_row(
+            "SELECT coalesce(min(seq),0), coalesce(max(CASE WHEN role IN ('user','assistant') THEN seq ELSE 0 END),0)
+             FROM private_messages
+             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4 AND turn_id=?5",
             params![s.owner_id, s.home_id, s.thread_id, s.agent_id, turn_id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        if latest_user_seq <= private_barrier(c, s)? {
+        if (first_seq > 0 && first_seq <= memory_barrier(c, s, public_writer)?)
+            || latest_ext_seq <= private_barrier(c, s)?
+        {
             return Ok(());
         }
     }
@@ -66,13 +70,37 @@ pub(super) fn enqueue(
     if first_seq <= memory_barrier(&tx, s, public_writer)? {
         return Err(Error::Conflict("memory_extraction_revoked"));
     }
-    let target_seq: i64 = tx
+    let _has_user: i64 = tx
         .query_row(
             "SELECT max(+seq) FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4 AND turn_id=?5 AND +role='user'",
             params![s.owner_id, s.home_id, s.thread_id, s.agent_id, id],
             |r| r.get::<_, Option<i64>>(0),
         )?
         .ok_or(Error::Conflict("turn_missing_user"))?;
+    let target_seq: i64 = {
+        let mut stmt = tx.prepare(
+            "SELECT seq, role, content FROM private_messages WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4 AND turn_id=?5 ORDER BY seq ASC",
+        )?;
+        let rows = stmt
+            .query_map(
+                params![s.owner_id, s.home_id, s.thread_id, s.agent_id, id],
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
+            )?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        rows.into_iter()
+            .filter_map(|(seq, role, content)| {
+                if role == "user"
+                    || (role == "assistant"
+                        && !crate::extraction::private::is_boilerplate_assistant(&content))
+                {
+                    Some(seq)
+                } else {
+                    None
+                }
+            })
+            .max()
+            .unwrap_or(_has_user)
+    };
     let managed: bool = tx.query_row(
         "SELECT manage_memory FROM private_messages WHERE seq=?1",
         [target_seq],
@@ -135,8 +163,16 @@ pub(super) fn claim(
             0
         };
         let turn = event_turn(&tx, &job)?;
+        let turn_memory_done_seq: i64 = tx
+            .query_row(
+                "SELECT coalesce(memory_done_seq, 0) FROM turns WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4 AND turn_id=?5",
+                params![job.scope.owner_id, job.scope.home_id, job.scope.thread_id, job.scope.agent_id, job.turn_id],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(0);
         let before_seq = turn.messages.first().map_or(job.message_seq, |m| m.seq);
-        let recent_turns = queries::recent_before(&tx, &job.scope, false, 4, before_seq)?
+        let recent_turns: Vec<Turn> = queries::recent_before(&tx, &job.scope, false, 4, before_seq)?
             .into_iter()
             .filter(|turn| {
                 turn.turn_id != job.turn_id
@@ -178,12 +214,25 @@ pub(super) fn claim(
                     lang,
                 )?
             } else {
-                let u_texts: Vec<&str> = turn
+                let mut u_texts: Vec<&str> = turn
                     .messages
                     .iter()
-                    .filter(|m| m.input.role == Role::User)
+                    .filter(|m| {
+                        matches!(m.input.role, Role::User | Role::Assistant)
+                            && (m.seq > turn_memory_done_seq || m.input.role == Role::User)
+                    })
                     .map(|m| m.input.content.as_str())
                     .collect();
+                let u_bytes: usize = u_texts.iter().map(|s| s.len()).sum();
+                if u_bytes <= 64 {
+                    for rt in recent_turns.iter().rev().take(2) {
+                        for rm in &rt.messages {
+                            if rm.input.role == Role::User && u_texts.len() < 4 {
+                                u_texts.push(rm.input.content.as_str());
+                            }
+                        }
+                    }
+                }
                 let lang = turn
                     .messages
                     .iter()
@@ -202,6 +251,7 @@ pub(super) fn claim(
         };
         let snapshot = JobSnapshot {
             dream: dream_page,
+            turn_memory_done_seq,
             turn,
             recent_turns,
             summary,
@@ -238,7 +288,32 @@ fn event_turn(c: &Connection, job: &Job) -> Result<Turn> {
         params![job.message_seq, s.owner_id, s.home_id, s.thread_id, s.agent_id],
         queries::row_message,
     )?;
-    if message.input.role == Role::Assistant {
+    if job.kind == "memory" {
+        let mut stmt = c.prepare(
+            "SELECT seq,message_id,turn_id,ordinal,role,content,lang,created_at_ms,
+                    CASE WHEN manage_memory=0 THEN 1 ELSE memory_extracted END
+             FROM private_messages
+             WHERE owner_id=?1 AND home_id=?2 AND thread_id=?3 AND agent_id=?4
+               AND turn_id=?5
+             ORDER BY ordinal ASC, seq ASC",
+        )?;
+        let messages = stmt
+            .query_map(
+                params![s.owner_id, s.home_id, s.thread_id, s.agent_id, job.turn_id],
+                queries::row_message,
+            )?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let messages = if messages.is_empty() {
+            vec![message.clone()]
+        } else {
+            messages
+        };
+        Ok(Turn {
+            turn_id: message.input.turn_id,
+            completed_at_ms: message.created_at_ms,
+            messages,
+        })
+    } else if message.input.role == Role::Assistant {
         queries::turn_by_id_upto(c, s, &job.turn_id, message.seq)
     } else if job.kind != "summary" {
         Ok(Turn {
@@ -251,6 +326,55 @@ fn event_turn(c: &Connection, job: &Job) -> Result<Turn> {
     }
 }
 
+pub(super) fn enforce_private_partition_cap_tx(
+    tx: &Connection,
+    owner_id: &str,
+    home_id: &str,
+    agent_id: &str,
+    max_entries: usize,
+    now: i64,
+) -> Result<Vec<String>> {
+    if max_entries == 0 {
+        return Ok(Vec::new());
+    }
+    let total_count: i64 = tx.query_row(
+        "SELECT count(*) FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3",
+        params![owner_id, home_id, agent_id],
+        |r| r.get(0),
+    )?;
+    if (total_count.max(0) as usize) <= max_entries {
+        return Ok(Vec::new());
+    }
+    let probe_scope = Scope {
+        owner_id: owner_id.to_owned(),
+        home_id: home_id.to_owned(),
+        thread_id: "_".to_owned(),
+        agent_id: agent_id.to_owned(),
+    };
+    let all_rows = queries::private_with_rowids(tx, &probe_scope)?.2;
+    let before_all_ids: Vec<String> = all_rows
+        .iter()
+        .map(|(_, m)| m.id.clone())
+        .collect();
+    let mut snap = MemorySnapshot {
+        entries: all_rows.into_iter().map(|(_, m)| m).collect(),
+        ..Default::default()
+    };
+    crate::memory::enforce_limit_at(&mut snap, now, max_entries);
+    let kept: HashSet<&str> = snap.entries.iter().map(|m| m.id.as_str()).collect();
+    let mut evicted = Vec::new();
+    for id in before_all_ids {
+        if !kept.contains(id.as_str()) {
+            tx.execute(
+                "DELETE FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND id=?4",
+                params![owner_id, home_id, agent_id, id],
+            )?;
+            evicted.push(id);
+        }
+    }
+    Ok(evicted)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn finish(
     c: &mut Connection,
@@ -261,6 +385,7 @@ pub(super) fn finish(
     dream_min_interval_ms: i64,
     summary_enabled: bool,
     summary_max_bytes: usize,
+    max_private_memories: usize,
 ) -> Result<()> {
     let mut normalized_shared = Vec::new();
     for shared in update.shared {
@@ -628,14 +753,11 @@ pub(super) fn finish(
             if surviving_ids.contains(&live.id) {
                 continue;
             }
-            if live.is_kv_entry() {
-                memory.entries.push(live.clone());
-                continue;
-            }
             if deleted_ids.contains(live.id.as_str()) {
                 continue;
             }
             let Some(old) = snap_by_id.get(live.id.as_str()) else {
+                memory.entries.push(live.clone());
                 continue;
             };
             let delta_recall = live
@@ -674,10 +796,10 @@ pub(super) fn finish(
                 memory.entries.push(live.clone());
             }
         }
-        crate::lifecycle::enforce_capacity(&mut memory);
+        crate::memory::enforce_limit_at(&mut memory, now, max_private_memories);
         let final_ids: HashSet<&str> = memory.entries.iter().map(|m| m.id.as_str()).collect();
         for (_, live) in &current_rows {
-            if !final_ids.contains(live.id.as_str()) && !live.is_kv_entry() {
+            if !final_ids.contains(live.id.as_str()) {
                 tx.execute(
                     "DELETE FROM private_memories WHERE owner_id=?1 AND home_id=?2 AND agent_id=?3 AND id=?4",
                     params![s.owner_id, s.home_id, s.agent_id, live.id],
@@ -720,12 +842,17 @@ pub(super) fn finish(
                     let fts_changed = live.text != m.text
                         || live.recall_triggers != m.recall_triggers
                         || live.memory_key != mk;
+                    let (ev_s, ev_e, ev_k) = if !m.event_start_ymd.is_empty() {
+                        (m.event_start_ymd.clone(), m.event_end_ymd.clone(), m.temporal_kind.clone())
+                    } else {
+                        crate::dates::extract_event_time_metadata(&m.text)
+                    };
                     tx.execute(
-                        "UPDATE private_memories SET text=?1,kind=?2,created_at_ms=?3,create_time=?4,validity_date=?5,updated_at_ms=?6,last_accessed_at_ms=?7,source_thread_id=?8,source_turn_id=?9,user_asserted=?10,evidence=?11,recall_triggers_json=?12,usage_json=?13,namespace=?14,memory_key=?15,row_revision=?16 WHERE owner_id=?17 AND home_id=?18 AND agent_id=?19 AND id=?20",
-                        params![m.text,kind_str(&m.kind),m.created_at_ms,m.create_time,m.validity_date,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,serde_json::to_string(&m.recall_triggers)?,serde_json::to_string(&m.usage)?,ns,mk,row_rev,s.owner_id,s.home_id,s.agent_id,m.id],
+                        "UPDATE private_memories SET text=?1,kind=?2,created_at_ms=?3,create_time=?4,validity_date=?5,updated_at_ms=?6,last_accessed_at_ms=?7,source_thread_id=?8,source_turn_id=?9,user_asserted=?10,evidence=?11,recall_triggers_json=?12,usage_json=?13,namespace=?14,memory_key=?15,row_revision=?16,event_start_ymd=?17,event_end_ymd=?18,temporal_kind=?19 WHERE owner_id=?20 AND home_id=?21 AND agent_id=?22 AND id=?23",
+                        params![m.text,kind_str(&m.kind),m.created_at_ms,m.create_time,m.validity_date,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,serde_json::to_string(&m.recall_triggers)?,serde_json::to_string(&m.usage)?,ns,mk,row_rev,ev_s,ev_e,ev_k,s.owner_id,s.home_id,s.agent_id,m.id],
                     )?;
                     if fts_changed {
-                        super::fts::upsert_private_memory(
+                        super::fts::upsert_private_memory_full(
                             &tx,
                             rowid,
                             &s.owner_id,
@@ -734,17 +861,24 @@ pub(super) fn finish(
                             &m.text,
                             &m.recall_triggers,
                             mk,
+                            &ev_s,
+                            &ev_e,
                         )?;
                     }
                 }
             } else {
                 let row_rev = m.row_revision.max(1);
+                let (ev_s, ev_e, ev_k) = if !m.event_start_ymd.is_empty() {
+                    (m.event_start_ymd.clone(), m.event_end_ymd.clone(), m.temporal_kind.clone())
+                } else {
+                    crate::dates::extract_event_time_metadata(&m.text)
+                };
                 tx.execute(
-                    "INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json,namespace,memory_key,row_revision) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
-                    params![s.owner_id,s.home_id,s.agent_id,m.id,m.text,kind_str(&m.kind),m.created_at_ms,m.create_time,m.validity_date,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,serde_json::to_string(&m.recall_triggers)?,serde_json::to_string(&m.usage)?,m.namespace,m.memory_key,row_rev],
+                    "INSERT INTO private_memories(owner_id,home_id,agent_id,id,text,kind,created_at_ms,create_time,validity_date,updated_at_ms,last_accessed_at_ms,source_thread_id,source_turn_id,user_asserted,evidence,recall_triggers_json,usage_json,namespace,memory_key,row_revision,event_start_ymd,event_end_ymd,temporal_kind) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)",
+                    params![s.owner_id,s.home_id,s.agent_id,m.id,m.text,kind_str(&m.kind),m.created_at_ms,m.create_time,m.validity_date,m.updated_at_ms,m.last_accessed_at_ms,m.source_thread_id,m.source_turn_id,m.user_asserted,m.evidence,serde_json::to_string(&m.recall_triggers)?,serde_json::to_string(&m.usage)?,m.namespace,m.memory_key,row_rev,ev_s,ev_e,ev_k],
                 )?;
                 let new_rowid = tx.last_insert_rowid();
-                super::fts::upsert_private_memory(
+                super::fts::upsert_private_memory_full(
                     &tx,
                     new_rowid,
                     &s.owner_id,
@@ -753,9 +887,12 @@ pub(super) fn finish(
                     &m.text,
                     &m.recall_triggers,
                     &m.memory_key,
+                    &ev_s,
+                    &ev_e,
                 )?;
             }
         }
+        let _ = enforce_private_partition_cap_tx(&tx, &s.owner_id, &s.home_id, &s.agent_id, max_private_memories, now)?;
         tx.execute("INSERT OR IGNORE INTO private_sources(owner_id,home_id,agent_id,thread_id) VALUES(?1,?2,?3,?4)",params![s.owner_id,s.home_id,s.agent_id,s.thread_id])?;
         if job.kind == "dream" {
             tx.execute(
@@ -833,17 +970,66 @@ pub(super) fn finish(
             )?;
         }
     } else if !continued && job.kind == "memory" {
-        let is_user = snapshot
+        let is_extractable_role = snapshot
             .turn
             .messages
             .iter()
             .find(|m| m.seq == job.message_seq)
-            .is_some_and(|m| m.input.role == Role::User);
-        if is_user {
+            .is_some_and(|m| matches!(m.input.role, Role::User | Role::Assistant));
+        if is_extractable_role {
+            let subturn_anchor_seq = snapshot
+                .turn
+                .messages
+                .iter()
+                .rev()
+                .find(|m| m.input.role == Role::User && m.seq <= job.message_seq)
+                .map_or(job.message_seq, |m| m.seq);
+            let next_user_seq = snapshot
+                .turn
+                .messages
+                .iter()
+                .find(|m| {
+                    m.input.role == Role::User
+                        && m.seq > subturn_anchor_seq.max(job.message_seq)
+                })
+                .map(|m| m.seq);
+            let processed_max_seq = snapshot
+                .turn
+                .messages
+                .iter()
+                .filter(|m| next_user_seq.is_none_or(|nu| m.seq < nu))
+                .map(|m| m.seq)
+                .max()
+                .unwrap_or(job.message_seq)
+                .max(job.message_seq);
+            tx.execute(
+                "UPDATE jobs SET state='done',lease_until_ms=0,next_at_ms=0,updated_at_ms=?1
+                 WHERE owner_id=?2 AND home_id=?3 AND thread_id=?4 AND agent_id=?5
+                   AND turn_id=?6 AND kind='memory' AND state='pending' AND message_seq<=?7",
+                params![
+                    now,
+                    s.owner_id,
+                    s.home_id,
+                    s.thread_id,
+                    s.agent_id,
+                    job.turn_id,
+                    processed_max_seq
+                ],
+            )?;
             if memory_changed {
                 tx.execute(
-                    "UPDATE private_messages SET memory_extracted=1, memory_extracted_at_ms=?1 WHERE seq=?2",
-                    params![now, job.message_seq],
+                    "UPDATE private_messages SET memory_extracted=1, memory_extracted_at_ms=?1
+                     WHERE owner_id=?2 AND home_id=?3 AND thread_id=?4 AND agent_id=?5
+                       AND turn_id=?6 AND +role IN ('user','assistant') AND seq<=?7 AND memory_extracted=0",
+                    params![
+                        now,
+                        s.owner_id,
+                        s.home_id,
+                        s.thread_id,
+                        s.agent_id,
+                        job.turn_id,
+                        processed_max_seq
+                    ],
                 )?;
             }
             let remaining: bool = tx.query_row(
@@ -852,7 +1038,7 @@ pub(super) fn finish(
                     JOIN private_messages pm ON pm.seq = j.message_seq
                     WHERE j.owner_id=?1 AND j.home_id=?2 AND j.thread_id=?3
                       AND j.agent_id=?4 AND j.turn_id=?5 AND j.kind='memory'
-                      AND j.state IN ('pending','running') AND +pm.role='user'
+                      AND j.state IN ('pending','running') AND +pm.role IN ('user','assistant')
                 )",
                 params![s.owner_id, s.home_id, s.thread_id, s.agent_id, job.turn_id],
                 |r| r.get(0),
@@ -860,7 +1046,7 @@ pub(super) fn finish(
             tx.execute(
                 "UPDATE turns SET memory_done_seq=max(memory_done_seq,?1), memory_done=CASE WHEN ?2=0 THEN 1 ELSE memory_done END WHERE owner_id=?3 AND home_id=?4 AND thread_id=?5 AND agent_id=?6 AND turn_id=?7",
                 params![
-                    job.message_seq,
+                    processed_max_seq,
                     i32::from(remaining),
                     s.owner_id,
                     s.home_id,
@@ -1012,9 +1198,25 @@ fn validate_update(
         if memory.revision != snapshot.private.revision {
             return Err(Error::Invalid("invalid_private_window"));
         }
+        let orig_triggers_by_id: std::collections::HashMap<&str, (&str, &[String])> = snapshot
+            .private
+            .entries
+            .iter()
+            .map(|orig| {
+                (
+                    orig.id.as_str(),
+                    (orig.text.as_str(), orig.recall_triggers.as_slice()),
+                )
+            })
+            .collect();
         let mut ids = HashSet::new();
         for m in &memory.entries {
             let cleaned_triggers = crate::retrieval::sanitize_triggers(&m.text, &m.recall_triggers);
+            let triggers_or_text_modified = orig_triggers_by_id
+                .get(m.id.as_str())
+                .is_none_or(|&(orig_txt, orig_tr)| {
+                    orig_txt != m.text.as_str() || orig_tr != m.recall_triggers.as_slice()
+                });
             if m.usage.access_count == 0
                 || m.id.is_empty()
                 || m.id.len() > MAX_MEMORY_ID_BYTES
@@ -1029,7 +1231,7 @@ fn validate_update(
                 || m.recall_triggers
                     .iter()
                     .any(|t| t.len() > crate::contract::RECALL_TRIGGER_TEXT_BYTES)
-                || cleaned_triggers != m.recall_triggers
+                || (triggers_or_text_modified && cleaned_triggers != m.recall_triggers)
                 || m.source_thread_id.len() > 256
                 || (!m.source_turn_id.is_empty() && validate_turn_id(&m.source_turn_id).is_err())
                 || m.created_at_ms < 0

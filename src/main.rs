@@ -2,7 +2,6 @@ use agent_session_service::{
     api::ApiState,
     config::Config,
     error::{Error, Result},
-    langfuse::LangfuseClient,
     lifecycle::Maintenance,
     model::QwenModel,
     recall::Recall,
@@ -81,9 +80,6 @@ async fn run() -> Result<()> {
     )?;
     let mut config = Config::parse_unvalidated(&source)?;
     config.apply_overrides(&cli)?;
-    if config.rsi.enabled {
-        agent_session_service::rsi::init(&config.rsi)?;
-    }
     let policy = Arc::new(if let Some(path) = &config.memory_policy_path {
         let text = agent_session_service::config::read_bounded_regular_file(
             path,
@@ -105,22 +101,20 @@ async fn run() -> Result<()> {
     let default_lang =
         agent_session_service::lang::Lang::parse_strict(&config.default_lang)
             .unwrap_or(agent_session_service::lang::Lang::ZhHans);
-    let langfuse = LangfuseClient::from_config_with_policy(&config.langfuse, Some(policy.clone()));
     let store = Store::open_with_public_agent(&config.database_path, public_agent_id)
         .await?
         .with_dream_enabled(config.maintenance.dream_enabled)
         .with_summary_enabled(config.maintenance.summary_enabled)
         .with_summary_max_bytes(config.maintenance.summary_max_bytes)
-        .with_default_lang(default_lang)
-        .with_langfuse(langfuse.clone());
+        .with_max_private_memories(config.maintenance.max_private_memories)
+        .with_default_lang(default_lang);
     std::fs::set_permissions(
         &config.database_path,
         std::fs::Permissions::from_mode(0o600),
     )
     .map_err(|_| Error::Storage)?;
     let model = Arc::new(
-        QwenModel::with_maintenance_workers(config.model.clone(), config.maintenance.workers)?
-            .with_langfuse(langfuse.clone()),
+        QwenModel::with_maintenance_workers(config.model.clone(), config.maintenance.workers)?,
     );
     let recall = Arc::new(
         Recall::new(store.clone(), model.clone(), config.recall.clone())?
@@ -251,10 +245,6 @@ async fn run() -> Result<()> {
             "failed to flush buffered memory touches"
         );
     }
-    if config.rsi.enabled {
-        let _ = tokio::task::spawn_blocking(agent_session_service::rsi::flush_io).await;
-    }
-    langfuse.shutdown().await;
     tracing::info!(stage = "service", status = "stopped");
     if unexpected {
         Err(Error::Storage)

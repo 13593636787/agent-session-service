@@ -189,6 +189,8 @@ struct FusedRecallRequest {
     recent_turn_count: Option<usize>,
     max_turns: Option<usize>,
     max_bytes: Option<usize>,
+    #[serde(default)]
+    max_memories: Option<usize>,
 }
 fn default_true() -> bool {
     true
@@ -212,7 +214,43 @@ struct WriteRequest {
     manage_memory: bool,
     #[serde(default)]
     public_refs: Option<Value>,
-    message: MessageInput,
+    messages: Vec<MessageInput>,
+}
+
+pub(crate) fn is_voice_session_header(headers: &HeaderMap) -> Result<bool> {
+    let count = headers.get_all("x-session-source").iter().count();
+    if count == 0 {
+        return Ok(false);
+    }
+    if count > 1 {
+        return Err(Error::Forbidden);
+    }
+    let raw = headers
+        .get("x-session-source")
+        .and_then(|h| h.to_str().ok())
+        .filter(|s| !s.is_empty() && s.len() <= 32 && s.trim() == *s && !s.chars().any(char::is_control))
+        .ok_or(Error::Forbidden)?;
+    match raw {
+        "client" => Ok(false),
+        "voice" | "audio" | "speaker" => Ok(true),
+        _ => Err(Error::Forbidden),
+    }
+}
+
+pub(crate) fn parse_device_id_header(headers: &HeaderMap) -> Result<Option<String>> {
+    let count = headers.get_all("x-device-id").iter().count();
+    if count == 0 {
+        return Ok(None);
+    }
+    if count > 1 {
+        return Err(Error::Forbidden);
+    }
+    let raw = headers
+        .get("x-device-id")
+        .and_then(|h| h.to_str().ok())
+        .filter(|s| !s.is_empty() && s.len() <= 128 && s.trim() == *s && !s.chars().any(char::is_control))
+        .ok_or(Error::Forbidden)?;
+    Ok(Some(raw.to_owned()))
 }
 
 pub fn principal(
@@ -221,6 +259,8 @@ pub fn principal(
     requested_agent: Option<&str>,
     requested_home: Option<&str>,
 ) -> Result<CallerPrincipal> {
+    let _ = is_voice_session_header(headers)?;
+    let _ = parse_device_id_header(headers)?;
     if requested_agent.is_some_and(|id| id != state.caller.agent_id) {
         return Err(Error::Forbidden);
     }
@@ -319,12 +359,9 @@ struct AdminSubjectPurgeRequest {
 }
 pub fn router(state: ApiState) -> Router {
     if state.caller.admin {
-        let mut admin_router = Router::new()
+        let admin_router = Router::new()
             .route("/healthz", get(healthz))
             .route("/v1/admin/subjects/{segment}", post(admin_subject_action));
-        if crate::rsi::is_enabled() {
-            admin_router = admin_router.merge(crate::rsi::admin::routes());
-        }
         return admin_router
             .fallback(|| async { Error::Forbidden })
             .layer(DefaultBodyLimit::max(256 * 1024))
@@ -333,7 +370,6 @@ pub fn router(state: ApiState) -> Router {
     }
     let compact_routes = Router::new()
         .route("/healthz", get(healthz))
-        .route("/v1/messages", post(write))
         .route("/v1/context/public", post(public_context))
         .route("/v1/context/private/recent", post(private_recent))
         .route("/v1/context/private/search", post(private_search))
@@ -351,6 +387,7 @@ pub fn router(state: ApiState) -> Router {
         )
         .layer(DefaultBodyLimit::max(96 * 1024));
     let rich_routes = Router::new()
+        .route("/v1/messages", post(write))
         .route(
             "/v1/threads",
             get(threads::list_threads).put(threads::upsert_thread),
@@ -390,33 +427,9 @@ async fn observe(
         .get::<MatchedPath>()
         .map(|path| path.as_str().to_owned())
         .unwrap_or_else(|| "unmatched".to_owned());
-    let lf = state.store.langfuse();
-    let skip_probe = route == "/healthz";
-    let trace_ctx = if lf.is_enabled() && !skip_probe {
-        let mut ctx = crate::langfuse::extract_header_trace_ctx(request.headers(), true);
-        ctx.sampled = lf.should_sample(&ctx.trace_id);
-        Some(ctx)
-    } else {
-        None
-    };
-    let trace_id_hdr = trace_ctx.as_ref().map(|c| c.trace_id.clone());
-    let mut response = if let Some(ctx) = trace_ctx {
-        crate::langfuse::scope_trace(ctx, async {
-            tokio::time::timeout(state.request_timeout, next.run(request))
-                .await
-                .unwrap_or_else(|_| Error::Deadline.into_response())
-        })
+    let response = tokio::time::timeout(state.request_timeout, next.run(request))
         .await
-    } else {
-        tokio::time::timeout(state.request_timeout, next.run(request))
-            .await
-            .unwrap_or_else(|_| Error::Deadline.into_response())
-    };
-    if let Some(tid) = trace_id_hdr {
-        if let Ok(val) = axum::http::HeaderValue::from_str(&tid) {
-            response.headers_mut().insert("x-langfuse-trace-id", val);
-        }
-    }
+        .unwrap_or_else(|_| Error::Deadline.into_response());
     tracing::info!(
         stage = "http",
         request_id,
@@ -425,129 +438,6 @@ async fn observe(
         elapsed_ms = start.elapsed().as_millis() as u64
     );
     response
-}
-
-#[allow(clippy::too_many_arguments)]
-fn emit_api_trace(
-    s: &ApiState,
-    scope: &Scope,
-    name: &str,
-    module: &str,
-    lang: Option<&str>,
-    input: Value,
-    result: &Result<Value>,
-    elapsed_ms: u64,
-) {
-    let lf = s.store.langfuse();
-    if !lf.is_enabled() {
-        return;
-    }
-    let Some(ctx) = crate::langfuse::current_trace() else {
-        return;
-    };
-    if !ctx.sampled {
-        return;
-    }
-    let session_id = ctx.session_id.clone().unwrap_or_else(|| {
-        format!("{}:{}:{}", scope.owner_id, scope.home_id, scope.thread_id)
-    });
-    let mut tags = ctx.tags.clone();
-    for t in [
-        format!("module:{module}"),
-        format!("agent:{}", scope.agent_id),
-    ] {
-        if !tags.contains(&t) {
-            tags.push(t);
-        }
-    }
-    if let Some(l) = lang {
-        let lt = format!("lang:{l}");
-        if !tags.contains(&lt) {
-            tags.push(lt);
-        }
-    }
-    let mut degraded = false;
-    let reason: Option<String>;
-    let mut retrieval_method: Option<String> = None;
-    let output_val = match result {
-        Ok(v) => {
-            degraded = v.get("degraded").and_then(Value::as_bool).unwrap_or(false);
-            reason = v
-                .get("reason")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            retrieval_method = v
-                .get("retrieval_method")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            if degraded && reason.as_deref() != Some("model_bypassed") {
-                tags.push("badcase".into());
-                if let Some(r) = &reason {
-                    tags.push(format!("badcase:{r}"));
-                }
-            }
-            v.clone()
-        }
-        Err(e) => {
-            let code = e.to_string();
-            tags.push("badcase".into());
-            tags.push(format!("badcase:{code}"));
-            reason = Some(code.clone());
-            json!({"error": code})
-        }
-    };
-    lf.record_trace(crate::langfuse::TraceRecord {
-        id: ctx.trace_id.clone(),
-        name: name.to_owned(),
-        user_id: Some(scope.owner_id.clone()),
-        session_id: Some(session_id),
-        input: Some(input),
-        output: Some(output_val),
-        metadata: json!({
-            "module": module,
-            "agent_id": scope.agent_id,
-            "thread_id": scope.thread_id,
-            "lang": lang,
-            "elapsed_ms": elapsed_ms,
-            "degraded": degraded,
-            "reason": reason,
-            "retrieval_method": retrieval_method,
-            "ok": result.is_ok(),
-        }),
-        tags,
-    });
-    lf.record_score(crate::langfuse::ScoreRecord {
-        trace_id: ctx.trace_id.clone(),
-        observation_id: None,
-        name: "latency_ms".into(),
-        value: elapsed_ms as f64,
-        comment: Some(name.to_owned()),
-    });
-    lf.record_score(crate::langfuse::ScoreRecord {
-        trace_id: ctx.trace_id.clone(),
-        observation_id: None,
-        name: "health_ok".into(),
-        value: if result.is_ok() { 1.0 } else { 0.0 },
-        comment: reason.clone(),
-    });
-    if degraded && reason.as_deref() != Some("model_bypassed") {
-        lf.record_score(crate::langfuse::ScoreRecord {
-            trace_id: ctx.trace_id.clone(),
-            observation_id: None,
-            name: "degraded".into(),
-            value: 1.0,
-            comment: reason.clone(),
-        });
-        if reason.as_deref() == Some("model_circuit_open") {
-            lf.record_score(crate::langfuse::ScoreRecord {
-                trace_id: ctx.trace_id,
-                observation_id: None,
-                name: "circuit_open".into(),
-                value: 1.0,
-                comment: Some("model_circuit_open".into()),
-            });
-        }
-    }
 }
 async fn healthz(
     State(s): State<ApiState>,
@@ -571,169 +461,104 @@ async fn healthz(
         "model_inference_checked":false
     })))
 }
-async fn write(
-    State(s): State<ApiState>,
-    h: HeaderMap,
-    Input(mut r): Input<WriteRequest>,
-) -> Result<Json<Value>> {
-    let started = Instant::now();
-    let p = principal(&s, &h, r.agent_id.as_deref(), None)?;
-    let req_lang = parse_optional_lang(r.lang.as_deref())?;
-    let msg_lang = if r.message.lang.trim().is_empty() {
+fn resolve_message_lang(
+    req_lang: Option<crate::lang::Lang>,
+    msg: &mut MessageInput,
+    default_lang: crate::lang::Lang,
+) -> Result<crate::lang::Lang> {
+    let msg_lang = if msg.lang.trim().is_empty() {
         None
     } else {
-        Some(crate::lang::Lang::parse(&r.message.lang).ok_or(Error::Invalid("invalid_message"))?)
+        Some(crate::lang::Lang::parse(&msg.lang).ok_or(Error::Invalid("invalid_message"))?)
     };
     if let (Some(a), Some(b)) = (req_lang, msg_lang) {
         if a != b {
             return Err(Error::Invalid("invalid_lang"));
         }
     }
-    let resolved = crate::lang::resolve_api_lang_with_default(
-        msg_lang.or(req_lang),
-        &r.message.content,
-        s.store.default_lang(),
-    );
-    r.message.lang = resolved.as_str().to_owned();
+    let resolved =
+        crate::lang::resolve_api_lang_with_default(msg_lang.or(req_lang), &msg.content, default_lang);
+    msg.lang = resolved.as_str().to_owned();
+    Ok(resolved)
+}
+
+async fn write(
+    State(s): State<ApiState>,
+    h: HeaderMap,
+    Input(r): Input<WriteRequest>,
+) -> Result<Json<Value>> {
+    let p = principal(&s, &h, r.agent_id.as_deref(), None)?;
+    let voice_session = is_voice_session_header(&h)?;
+    let hdr_device_id = parse_device_id_header(&h)?;
+    let req_lang = parse_optional_lang(r.lang.as_deref())?;
+    let mut batch = r.messages;
+    if batch.is_empty() || batch.len() > 64 {
+        return Err(Error::Invalid("invalid_messages"));
+    }
+    for m in &mut batch {
+        resolve_message_lang(req_lang, m, s.store.default_lang())?;
+    }
     if !p.security_tier.is_verified() {
         if !s.caller.public_writer {
             return Err(Error::Forbidden);
         }
-        let sc = p.to_scope(r.thread_id.clone());
-        let trace_input = json!({
-            "thread_id": r.thread_id,
-            "turn_id": r.message.turn_id,
-            "message_id": r.message.message_id,
-            "role": r.message.role,
-            "lang": r.message.lang,
-            "security_tier": p.security_tier.as_str(),
-            "manage_memory": false,
-        });
         let res = s
             .store
-            .append_non_verified_public_message_with_refs(p, r.thread_id, r.message, r.public_refs)
-            .await;
-        emit_api_trace(
-            &s,
-            &sc,
-            "api.messages.write",
-            "messages",
-            Some(resolved.as_str()),
-            trace_input,
-            &res,
-            started.elapsed().as_millis() as u64,
-        );
-        return Ok(Json(res?));
+            .append_non_verified_public_batch_with_context(
+                p,
+                r.thread_id,
+                batch,
+                r.public_refs,
+                voice_session,
+                hdr_device_id,
+            )
+            .await?;
+        return Ok(Json(res));
     }
     let scope = p.to_scope(r.thread_id);
     scope.validate()?;
-    let trace_input = json!({
-        "thread_id": scope.thread_id,
-        "turn_id": r.message.turn_id,
-        "message_id": r.message.message_id,
-        "role": r.message.role,
-        "lang": r.message.lang,
-        "manage_memory": r.manage_memory,
-        "content": r.message.content,
-    });
     if r.public_refs.is_some() && !s.caller.public_writer {
         return Err(Error::Forbidden);
     }
-    let turn_id_for_link = r.message.turn_id.clone();
-    let manage_memory = r.manage_memory;
-    let res = s
+    let manage_memory = r.manage_memory && !voice_session;
+    let output = s
         .store
-        .append_with_options_and_refs(scope.clone(), r.message, manage_memory, r.public_refs)
-        .await;
-    if let Ok(ref output) = res {
-        if let (Some(seq), Some(ctx)) = (
-            output.get("message_seq").and_then(Value::as_i64),
-            crate::langfuse::current_trace(),
-        ) {
-            if ctx.sampled && s.store.langfuse().is_enabled() {
-                let mut linked_ctx = ctx;
-                if linked_ctx.session_id.is_none() {
-                    linked_ctx.session_id = Some(format!(
-                        "{}:{}:{}",
-                        scope.owner_id, scope.home_id, scope.thread_id
-                    ));
-                }
-                linked_ctx.user_id = Some(scope.owner_id.clone());
-                s.store.langfuse().link_message_trace(
-                    crate::langfuse::TraceLinkKey {
-                        owner_id: scope.owner_id.clone(),
-                        home_id: scope.home_id.clone(),
-                        agent_id: scope.agent_id.clone(),
-                        thread_id: scope.thread_id.clone(),
-                        turn_id: turn_id_for_link,
-                        message_seq: seq,
-                    },
-                    linked_ctx,
-                );
-            }
-        }
-    }
-    emit_api_trace(
-        &s,
-        &scope,
-        "api.messages.write",
-        "messages",
-        Some(resolved.as_str()),
-        trace_input,
-        &res,
-        started.elapsed().as_millis() as u64,
-    );
-    let output = res?;
+        .append_batch_with_session_context(
+            scope,
+            batch,
+            manage_memory,
+            r.public_refs,
+            voice_session,
+            hdr_device_id,
+        )
+        .await?;
     if manage_memory {
         s.wake.notify_waiters();
     }
     Ok(Json(output))
 }
+
 async fn public_context(
     State(s): State<ApiState>,
     h: HeaderMap,
     Input(r): Input<ContextRequest>,
 ) -> Result<Json<Value>> {
-    let started = Instant::now();
-    let explicit_lang = parse_optional_lang(r.lang.as_deref())?;
+    let _ = parse_optional_lang(r.lang.as_deref())?;
     let sc = scope(&s, &h, r.thread_id, r.agent_id)?;
-    let input = json!({"thread_id": sc.thread_id});
-    let res = s.recall.public_context(sc.clone()).await;
-    emit_api_trace(
-        &s,
-        &sc,
-        "api.context.public",
-        "public_context",
-        explicit_lang.map(crate::lang::Lang::as_str),
-        input,
-        &res,
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+    Ok(Json(s.recall.public_context(sc).await?))
 }
+
 async fn private_recent(
     State(s): State<ApiState>,
     h: HeaderMap,
     Input(r): Input<RecentRequest>,
 ) -> Result<Json<Value>> {
-    let started = Instant::now();
-    let explicit_lang = parse_optional_lang(r.lang.as_deref())?;
+    let _ = parse_optional_lang(r.lang.as_deref())?;
     let sc = scope(&s, &h, r.thread_id, r.agent_id)?;
     let turns = r.turn_count.unwrap_or(2);
-    let input = json!({"thread_id": sc.thread_id, "turn_count": turns});
-    let res = s.recall.private_recent(sc.clone(), turns).await;
-    emit_api_trace(
-        &s,
-        &sc,
-        "api.context.private.recent",
-        "private_recent",
-        explicit_lang.map(crate::lang::Lang::as_str),
-        input,
-        &res,
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+    Ok(Json(s.recall.private_recent(sc, turns).await?))
 }
+
 fn parse_optional_lang(raw: Option<&str>) -> Result<Option<crate::lang::Lang>> {
     match raw.map(str::trim) {
         None | Some("") => Ok(None),
@@ -742,6 +567,7 @@ fn parse_optional_lang(raw: Option<&str>) -> Result<Option<crate::lang::Lang>> {
             .ok_or(Error::Invalid("invalid_lang")),
     }
 }
+
 fn clamp_recall_timeout_ms(raw: Option<u64>, request_timeout: Duration) -> Option<u64> {
     raw.map(|ms| {
         if ms == 0 {
@@ -760,7 +586,6 @@ async fn private_search(
     h: HeaderMap,
     Input(r): Input<SearchRequest>,
 ) -> Result<Json<Value>> {
-    let started = Instant::now();
     let model_timeout_ms = clamp_recall_timeout_ms(
         crate::recall::parse_model_timeout_ms(r.timeout_ms.as_ref()),
         s.request_timeout,
@@ -769,180 +594,79 @@ async fn private_search(
     let sc = scope(&s, &h, r.thread_id, r.agent_id)?;
     let max_turns = r.max_turns.unwrap_or(10);
     let max_bytes = r.max_bytes.unwrap_or(4096);
-    let resolved_lang = crate::lang::resolve_api_lang_with_default(
-        explicit_lang,
-        &r.query,
-        s.store.default_lang(),
-    );
-    let input = json!({
-        "thread_id": sc.thread_id,
-        "query": r.query,
-        "lang": resolved_lang.as_str(),
-        "max_turns": max_turns,
-        "max_bytes": max_bytes,
-        "timeout_ms": model_timeout_ms,
-    });
-    let res = s
-        .recall
-        .search_private_context_with_options(
-            sc.clone(),
-            &r.query,
-            max_turns,
-            max_bytes,
-            model_timeout_ms,
-            explicit_lang,
-        )
-        .await;
-    if let Ok(ref v) = res {
-        let degraded = v.get("degraded").and_then(Value::as_bool).unwrap_or(false);
-        crate::rsi::signals::record_recall_metrics(started.elapsed().as_millis() as u64, degraded);
-    }
-    emit_api_trace(
-        &s,
-        &sc,
-        "api.context.private.search",
-        "private_context",
-        Some(resolved_lang.as_str()),
-        input,
-        &res,
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+    Ok(Json(
+        s.recall
+            .search_private_context_with_options(
+                sc,
+                &r.query,
+                max_turns,
+                max_bytes,
+                model_timeout_ms,
+                explicit_lang,
+            )
+            .await?,
+    ))
 }
+
 async fn public_memory(
     State(s): State<ApiState>,
     h: HeaderMap,
     Input(r): Input<QueryRequest>,
 ) -> Result<Json<Value>> {
-    let started = Instant::now();
     let explicit_lang = parse_optional_lang(r.lang.as_deref())?;
     let p = principal(&s, &h, r.agent_id.as_deref(), None)?;
     let sc = p.to_scope(r.thread_id);
     sc.validate()?;
-    let resolved_lang = crate::lang::resolve_api_lang_with_default(
-        explicit_lang,
-        &r.query,
-        s.store.default_lang(),
-    );
-    let input = json!({
-        "thread_id": sc.thread_id,
-        "query": r.query,
-        "lang": resolved_lang.as_str(),
-        "security_tier": p.security_tier.as_str(),
-    });
-    let res = s
-        .recall
-        .shared_memory_with_tier_and_lang(sc.clone(), p.security_tier, &r.query, explicit_lang)
-        .await;
-    if res.is_ok() {
-        crate::rsi::signals::record_recall_metrics(started.elapsed().as_millis() as u64, false);
-    }
-    emit_api_trace(
-        &s,
-        &sc,
-        "api.memory.public.recall",
-        "public_recall",
-        Some(resolved_lang.as_str()),
-        input,
-        &res,
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+    Ok(Json(
+        s.recall
+            .shared_memory_with_tier_and_lang(sc, p.security_tier, &r.query, explicit_lang)
+            .await?,
+    ))
 }
+
 async fn private_memory(
     State(s): State<ApiState>,
     h: HeaderMap,
     Input(r): Input<PrivateRecallRequest>,
 ) -> Result<Json<Value>> {
-    let started = Instant::now();
     let model_timeout_ms = clamp_recall_timeout_ms(
         crate::recall::parse_model_timeout_ms(r.timeout_ms.as_ref()),
         s.request_timeout,
     );
     let explicit_lang = parse_optional_lang(r.lang.as_deref())?;
     let sc = scope(&s, &h, r.thread_id, r.agent_id)?;
-    let resolved_lang = crate::lang::resolve_api_lang_with_default(
-        explicit_lang,
-        &r.query,
-        s.store.default_lang(),
-    );
-    let input = json!({
-        "thread_id": sc.thread_id,
-        "query": r.query,
-        "lang": resolved_lang.as_str(),
-        "timeout_ms": model_timeout_ms,
-    });
-    let res = s
-        .recall
-        .private_memory_with_options(sc.clone(), &r.query, model_timeout_ms, explicit_lang)
-        .await;
-    if let Ok(ref v) = res {
-        let degraded = v.get("degraded").and_then(Value::as_bool).unwrap_or(false);
-        crate::rsi::signals::record_recall_metrics(started.elapsed().as_millis() as u64, degraded);
-    }
-    emit_api_trace(
-        &s,
-        &sc,
-        "api.memory.private.recall",
-        "private_recall",
-        Some(resolved_lang.as_str()),
-        input,
-        &res,
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+    Ok(Json(
+        s.recall
+            .private_memory_with_options(sc, &r.query, model_timeout_ms, explicit_lang)
+            .await?,
+    ))
 }
+
 async fn fused_recall(
     State(s): State<ApiState>,
     h: HeaderMap,
     Input(r): Input<FusedRecallRequest>,
 ) -> Result<Json<Value>> {
-    let started = Instant::now();
     let explicit_lang = parse_optional_lang(r.lang.as_deref())?;
     let sc = scope(&s, &h, r.thread_id, r.agent_id)?;
     let recent_turn_count = r.recent_turn_count.unwrap_or(4);
     let max_turns = r.max_turns.unwrap_or(5);
     let max_bytes = r.max_bytes.unwrap_or(4096);
-    let resolved_lang = crate::lang::resolve_api_lang_with_default(
-        explicit_lang,
-        &r.query,
-        s.store.default_lang(),
-    );
-    let input = json!({
-        "thread_id": sc.thread_id,
-        "query": r.query,
-        "lang": resolved_lang.as_str(),
-        "recent_turn_count": recent_turn_count,
-        "max_turns": max_turns,
-        "max_bytes": max_bytes,
-    });
-    let res = s
-        .recall
-        .fused_recall_with_options(
-            sc.clone(),
-            &r.query,
-            recent_turn_count,
-            max_turns,
-            max_bytes,
-            explicit_lang,
-        )
-        .await;
-    if let Ok(ref v) = res {
-        let degraded = v.get("degraded").and_then(Value::as_bool).unwrap_or(false);
-        crate::rsi::signals::record_recall_metrics(started.elapsed().as_millis() as u64, degraded);
-    }
-    emit_api_trace(
-        &s,
-        &sc,
-        "api.recall.fused",
-        "fused_recall",
-        Some(resolved_lang.as_str()),
-        input,
-        &res,
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+    Ok(Json(
+        s.recall
+            .fused_recall_with_max_memories(
+                sc,
+                &r.query,
+                recent_turn_count,
+                max_turns,
+                max_bytes,
+                explicit_lang,
+                r.max_memories,
+            )
+            .await?,
+    ))
 }
+
 async fn admin_subject_action(
     State(s): State<ApiState>,
     Path(segment): Path<String>,

@@ -15,7 +15,6 @@ async fn user(store: &Store, s: &Scope, turn: &str) {
             MessageInput {
                 message_id: format!("{turn}-user"),
                 turn_id: turn.into(),
-                ordinal: 0,
                 role: Role::User,
                 content: "请记住，旅行凭证保存在文件柜中。".into(),
                 lang: "zh-Hans".into(),
@@ -43,6 +42,7 @@ fn memory(s: &Scope, id: &str) -> MemoryEntry {
         namespace: String::new(),
         memory_key: String::new(),
         row_revision: 1,
+        ..Default::default()
     }
 }
 #[tokio::test]
@@ -251,7 +251,6 @@ async fn partition_capacity_evicts_oldest_without_blocking_messages_or_other_age
             MessageInput {
                 message_id: "overflow".into(),
                 turn_id: "overflow".into(),
-                ordinal: 0,
                 role: Role::User,
                 content: "事实".into(),
                 lang: "zh-Hans".into(),

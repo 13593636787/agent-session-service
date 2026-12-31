@@ -1,12 +1,11 @@
-use super::{emit_api_trace, principal, ApiState, Input, PathInput, QueryInput};
+use super::{is_voice_session_header, parse_device_id_header, principal, ApiState, Input, PathInput, QueryInput};
 use crate::{
     error::{Error, Result},
     store::threads::{ListThreadMessagesInput, ListThreadsInput, UpsertThreadInput},
 };
 use axum::{extract::State, http::HeaderMap, Json};
 use serde::Deserialize;
-use serde_json::{json, Value};
-use std::time::Instant;
+use serde_json::Value;
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -24,51 +23,22 @@ fn require_public_writer(state: &ApiState) -> Result<()> {
 pub(super) async fn upsert_thread(
     State(s): State<ApiState>,
     headers: HeaderMap,
-    Input(req): Input<UpsertThreadInput>,
+    Input(mut req): Input<UpsertThreadInput>,
 ) -> Result<Json<Value>> {
     require_public_writer(&s)?;
-    let started = Instant::now();
     let p = principal(&s, &headers, None, req.home_id.as_deref())?;
-    let meta_in = json!({
-        "threadId": req.thread_id,
-        "threadType": req.thread_type.as_deref().unwrap_or("default"),
-        "securityTier": p.security_tier.as_str(),
-    });
-    let res = s
+    let voice_session = is_voice_session_header(&headers)?;
+    let hdr_device = parse_device_id_header(&headers)?;
+    if req.device_id.is_none() {
+        if let Some(dev) = hdr_device {
+            req.device_id = Some(Some(dev));
+        }
+    }
+    let t = s
         .store
-        .upsert_public_thread(p.clone(), req)
-        .await
-        .and_then(|t| serde_json::to_value(t).map_err(|_| Error::Storage));
-    let trace_tid = res
-        .as_ref()
-        .ok()
-        .and_then(|v| v.get("threadId").and_then(Value::as_str))
-        .unwrap_or("_")
-        .to_owned();
-    let meta_out = res.as_ref().map(|v| {
-        json!({
-            "threadId": v.get("threadId"),
-            "contentRevision": v.get("contentRevision"),
-            "securityTier": v.get("securityTier")
-        })
-    });
-    emit_api_trace(
-        &s,
-        &p.to_scope(trace_tid),
-        "api.threads.upsert",
-        "threads",
-        None,
-        meta_in,
-        &meta_out.map_err(|e| match e {
-            Error::Conflict(c) => Error::Conflict(c),
-            Error::Invalid(c) => Error::Invalid(c),
-            Error::Forbidden => Error::Forbidden,
-            Error::NotFound => Error::NotFound,
-            _ => Error::Storage,
-        }),
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+        .upsert_public_thread_with_context(p, req, voice_session)
+        .await?;
+    Ok(Json(serde_json::to_value(t).map_err(|_| Error::Storage)?))
 }
 
 pub(super) async fn list_threads(
@@ -89,8 +59,7 @@ pub(super) async fn delete_thread(
 ) -> Result<Json<Value>> {
     require_public_writer(&s)?;
     let p = principal(&s, &headers, None, req.home_id.as_deref())?;
-    let res = s.store.delete_public_thread(p, thread_id).await?;
-    Ok(Json(res))
+    Ok(Json(s.store.delete_public_thread(p, thread_id).await?))
 }
 
 pub(super) async fn list_thread_messages(

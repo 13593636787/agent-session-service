@@ -701,13 +701,12 @@ async fn unified_private_memory_crud_uclaw_md_bridge_recall_and_maintenance_inte
         &h_a,
         Some(json!({
             "thread_id": "t-uclaw",
-            "message": {
+            "messages": [{
                 "turn_id": "turn-m1",
                 "message_id": "m-u1",
-                "ordinal": 0,
                 "role": "user",
                 "content": "提醒一下备份盘信息"
-            }
+            }]
         })),
     )
     .await;
@@ -719,13 +718,12 @@ async fn unified_private_memory_crud_uclaw_md_bridge_recall_and_maintenance_inte
         &h_a,
         Some(json!({
             "thread_id": "t-uclaw",
-            "message": {
+            "messages": [{
                 "turn_id": "turn-m1",
                 "message_id": "m-a1",
-                "ordinal": 1,
                 "role": "assistant",
                 "content": "好的"
-            }
+            }]
         })),
     )
     .await;
@@ -962,13 +960,12 @@ async fn manage_memory_flag_controls_jobs_dream_and_manual_memory_write() {
         Some(json!({
             "thread_id": "t-nomem",
             "manage_memory": false,
-            "message": {
+            "messages": [{
                 "turn_id": "turn-1",
                 "message_id": "nm-u1",
-                "ordinal": 0,
                 "role": "user",
                 "content": "我下周三去北京出差，先只存聊天记录不走自动记忆"
-            }
+            }]
         })),
     )
     .await;
@@ -982,13 +979,12 @@ async fn manage_memory_flag_controls_jobs_dream_and_manual_memory_write() {
         Some(json!({
             "thread_id": "t-nomem",
             "manage_memory": false,
-            "message": {
+            "messages": [{
                 "turn_id": "turn-1",
                 "message_id": "nm-a1",
-                "ordinal": 1,
                 "role": "assistant",
                 "content": "已仅存储对话内容"
-            }
+            }]
         })),
     )
     .await;
@@ -1101,7 +1097,7 @@ async fn manage_memory_flag_controls_jobs_dream_and_manual_memory_write() {
         Some(json!({
             "thread_id": "t-app-nomem",
             "manage_memory": false,
-            "message": {"turn_id": "app-t1", "message_id": "app-u1", "ordinal": 0, "role": "user", "content": "只存储不提记忆"}
+            "messages": [{"turn_id": "app-t1", "message_id": "app-u1", "role": "user", "content": "只存储不提记忆"}]
         })),
     )
     .await;
@@ -1114,7 +1110,7 @@ async fn manage_memory_flag_controls_jobs_dream_and_manual_memory_write() {
         Some(json!({
             "thread_id": "t-app-nomem",
             "manage_memory": false,
-            "message": {"turn_id": "app-t1", "message_id": "app-a1", "ordinal": 1, "role": "assistant", "content": "收到"}
+            "messages": [{"turn_id": "app-t1", "message_id": "app-a1", "role": "assistant", "content": "收到"}]
         })),
     )
     .await;
@@ -1135,13 +1131,12 @@ async fn manage_memory_flag_controls_jobs_dream_and_manual_memory_write() {
         &h_a,
         Some(json!({
             "thread_id": "t-default-true",
-            "message": {
+            "messages": [{
                 "turn_id": "turn-2",
                 "message_id": "df-u1",
-                "ordinal": 0,
                 "role": "user",
                 "content": "默认开启记忆维护"
-            }
+            }]
         })),
     )
     .await;
@@ -1153,13 +1148,12 @@ async fn manage_memory_flag_controls_jobs_dream_and_manual_memory_write() {
         &h_a,
         Some(json!({
             "thread_id": "t-default-true",
-            "message": {
+            "messages": [{
                 "turn_id": "turn-2",
                 "message_id": "df-a1",
-                "ordinal": 1,
                 "role": "assistant",
                 "content": "好的"
-            }
+            }]
         })),
     )
     .await;

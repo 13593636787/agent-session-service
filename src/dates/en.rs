@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 fn historical_grammar() -> &'static Regex {
     static GRAMMAR: OnceLock<Regex> = OnceLock::new();
     GRAMMAR.get_or_init(|| {
+        let full_day = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
         let day = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)";
         let month = r"(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)";
         let num = r"(?:[0-9]{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)";
@@ -41,7 +42,7 @@ fn historical_grammar() -> &'static Regex {
         | (?-u:\b)(?:in|during)\s+(?:the\s+year\s+)?(?P<in_y>20[0-9]{{2}})(?-u:\b)
         | (?-u:\b)(?P<relative>(?:the\s+)?day\s+before\s+yesterday(?:\s+{tod})?|yesterday(?:\s+{tod})?|last\s+night|today(?:\s+{tod})?|tonight|this\s+{tod}|just\s+now|this\s+week|(?:the\s+)?week\s+before\s+last|last\s+week|this\s+month|(?:the\s+)?month\s+before\s+last|last\s+month|this\s+year|(?:the\s+)?year\s+before\s+last|last\s+year)(?-u:\b)
         | (?-u:\b)(?:on\s+)?the\s+(?P<short_d>[0-9]{{1,2}})(?:st|nd|rd|th)(?-u:\b)
-        | (?-u:\b)(?:on\s+)?(?P<bare_wd>{day})(?-u:\b)"
+        | (?-u:\b)(?:on\s+(?P<bare_wd_on>{day})|(?P<bare_wd>{full_day}))(?-u:\b)"
         );
         Regex::new(&pattern).expect("valid en historical grammar")
     })
@@ -230,7 +231,7 @@ fn parse_historical_capture(
     if let Some(sd) = text("short_d") {
         return past_short_day(today, sd.parse().ok()?, range_start);
     }
-    if let Some(bw) = text("bare_wd") {
+    if let Some(bw) = text("bare_wd").or_else(|| text("bare_wd_on")) {
         return bare_past_weekday(today, bw);
     }
     let rel = text("relative")?

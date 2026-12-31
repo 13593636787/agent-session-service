@@ -17,7 +17,6 @@ fn message(turn: &str, ordinal: u32, role: Role, content: &str) -> MessageInput 
     MessageInput {
         message_id: format!("{turn}-{ordinal}"),
         turn_id: turn.into(),
-        ordinal,
         role,
         content: content.into(),
         lang: "zh-Hans".into(),
@@ -156,6 +155,7 @@ async fn master_agent_is_an_independent_private_memory_partition() {
         namespace: String::new(),
         memory_key: String::new(),
         row_revision: 1,
+        ..Default::default()
     };
     store
         .finish_job(

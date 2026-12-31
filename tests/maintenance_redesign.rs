@@ -18,6 +18,7 @@ use std::{
 use tokio::sync::Notify;
 fn state(text: &str, kind: &str) -> JobSnapshot {
     JobSnapshot {
+        turn_memory_done_seq: 0,
         dream: Default::default(),
         job: Job {
             message_seq: 1,
@@ -47,7 +48,6 @@ fn state(text: &str, kind: &str) -> JobSnapshot {
                 input: MessageInput {
                     message_id: "one".into(),
                     turn_id: "one".into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: text.into(),
                     lang: "zh-Hans".into(),
@@ -133,6 +133,7 @@ fn memory(id: &str, text: &str, kind: MemoryKind, time: i64) -> MemoryEntry {
         namespace: String::new(),
         memory_key: String::new(),
         row_revision: 1,
+        ..Default::default()
     }
 }
 
@@ -216,10 +217,8 @@ fn extracted_constraint_keeps_its_sentence_subject_and_negation() {
 async fn noise_and_tool_results_never_enter_public_note_refiner() {
     for text in [
         "你好，谢谢。",
-        "打开卧室灯。",
-        "我今天很开心。",
-        "回放前天的监控录像。",
-        "Show the camera recording.",
+        "好的，收到。",
+        "Good morning, thanks!",
     ] {
         let model = Arc::new(CompressionModel {
             calls: Mutex::new(vec![]),
@@ -239,7 +238,8 @@ async fn noise_and_tool_results_never_enter_public_note_refiner() {
 #[test]
 fn media_command_filter_preserves_references_and_mixed_facts() {
     let p = agent_session_service::private_policy::rules().unwrap();
-    assert!(p.no_information("请调取昨天的摄像机画面。"));
+    assert!(p.no_information("你好，谢谢。"));
+    assert!(!p.no_information("请调取昨天的摄像机画面。"));
     assert!(!p.no_information("查看之前说过的摄像头安装位置。"));
     assert!(!p.no_information("查看监控录像，我计划周四整理工作室。"));
     assert!(!p.no_information("以后每周播放我的排练视频。"));
@@ -285,23 +285,23 @@ fn explicit_correction_prefix_is_still_a_self_assertion() {
 }
 
 #[test]
-fn private_extract_normalizes_validity_and_keeps_empty_for_long_term_facts() {
+fn private_extract_always_keeps_validity_date_empty_and_preserves_create_time() {
     let mut snapshot = state("这周准备去泰山旅游", "memory");
     let update = admit_extraction(
         &snapshot,
-        json!({"private":[{"operation":"upsert","target_ids":[],"text":"用户这周准备去泰山旅游","recall_triggers":["泰山","旅行"],"validity_date":"这周","evidence":"这周准备去泰山旅游"}]}),
+        json!({"private":[{"evidence":"这周准备去泰山旅游","operation":"insert","target_ids":[],"text":"用户这周准备去泰山旅游","recall_triggers":["爬山","旅行"],"validity_date":"这周"}]}),
         &Policy::defaults().unwrap(),
     )
     .unwrap()
     .private
     .unwrap();
-    assert_eq!(update.entries[0].validity_date.len(), 10);
+    assert!(update.entries[0].validity_date.is_empty());
     assert!(update.entries[0].create_time.contains('/'));
 
     snapshot.turn.messages[0].input.content = "我有糖尿病".into();
     let update = admit_extraction(
         &snapshot,
-        json!({"private":[{"operation":"upsert","target_ids":[],"text":"用户有糖尿病","recall_triggers":["饮食","健康"],"evidence":"我有糖尿病"}]}),
+        json!({"private":[{"evidence":"我有糖尿病","operation":"insert","target_ids":[],"text":"用户有糖尿病","recall_triggers":["饮食","健康"]}]}),
         &Policy::defaults().unwrap(),
     )
     .unwrap()

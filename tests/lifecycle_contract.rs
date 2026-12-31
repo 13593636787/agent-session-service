@@ -20,6 +20,7 @@ use std::{
 use tokio::sync::Notify;
 fn snapshot(text: &str) -> JobSnapshot {
     JobSnapshot {
+        turn_memory_done_seq: 0,
         dream: Default::default(),
         job: Job {
             message_seq: 1,
@@ -43,7 +44,6 @@ fn snapshot(text: &str) -> JobSnapshot {
                 input: MessageInput {
                     message_id: "m".into(),
                     turn_id: "turn".into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: text.into(),
                     lang: "zh-Hans".into(),
@@ -78,6 +78,7 @@ fn entry(id: &str, kind: MemoryKind, text: String) -> MemoryEntry {
         namespace: String::new(),
         memory_key: String::new(),
         row_revision: 1,
+        ..Default::default()
     }
 }
 
@@ -90,7 +91,7 @@ fn many_tiny_facts_cannot_wedge_the_memory_partition() {
             .push(entry(&format!("m{i}"), MemoryKind::Memory, "事实".into()));
     }
     enforce_capacity(&mut memory);
-    assert_eq!(memory.entries.len(), 270);
+    assert_eq!(memory.entries.len(), DEFAULT_MAX_PRIVATE_MEMORIES);
 }
 
 #[test]
@@ -279,7 +280,7 @@ fn ungrounded_and_hypothetical_public_proposals_are_not_persisted() {
     let value = json!({"shared":[{"category":"device_aliases","operation":"upsert","value":[{"alias":"宝宝房","map":"次卧"}],"evidence":"宝宝房就是次卧"}]});
     let policy = Policy::defaults().unwrap();
     assert!(admit_extraction(
-        &public_snapshot("假设宝宝房就是次卧"),
+        &public_snapshot("今晚临时定一下：宝宝房就是次卧"),
         value.clone(),
         &policy
     )
@@ -317,11 +318,20 @@ fn unknown_fields_are_ignored_but_cross_snapshot_ids_still_fail() {
 async fn information_free_turns_never_call_extraction_or_block_later_jobs() {
     for text in [
         "你好，谢谢。",
-        "打开卧室灯，把音量调到40。",
-        "我今天很开心。",
+        "好的，收到！",
+        "Good morning, thanks!",
     ] {
         let worker = maintenance(vec![Err(Error::Model)]).await;
         let update = worker.process(&snapshot(text)).await.unwrap();
+        assert!(update.private.is_none());
+        assert!(update.shared.is_empty());
+    }
+    for cmd in [
+        "打开卧室灯，把音量调到40。",
+        "请调取昨天的摄像机画面。",
+    ] {
+        let worker = maintenance(vec![Ok(json!({"private":[]}))]).await;
+        let update = worker.process(&snapshot(cmd)).await.unwrap();
         assert!(update.private.is_none());
         assert!(update.shared.is_empty());
     }
@@ -516,20 +526,20 @@ fn repeated_known_public_values_merge_without_assertion_mismatch_rejection() {
 #[tokio::test]
 async fn ineligible_public_messages_do_not_call_model_or_block_the_fifo() {
     for text in [
-        "假如以后音量默认设为30会怎么样？",
+        "今晚临时把音量默认设为30",
         "我计划周末去看书",
-        "助手建议以后都用英语",
+        "路由器密码是Xy9988，以后都用英语",
     ] {
         let mut state = public_snapshot(text);
         for final_event in [false, true] {
             if final_event {
                 let mut answer = state.turn.messages[0].clone();
                 answer.seq = 2;
-                answer.input.ordinal = 1;
                 answer.input.role = Role::Assistant;
                 answer.input.content = "收到。".into();
                 state.turn.messages.push(answer);
                 state.job.message_seq = 2;
+                state.turn_memory_done_seq = 1;
             }
             let worker = if final_event {
                 maintenance(vec![]).await
@@ -600,7 +610,6 @@ async fn another_message_with_credentials_cannot_hide_an_eligible_public_setting
     let mut state = public_snapshot("我的密码是 synthetic-test-only");
     let mut next = state.turn.messages[0].clone();
     next.seq = 2;
-    next.input.ordinal = 1;
     next.input.message_id = "second".into();
     next.input.content = "以后回复我请使用中文。".into();
     state.turn.messages.push(next);

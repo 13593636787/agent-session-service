@@ -164,6 +164,60 @@ fn is_numeric_unit_or_clock(tok: &str) -> bool {
     )
 }
 
+fn is_common_non_exclusive_alnum(tok: &str) -> bool {
+    if matches!(
+        tok,
+        "q1" | "q2" | "q3" | "q4" | "h1" | "h2"
+            | "b1" | "b2" | "b3" | "b4" | "b5" | "b6" | "b7" | "b8" | "b9" | "b12"
+            | "d2" | "d3" | "k1" | "k2" | "q10" | "omega3" | "omega6"
+            | "co2" | "h2o" | "o2" | "pm2" | "pm25" | "pm10"
+            | "2d" | "3d" | "2g" | "3g" | "4g" | "5g" | "6g"
+            | "a3" | "a4" | "a5" | "mp3" | "mp4"
+            | "ipv4" | "ipv6" | "usb2" | "usb3" | "usb4"
+            | "wifi4" | "wifi5" | "wifi6" | "wifi6e" | "wifi7"
+            | "model3" | "modely" | "models" | "modelx"
+    ) {
+        return true;
+    }
+    if let Some(rest) = tok.strip_prefix("ver").or_else(|| tok.strip_prefix('v')) {
+        if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+            return true;
+        }
+    }
+    if let Some(rest) = tok.strip_prefix("iphone").or_else(|| tok.strip_prefix("ipad")) {
+        let stripped = rest
+            .trim_end_matches("promax")
+            .trim_end_matches("pro")
+            .trim_end_matches("max")
+            .trim_end_matches("plus")
+            .trim_end_matches("mini");
+        if stripped.bytes().all(|b| b.is_ascii_digit()) {
+            return true;
+        }
+    }
+    let bytes = tok.as_bytes();
+    if (2..=3).contains(&bytes.len())
+        && matches!(bytes[0], b'f' | b'l' | b't' | b'p')
+        && bytes[1..].iter().all(u8::is_ascii_digit)
+    {
+        return true;
+    }
+    if (2..=4).contains(&bytes.len())
+        && bytes[bytes.len() - 1] == b'f'
+        && bytes[..bytes.len() - 1].iter().all(u8::is_ascii_digit)
+    {
+        return true;
+    }
+    if (3..=4).contains(&bytes.len())
+        && matches!(bytes[0], b'a'..=b'h')
+        && bytes[1] == b'0'
+        && bytes[1..].iter().all(u8::is_ascii_digit)
+    {
+        return true;
+    }
+    false
+}
+
 pub fn extract_alnum_identifiers(text: &str) -> BTreeSet<String> {
     let folded = fold_for_search(text);
     let mut out = BTreeSet::new();
@@ -177,11 +231,14 @@ pub fn extract_alnum_identifiers(text: &str) -> BTreeSet<String> {
         if !has_alpha || !has_digit {
             continue;
         }
-        if is_numeric_unit_or_clock(tok) {
+        if is_numeric_unit_or_clock(tok) || is_common_non_exclusive_alnum(tok) {
             continue;
         }
         let canonical: String = tok.chars().filter(|&c| c != '-' && c != '_').collect();
-        if canonical.len() >= 2 && !is_numeric_unit_or_clock(&canonical) {
+        if canonical.len() >= 2
+            && !is_numeric_unit_or_clock(&canonical)
+            && !is_common_non_exclusive_alnum(&canonical)
+        {
             out.insert(canonical);
         }
     }
@@ -193,20 +250,7 @@ pub fn has_alnum_identifier(text: &str) -> bool {
 }
 
 pub fn is_latin_stopword(folded_token: &str) -> bool {
-    is_latin_stopword_with_overlay(folded_token, None)
-}
-
-pub(crate) fn is_latin_stopword_with_overlay(
-    folded_token: &str,
-    explicit_overlay: Option<&crate::rsi::TextOverlayHarness>,
-) -> bool {
-    if LATIN_STOPS.contains(&folded_token) {
-        return true;
-    }
-    match explicit_overlay {
-        Some(ov) => ov.extra_latin_stops.iter().any(|s| s == folded_token),
-        None => crate::rsi::matches_extra_latin_stop(folded_token),
-    }
+    LATIN_STOPS.contains(&folded_token)
 }
 
 struct CachedStemmers {
@@ -313,24 +357,8 @@ pub fn tokenize_pipeline(
     filter_stopwords: bool,
     emit_single_cjk: bool,
 ) -> Vec<String> {
-    tokenize_pipeline_with_overlay(text, lang, filter_stopwords, emit_single_cjk, None)
-}
-
-pub(crate) fn tokenize_pipeline_with_overlay(
-    text: &str,
-    lang: Lang,
-    filter_stopwords: bool,
-    emit_single_cjk: bool,
-    explicit_overlay: Option<&crate::rsi::TextOverlayHarness>,
-) -> Vec<String> {
     let folded = fold_for_search(text);
     let segments = split_latin_segments(&folded);
-    let snap = if explicit_overlay.is_none() && filter_stopwords {
-        crate::rsi::active_profile()
-    } else {
-        None
-    };
-    let effective_overlay = explicit_overlay.or_else(|| snap.as_ref().map(|p| &p.text_overlay));
     STEMMERS.with(|cache| {
         let stemmer = cache.get(lang);
         let mut tokens = Vec::new();
@@ -350,7 +378,7 @@ pub(crate) fn tokenize_pipeline_with_overlay(
                     }
                 }
             } else {
-                if filter_stopwords && is_latin_stopword_with_overlay(&segment, effective_overlay) {
+                if filter_stopwords && is_latin_stopword(&segment) {
                     continue;
                 }
                 if segment.len() == 1 && !segment.bytes().all(|b| b.is_ascii_digit()) {
@@ -376,30 +404,212 @@ fn resolve_stem_lang(text: &str, lang: Option<Lang>) -> Lang {
     }
 }
 
-pub fn bm25_tokens(text: &str, lang: Option<Lang>) -> Vec<String> {
-    bm25_tokens_with_overlay(text, lang, None)
+
+pub(crate) fn expand_query_terms_for_corpus(
+    query: &str,
+    lang: Option<Lang>,
+    doc_df: &std::collections::BTreeMap<String, usize>,
+    effective_doc_count: usize,
+) -> Vec<String> {
+    let mut base = bm25_tokens(query, lang);
+    if base.is_empty() || doc_df.is_empty() {
+        return base;
+    }
+    let effective = resolve_stem_lang(query, lang);
+    let folded = fold_for_search(query);
+    let segments = split_latin_segments(&folded);
+    let mut existing: std::collections::BTreeSet<String> = base.iter().cloned().collect();
+    let max_split_df = ((effective_doc_count as f64) * 0.40).ceil() as usize;
+
+    STEMMERS.with(|cache| {
+        let stemmer = cache.get(effective);
+        let mut latin_words: Vec<(String, String)> = Vec::new();
+        for (seg, is_cjk) in &segments {
+            if *is_cjk {
+                continue;
+            }
+            if seg.len() < 2 || is_latin_stopword(seg) {
+                continue;
+            }
+            let st = stem_latin_word(seg, stemmer);
+            latin_words.push((seg.clone(), st));
+        }
+
+        for pair in latin_words.windows(2) {
+            let (w1, _) = &pair[0];
+            let (w2, _) = &pair[1];
+            if w1.len() >= 3 && w2.len() >= 3 && w1.len() + w2.len() <= 32 {
+                let joined = format!("{w1}{w2}");
+                let j_stem = stem_latin_word(&joined, stemmer);
+                if doc_df.contains_key(&j_stem) && existing.insert(j_stem.clone()) {
+                    base.push(j_stem);
+                }
+            }
+        }
+
+        for (raw_w, st_w) in &latin_words {
+            if doc_df.get(st_w).copied().unwrap_or(0) > 0 {
+                continue;
+            }
+            if raw_w.len() >= 8 && raw_w.is_ascii() {
+                let bytes = raw_w.as_bytes();
+                let mut split_found = false;
+                'outer: for k in 3..=raw_w.len().saturating_sub(3) {
+                    let left_raw = &raw_w[..k];
+                    if is_latin_stopword(left_raw) {
+                        continue;
+                    }
+                    let left_st = stem_latin_word(left_raw, stemmer);
+                    let l_df = doc_df.get(&left_st).copied().unwrap_or(0);
+                    if l_df == 0 || (effective_doc_count >= 10 && l_df > max_split_df) {
+                        continue;
+                    }
+                    let right_starts: &[usize] = if k + 3 <= raw_w.len()
+                        && matches!(bytes[k], b's' | b'n')
+                        && k + 4 <= raw_w.len()
+                    {
+                        &[k, k + 1]
+                    } else {
+                        &[k]
+                    };
+                    for &rk in right_starts {
+                        if raw_w.len().saturating_sub(rk) < 3 {
+                            continue;
+                        }
+                        let right_raw = &raw_w[rk..];
+                        if is_latin_stopword(right_raw) {
+                            continue;
+                        }
+                        let right_st = stem_latin_word(right_raw, stemmer);
+                        let r_df = doc_df.get(&right_st).copied().unwrap_or(0);
+                        if r_df > 0 && (effective_doc_count < 10 || r_df <= max_split_df) {
+                            if existing.insert(left_st.clone()) {
+                                base.push(left_st);
+                            }
+                            if existing.insert(right_st.clone()) {
+                                base.push(right_st);
+                            }
+                            split_found = true;
+                            break 'outer;
+                        }
+                    }
+                }
+                if split_found {
+                    continue;
+                }
+            }
+
+            let mut alts: Vec<String> = Vec::new();
+            if let Some(root) = raw_w.strip_prefix("de") {
+                if root.len() >= 4 {
+                    alts.push(stem_latin_word(root, stemmer));
+                }
+            }
+            if st_w.ends_with('i') && st_w.len() >= 5 {
+                alts.push(st_w[..st_w.len() - 1].to_owned());
+            } else if st_w.len() >= 5 {
+                alts.push(format!("{st_w}i"));
+            }
+            if let Some(root) = st_w.strip_suffix("or").or_else(|| st_w.strip_suffix("er")) {
+                if root.len() >= 4 {
+                    alts.push(stem_latin_word(root, stemmer));
+                }
+            }
+            let pairs: &[(&str, &str)] = &[
+                ("grandma", "grandmoth"),
+                ("granni", "grandmoth"),
+                ("grandmoth", "grandma"),
+                ("grandpa", "grandfath"),
+                ("grandfath", "grandpa"),
+                ("mom", "mother"),
+                ("mum", "mother"),
+                ("mommi", "mother"),
+                ("mother", "mom"),
+                ("dad", "father"),
+                ("daddi", "father"),
+                ("father", "dad"),
+                ("kid", "children"),
+                ("children", "kid"),
+                ("child", "kid"),
+                ("dine", "dinner"),
+                ("dinner", "dine"),
+                ("oma", "grossmutt"),
+                ("grossmutt", "oma"),
+                ("opa", "grossvat"),
+                ("grossvat", "opa"),
+                ("mami", "madr"),
+                ("mamma", "madr"),
+                ("abuelita", "abuel"),
+            ];
+            for &(a, b) in pairs {
+                if st_w == a || raw_w == a {
+                    alts.push(b.to_owned());
+                }
+            }
+            for alt in alts {
+                if doc_df.get(&alt).copied().unwrap_or(0) > 0 && existing.insert(alt.clone()) {
+                    base.push(alt);
+                }
+            }
+        }
+    });
+
+    let cjk_pairs: &[(&str, &str)] = &[
+        ("我妈", "妈妈"),
+        ("我妈", "母亲"),
+        ("妈妈", "母亲"),
+        ("老妈", "母亲"),
+        ("老妈", "妈妈"),
+        ("母亲", "妈妈"),
+        ("我爸", "爸爸"),
+        ("我爸", "父亲"),
+        ("爸爸", "父亲"),
+        ("老爸", "父亲"),
+        ("老爸", "爸爸"),
+        ("父亲", "爸爸"),
+        ("老婆", "妻子"),
+        ("妻子", "老婆"),
+        ("太太", "妻子"),
+        ("妻子", "太太"),
+        ("老公", "丈夫"),
+        ("丈夫", "老公"),
+        ("奶奶", "祖母"),
+        ("祖母", "奶奶"),
+        ("爷爷", "祖父"),
+        ("祖父", "爷爷"),
+        ("外婆", "姥姥"),
+        ("姥姥", "外婆"),
+        ("外公", "姥爷"),
+        ("姥爷", "外公"),
+    ];
+    let snapshot_terms: Vec<String> = base.clone();
+    for t in &snapshot_terms {
+        if doc_df.get(t).copied().unwrap_or(0) > 0 {
+            continue;
+        }
+        for &(a, b) in cjk_pairs {
+            if t == a && doc_df.get(b).copied().unwrap_or(0) > 0 && existing.insert(b.to_owned()) {
+                base.push(b.to_owned());
+            }
+        }
+    }
+    base
 }
 
-pub(crate) fn bm25_tokens_with_overlay(
-    text: &str,
-    lang: Option<Lang>,
-    explicit_overlay: Option<&crate::rsi::TextOverlayHarness>,
-) -> Vec<String> {
+pub fn bm25_tokens(text: &str, lang: Option<Lang>) -> Vec<String> {
     let effective = resolve_stem_lang(text, lang);
-    let filtered = tokenize_pipeline_with_overlay(text, effective, true, false, explicit_overlay);
+    let filtered = tokenize_pipeline(text, effective, true, false);
     if !filtered.is_empty() {
         return filtered;
     }
-    tokenize_pipeline_with_overlay(text, effective, false, false, explicit_overlay)
+    tokenize_pipeline(text, effective, false, false)
 }
 
 pub fn fts_tokens(text: &str, lang: Option<Lang>, cap: usize) -> Vec<String> {
     let effective = resolve_stem_lang(text, lang);
-    let empty_overlay = crate::rsi::TextOverlayHarness::default();
-    let filtered =
-        tokenize_pipeline_with_overlay(text, effective, true, false, Some(&empty_overlay));
+    let filtered = tokenize_pipeline(text, effective, true, false);
     let source = if filtered.is_empty() {
-        tokenize_pipeline_with_overlay(text, effective, false, false, Some(&empty_overlay))
+        tokenize_pipeline(text, effective, false, false)
     } else {
         filtered
     };
@@ -417,6 +627,8 @@ pub fn fts_tokens(text: &str, lang: Option<Lang>, cap: usize) -> Vec<String> {
 }
 
 const ZH_RECALL_FILLER_PHRASES: &[&str] = &[
+    "我们都讨论了", "我们都聊了", "我们都说了", "都讨论了", "都聊了", "都说了",
+    "讨论了", "聊了啥", "说了啥", "讲了啥", "谈了", "讲了",
     "还有什么需要注意的", "还有什么要注意的", "有什么需要注意的", "有什么要注意的",
     "有哪些需要注意的", "有哪些要注意的", "还有什么需要注意", "还有什么要注意",
     "有什么需要注意", "有什么要注意", "需要注意什么", "要注意什么", "注意事项",
@@ -431,14 +643,12 @@ const ZH_RECALL_FILLER_PHRASES: &[&str] = &[
     "那个", "这个", "那些", "这些", "那件事", "这件事", "定多少", "是多少", "多少",
     "定在", "定了", "定了吗", "聊过", "说过", "提过", "查过", "聊了", "说了", "那家",
     "这家", "那款", "这款", "写的", "记的", "记录的", "核对的", "约定的", "设定的",
-    "需要准备", "要准备", "平时", "偏好", "习惯", "喜好", "提前", "准备", "规格",
-    "要求", "参数", "事项", "打完", "之后", "周末", "下周", "下个月", "明天", "后天",
-    "今晚", "今天",
+    "需要准备", "要准备",
     "我忘记", "忘记", "记不太清", "记不清", "具体安排", "具体情况", "具体信息",
     "好像也", "好像", "调整过", "之前定过", "定过一个", "一个规矩", "有个规矩",
-    "备注", "有啥不方便", "不方便的", "平时得怎么", "怎么打理", "行不行", "能不能", "随便",
+    "有啥不方便", "不方便的", "平时得怎么", "怎么打理", "行不行", "能不能", "随便",
     "来着", "需要", "注意", "留意", "讲究", "特别", "大概", "具体", "一下", "关于",
-    "用户", "我们", "你们", "他们", "她们", "它们",
+    "我们", "你们", "用户",
 ];
 
 const LATIN_RECALL_FILLER_PHRASES: &[&str] = &[
@@ -707,14 +917,6 @@ pub fn has_implicit_pronoun(text: &str, lang: Option<Lang>) -> bool {
 }
 
 pub fn strip_recall_followup_fillers(query: &str, lang: Option<Lang>) -> QueryFillerCleanResult {
-    strip_recall_followup_fillers_with_overlay(query, lang, None)
-}
-
-pub(crate) fn strip_recall_followup_fillers_with_overlay(
-    query: &str,
-    lang: Option<Lang>,
-    explicit_overlay: Option<&crate::rsi::TextOverlayHarness>,
-) -> QueryFillerCleanResult {
     let mut text = fold_for_search(query);
     if text.trim().is_empty() {
         return QueryFillerCleanResult {
@@ -723,12 +925,6 @@ pub(crate) fn strip_recall_followup_fillers_with_overlay(
             emptied: true,
         };
     }
-    let active_guard = if explicit_overlay.is_none() && crate::rsi::is_enabled() {
-        crate::rsi::active_profile()
-    } else {
-        None
-    };
-    let overlay = explicit_overlay.or_else(|| active_guard.as_deref().map(|p| &p.text_overlay));
     let mut matched_fillers = Vec::new();
     let mut push_filler = |item: &str| {
         if !matched_fillers.iter().any(|existing: &String| existing == item) {
@@ -736,14 +932,6 @@ pub(crate) fn strip_recall_followup_fillers_with_overlay(
         }
     };
     if contains_cjk(&text) {
-        if let Some(ov) = overlay {
-            for phrase in &ov.extra_zh_recall_fillers {
-                if text.contains(phrase.as_str()) {
-                    text = text.replace(phrase.as_str(), " ");
-                    push_filler(phrase);
-                }
-            }
-        }
         for phrase in ZH_RECALL_FILLER_PHRASES {
             if text.contains(phrase) {
                 text = text.replace(phrase, " ");
@@ -752,17 +940,6 @@ pub(crate) fn strip_recall_followup_fillers_with_overlay(
         }
     }
     if text.chars().any(|ch| ch.is_ascii_alphabetic()) {
-        if let Some(ov) = overlay {
-            for phrase in &ov.extra_latin_recall_fillers {
-                if text.contains(phrase.as_str()) {
-                    let (next, hit) = replace_latin_phrase_boundary(&text, phrase);
-                    if hit {
-                        text = next;
-                        push_filler(phrase);
-                    }
-                }
-            }
-        }
         for phrase in LATIN_RECALL_FILLER_PHRASES {
             if text.contains(phrase) {
                 let (next, hit) = replace_latin_phrase_boundary(&text, phrase);
@@ -778,10 +955,7 @@ pub(crate) fn strip_recall_followup_fillers_with_overlay(
         let is_cjk = is_cjk_char(ch);
         let is_zh_particle = matches!(
             ch,
-            '的' | '了' | '吗' | '呢' | '啊' | '吧' | '呀' | '哦' | '哈' | '么' | '是' | '在'
-                | '有' | '和' | '与' | '及' | '把' | '被' | '给' | '让' | '向' | '从' | '到'
-                | '对' | '我' | '你' | '他' | '她' | '它' | '谁' | '哪' | '几' | '要' | '会'
-                | '能' | '还' | '也' | '都' | '就' | '再' | '很' | '太' | '挺' | '那' | '这'
+            '的' | '了' | '吗' | '呢' | '啊' | '吧' | '呀' | '哦' | '哈' | '啦'
         );
         if is_zh_particle {
             cleaned_buf.push(' ');
@@ -801,14 +975,9 @@ pub(crate) fn strip_recall_followup_fillers_with_overlay(
                 kept_segments.push(seg);
             }
         } else if LATIN_RECALL_FILLER_WORDS.contains(&seg.as_str())
-            || overlay.is_some_and(|ov| {
-                ov.extra_latin_recall_filler_words
-                    .iter()
-                    .any(|w| w == &seg)
-            })
         {
             push_filler(&seg);
-        } else if is_latin_stopword_with_overlay(&seg, overlay)
+        } else if is_latin_stopword(&seg)
             || (seg.len() == 1 && !seg.bytes().all(|b| b.is_ascii_digit()))
         {
             continue;
@@ -818,7 +987,7 @@ pub(crate) fn strip_recall_followup_fillers_with_overlay(
     }
     let cleaned_query = kept_segments.join(" ");
     let emptied =
-        cleaned_query.is_empty() || bm25_tokens_with_overlay(&cleaned_query, lang, overlay).is_empty();
+        cleaned_query.is_empty() || bm25_tokens(&cleaned_query, lang).is_empty();
     QueryFillerCleanResult {
         cleaned_query,
         matched_fillers,
@@ -838,17 +1007,7 @@ pub fn fallback_query_terms_with_trace(stripped: &str, lang: Lang) -> (Vec<Strin
             matched_fillers.push(item.to_owned());
         }
     };
-    let rsi_snap = crate::rsi::active_profile();
-    let rsi_overlay = rsi_snap.as_ref().map(|p| &p.text_overlay);
     if contains_cjk(&text) {
-        if let Some(ov) = rsi_overlay {
-            for phrase in &ov.extra_zh_phrase_stops {
-                if text.contains(phrase.as_str()) {
-                    text = text.replace(phrase.as_str(), " ");
-                    push_filler(phrase);
-                }
-            }
-        }
         for phrase in ZH_PHRASE_STOPS {
             if text.contains(phrase) {
                 text = text.replace(phrase, " ");
@@ -861,9 +1020,7 @@ pub fn fallback_query_terms_with_trace(stripped: &str, lang: Lang) -> (Vec<Strin
         let is_cjk = is_cjk_char(ch);
         let is_zh_particle = matches!(
             ch,
-            '的' | '了' | '吗' | '呢' | '啊' | '吧' | '呀' | '哦' | '哈' | '么' | '是' | '在'
-                | '有' | '和' | '与' | '及' | '把' | '被' | '给' | '让' | '向' | '从' | '到'
-                | '对' | '我' | '你' | '他' | '她' | '它' | '谁' | '哪' | '几'
+            '的' | '了' | '吗' | '呢' | '啊' | '吧' | '呀' | '哦' | '哈' | '啦'
         );
         if is_zh_particle {
             cleaned.push(' ');
@@ -890,7 +1047,7 @@ pub fn fallback_query_terms_with_trace(stripped: &str, lang: Lang) -> (Vec<Strin
             }
         } else {
             fallback_raw.push(seg.clone());
-            let is_stop = is_latin_stopword_with_overlay(&seg, rsi_overlay);
+            let is_stop = is_latin_stopword(&seg);
             if is_stop || (seg.len() == 1 && !seg.bytes().all(|b| b.is_ascii_digit())) {
                 if is_stop {
                     push_filler(&seg);

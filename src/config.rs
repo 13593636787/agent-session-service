@@ -1,10 +1,8 @@
 use crate::{
     error::{Error, Result},
-    langfuse::LangfuseConfig,
     lifecycle::MaintenanceConfig,
     model::ModelConfig,
     recall::RecallConfig,
-    rsi::RsiConfig,
 };
 use serde::Deserialize;
 use std::{collections::BTreeSet, path::PathBuf};
@@ -30,10 +28,6 @@ pub struct Config {
     pub recall: RecallConfig,
     #[serde(default)]
     pub maintenance: MaintenanceConfig,
-    #[serde(default)]
-    pub langfuse: LangfuseConfig,
-    #[serde(default)]
-    pub rsi: RsiConfig,
     pub memory_policy_path: Option<PathBuf>,
     #[serde(default)]
     pub development_mode: bool,
@@ -67,8 +61,6 @@ impl Config {
         crate::memory_stages::policy()?;
         self.model.validate(self.maintenance.workers)?;
         self.recall.validate()?;
-        self.langfuse.validate()?;
-        self.rsi.validate()?;
         if crate::lang::Lang::parse_strict(&self.default_lang).is_none() {
             return Err(Error::Invalid("invalid_default_lang"));
         }
@@ -92,6 +84,8 @@ impl Config {
             || !(100..=10000).contains(&self.maintenance.poll_ms)
             || !(1..=4).contains(&self.maintenance.workers)
             || !(1024..=65536).contains(&self.maintenance.summary_max_bytes)
+            || (self.maintenance.max_private_memories != 0
+                && !(16..=10_000).contains(&self.maintenance.max_private_memories))
             || self.database_path.as_os_str().is_empty()
         {
             return Err(Error::Invalid("config_limits"));

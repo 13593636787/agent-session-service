@@ -29,10 +29,10 @@ def digest(path):
 def db_check():
     with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
         version = db.execute('pragma user_version').fetchone()[0]
-        require(version in (15, 16, 17), 'Unsupported database version: ' + str(version))
+        require(15 <= version <= 21, 'Unsupported database version: ' + str(version))
         require(db.execute('pragma application_id').fetchone()[0] == 1095978290, 'Database check failed: application_id')
         require(db.execute('pragma quick_check').fetchone()[0] == 'ok', 'Database check failed: quick_check')
-        if version < 17:
+        if version < 21:
             for table in ['dead_jobs', 'maintenance_notifications']:
                 require(not db.execute('select 1 from ' + table + ' limit 1').fetchone(), 'Review queue not empty')
         else:
@@ -42,7 +42,7 @@ def db_check():
 
 def runtime_db_check():
     with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
-        require(db.execute('pragma user_version').fetchone()[0] == 17, 'New database migration did not reach v17')
+        require(db.execute('pragma user_version').fetchone()[0] == 21, 'New database migration did not reach v21')
         require(db.execute('pragma application_id').fetchone()[0] == 1095978290, 'Database check failed: application_id')
         require(db.execute('pragma quick_check').fetchone()[0] == 'ok', 'Database check failed: quick_check')
         require(db.execute("select 1 from sqlite_master where type='table' and name='maintenance_queues'").fetchone(), 'Database check failed: maintenance_queues')
@@ -124,8 +124,6 @@ with tempfile.TemporaryDirectory(prefix='.staging-', dir=root) as folder:
     require(cfg['database_path'] == prior['database_path'] == 'data/session.sqlite3' and Path(cfg['model']['socket_path']).is_socket(), 'Wrong database or model socket')
     for key in ['socket_path', 'endpoint', 'model', 'app_id', 'openid_env']:
         require(cfg['model'].get(key) == prior['model'].get(key), 'Model identity changed: ' + key)
-    for key in ['enabled', 'host', 'public_key_env', 'secret_key_env', 'insecure_skip_verify']:
-        require(cfg['langfuse'].get(key) == prior['langfuse'].get(key), 'Langfuse safety setting changed: ' + key)
     if sha == old_sha and cfg == prior:
         print('Already installed:', sha)
         sys.exit(0)

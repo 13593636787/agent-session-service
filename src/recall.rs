@@ -129,18 +129,44 @@ impl Default for RecallConfig {
                 "暂停",
                 "下一首",
                 "声音",
+                "音箱",
+                "放歌",
+                "听歌",
+                "播歌",
+                "播客",
+                "有声书",
+                "歌单",
+                "片单",
+                "大声",
+                "小声",
                 "play",
                 "volume",
                 "music",
                 "movie",
+                "movies",
                 "film",
+                "films",
                 "song",
+                "songs",
+                "podcast",
+                "podcasts",
+                "playlist",
                 "speaker",
+                "speakers",
+                "louder",
+                "quieter",
+                "softer",
                 "mute",
                 "pause",
                 "video",
+                "videos",
                 "recommend",
                 "abspielen",
+                "spiel",
+                "spiele",
+                "lied",
+                "lieder",
+                "lautsprecher",
                 "lauter",
                 "leiser",
                 "musik",
@@ -234,6 +260,7 @@ impl Recall {
                 false,
             ),
         };
+        crate::retrieval::warmup_static_regexes();
         let default_lang = store.default_lang();
         Ok(Self {
             store,
@@ -373,14 +400,12 @@ impl Recall {
         scope: Scope,
         tier: crate::contract::SecurityTier,
         query: &str,
-        explicit_lang: Option<crate::lang::Lang>,
+        _explicit_lang: Option<crate::lang::Lang>,
     ) -> Result<Value> {
         scope.validate()?;
         validate_query(query)?;
-        let lang = self.resolve_request_lang(query, explicit_lang);
         let allow_user = tier.allows_user_memories();
         let started = Instant::now();
-        let span_start = chrono::Utc::now();
         let categories = before(
             self.deadline(started),
             self.store.shared_for_tier(scope, tier),
@@ -396,7 +421,12 @@ impl Recall {
         } else {
             Vec::new()
         };
-        let media = allow_user && !matched_media_terms.is_empty();
+        let policy_media_hit = allow_user
+            && crate::shared::Policy::default_cached().ok().is_some_and(|p| {
+                p.matches_domain("media_preferences", query)
+                    || p.matches_domain("volume_preference", query)
+            });
+        let media = allow_user && (!matched_media_terms.is_empty() || policy_media_hit);
         let mut memories = Map::from_iter([
             ("device_aliases".to_owned(), json!([])),
             ("clarification_defaults".to_owned(), json!([])),
@@ -435,34 +465,6 @@ impl Recall {
                     category.category.clone(),
                     merge_shared_category(&category.category, value),
                 );
-            }
-        }
-        if let Some(ctx) = crate::langfuse::current_trace() {
-            if ctx.sampled && self.store.langfuse().is_enabled() {
-                let category_counts = json!({
-                    "device_aliases": memories.get("device_aliases").and_then(Value::as_array).map_or(0, Vec::len),
-                    "clarification_defaults": memories.get("clarification_defaults").and_then(Value::as_array).map_or(0, Vec::len),
-                    "volume_preference": memories.get("volume_preference").and_then(Value::as_array).map_or(0, Vec::len),
-                    "locale_preference": memories.get("locale_preference").and_then(Value::as_array).map_or(0, Vec::len),
-                    "reply_preferences": memories.get("reply_preferences").and_then(Value::as_array).map_or(0, Vec::len),
-                });
-                self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                    id: None,
-                    trace_id: ctx.trace_id,
-                    parent_observation_id: ctx.parent_observation_id,
-                    name: "recall.public_memory".into(),
-                    start_time: span_start,
-                    end_time: chrono::Utc::now(),
-                    input: Some(json!({"query": query, "lang": lang.as_str(), "security_tier": tier.as_str()})),
-                    output: Some(json!({
-                        "media_matched": media,
-                        "matched_media_terms": matched_media_terms,
-                        "category_counts": category_counts,
-                    })),
-                    metadata: json!({"module": "public_recall", "lang": lang.as_str(), "media_matched": media, "security_tier": tier.as_str()}),
-                    level: "DEFAULT",
-                    status_message: None,
-                });
             }
         }
         Ok(
@@ -541,6 +543,7 @@ impl Recall {
             return Err(Error::Invalid("invalid_search_limits"));
         }
         validate_query(query)?;
+        let lang = self.resolve_request_lang(query, explicit_lang);
         let started = Instant::now();
         let bypass_model = model_timeout_ms == Some(0);
         let effective_timeout_ms = model_timeout_ms
@@ -553,45 +556,13 @@ impl Recall {
             + Duration::from_millis(
                 effective_timeout_ms.saturating_add(PRIVATE_RECALL_IO_HEADROOM_MS),
             );
-        if crate::private_policy::rules()?.skip_context_recall(query) {
-            if let Some(ctx) = crate::langfuse::current_trace() {
-                if ctx.sampled && self.store.langfuse().is_enabled() {
-                    let now = chrono::Utc::now();
-                    self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                        id: None,
-                        trace_id: ctx.trace_id,
-                        parent_observation_id: ctx.parent_observation_id,
-                        name: "prefilter.context_skip".into(),
-                        start_time: now,
-                        end_time: now,
-                        input: Some(json!({"query": query})),
-                        output: Some(json!({"decision": "intercept"})),
-                        metadata: json!({"module": "prefilter", "filter": "private_context_skip", "decision": "intercept"}),
-                        level: "DEFAULT",
-                        status_message: Some("skipped_context_recall".into()),
-                    });
-                }
-            }
-            return Ok((
-                search_not_required(
-                    started,
-                    SearchPlan {
-                        date_term: vec![],
-                        keywords: vec![],
-                    },
-                    max_turns,
-                    max_bytes,
-                ),
-                0,
-            ));
-        }
+
         let request_time = now_ms();
         let local_now = chrono::Local
             .timestamp_millis_opt(request_time)
             .earliest()
             .ok_or(Error::Invalid("invalid_clock"))?;
         let today = local_now.date_naive();
-        let lang = self.resolve_request_lang(query, explicit_lang);
         if bypass_model {
             let recent_turns = match prefetched_recent {
                 Some(turns) => turns.to_vec(),
@@ -758,6 +729,12 @@ impl Recall {
             let is_implicit_miss = !recent_turns.is_empty()
                 && context_query.is_some()
                 && !crate::private_policy::rules()?.noise_only(query)
+                && !{
+                    let rec_ext = self.calendar.extract_recall_dates_for_lang(query, today, Some(lang));
+                    let rec_clean = crate::text_norm::strip_recall_followup_fillers(&rec_ext.stripped_query, Some(lang));
+                    crate::private_policy::rules()?.noise_only(&rec_ext.stripped_query)
+                        || crate::private_policy::rules()?.noise_only(&rec_clean.cleaned_query)
+                }
                 && (crate::text_norm::has_implicit_pronoun(query, Some(lang))
                     || is_short_elliptical
                     || (cur_clean.emptied && query.chars().any(|c| c == '?' || c == '？')));
@@ -927,7 +904,6 @@ impl Recall {
                 keyword_groups = scoped;
             }
         }
-        let fts_start = chrono::Utc::now();
         let cand_limit = max_turns.saturating_mul(3).clamp(24, 64);
         let mut turns = before(
             io_deadline,
@@ -1117,23 +1093,6 @@ impl Recall {
                 retrieval_method = "model_date_window_relax";
             }
         }
-        if let Some(ctx) = crate::langfuse::current_trace() {
-            if ctx.sampled && self.store.langfuse().is_enabled() {
-                self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                    id: None,
-                    trace_id: ctx.trace_id,
-                    parent_observation_id: ctx.parent_observation_id,
-                    name: "context.fts5_search".into(),
-                    start_time: fts_start,
-                    end_time: chrono::Utc::now(),
-                    input: Some(json!({"date_term": plan.date_term, "dropped_date_terms": dropped_date_terms, "keywords": plan.keywords, "lang": lang.as_str()})),
-                    output: Some(json!({"turns_found": turns.len(), "retrieval_method": retrieval_method})),
-                    metadata: json!({"module": "private_context", "narrow_date_windows": narrow_date_windows, "dropped_date_terms_count": dropped_date_terms.len(), "retrieval_method": retrieval_method}),
-                    level: "DEFAULT",
-                    status_message: None,
-                });
-            }
-        }
         let (turns, dedup_dropped) = if let Some(exclude) = exclude_recent_turns {
             filter_recent_turns_preserving_relevance(turns, exclude, false)
         } else {
@@ -1240,7 +1199,6 @@ impl Recall {
         lang: crate::lang::Lang,
         exclude_recent_turns: Option<&[Turn]>,
     ) -> Result<(Value, usize)> {
-        let fb_start = chrono::Utc::now();
         let extracted = self
             .calendar
             .extract_fallback_dates_for_lang(query, today, Some(lang));
@@ -1250,6 +1208,11 @@ impl Recall {
                 .windows
                 .iter()
                 .all(|w| (w.end - w.start).num_days() <= 14);
+        let browse_date_windows = has_date_windows
+            && extracted
+                .windows
+                .iter()
+                .all(|w| (w.end - w.start).num_days() <= 366);
         let full_ranges = if extracted.windows.is_empty() {
             vec![(None, None)]
         } else {
@@ -1284,7 +1247,7 @@ impl Recall {
         } else {
             tokenize_fallback_query(&cur_clean.cleaned_query, lang)
         };
-        let (context_query, context_turns_scanned, antecedent_turn_ids) =
+        let (context_query, _, antecedent_turn_ids) =
             build_context_antecedent_query(
                 recent_turns,
                 query,
@@ -1316,105 +1279,154 @@ impl Recall {
             .saturating_add(exclude_count)
             .saturating_mul(2)
             .clamp(16, 64);
-        let (mut cur_turns, mut ctx_turns, mut thread_turn_count) = before(
-            deadline,
-            self.store.search_turns_fallback_dual_with_lang(
-                scope.clone(),
-                ranges.clone(),
-                cur_terms.clone(),
-                ctx_terms.clone(),
-                cur_limit,
-                ctx_limit,
-                Some(lang),
-            ),
-        )
-        .await?;
-        let mut subday_used = subday_ranges.is_some();
-        if subday_used && cur_turns.is_empty() && ctx_turns.is_empty() {
-            subday_used = false;
-            ranges = full_ranges.clone();
-            let retried = before(
-                deadline,
-                self.store.search_turns_fallback_dual_with_lang(
-                    scope.clone(),
-                    ranges.clone(),
-                    cur_terms.clone(),
-                    ctx_terms.clone(),
-                    cur_limit,
-                    ctx_limit,
-                    Some(lang),
-                ),
-            )
-            .await?;
-            cur_turns = retried.0;
-            ctx_turns = retried.1;
-            thread_turn_count = retried.2;
-        }
+        let low_q = query.trim().to_ascii_lowercase();
+        let stripped_trim = extracted.stripped_query.trim();
+        let is_elliptical_date_followup = stripped_trim.starts_with('那')
+            || low_q.starts_with("what about ")
+            || low_q.starts_with("how about ")
+            || low_q.starts_with("and ")
+            || low_q.starts_with("und ")
+            || low_q.starts_with("et ")
+            || low_q.starts_with("e ")
+            || low_q.starts_with("y ");
+        let is_pure_date_browse = browse_date_windows
+            && cur_terms.is_empty()
+            && !is_elliptical_date_followup
+            && !crate::text_norm::has_implicit_pronoun(&extracted.stripped_query, Some(lang));
 
-        let (mut turns, mut fb_trace) =
-            crate::retrieval::rank_context_turns_fallback_with_trace_and_headroom(
-                query,
-                &extracted.stripped_query,
-                context_query.as_deref(),
-                &antecedent_turn_ids,
-                cur_turns,
-                ctx_turns,
-                thread_turn_count,
-                rank_limit,
-                exclude_count,
-                Some(lang),
-            );
-        if subday_used && turns.is_empty() {
-            ranges = full_ranges;
-            let retried = before(
-                deadline,
-                self.store.search_turns_fallback_dual_with_lang(
-                    scope.clone(),
-                    ranges.clone(),
-                    cur_terms.clone(),
-                    ctx_terms.clone(),
-                    cur_limit,
-                    ctx_limit,
-                    Some(lang),
-                ),
-            )
-            .await?;
-            let (full_turns, full_trace) =
-                crate::retrieval::rank_context_turns_fallback_with_trace_and_headroom(
-                    query,
-                    &extracted.stripped_query,
-                    context_query.as_deref(),
-                    &antecedent_turn_ids,
-                    retried.0,
-                    retried.1,
-                    retried.2,
-                    rank_limit,
-                    exclude_count,
-                    Some(lang),
-                );
-            turns = full_turns;
-            fb_trace = full_trace;
-        }
-
-        let mut narrow_date_relax_triggered = false;
-        let mut final_branch = fb_trace.branch;
-        if turns.is_empty() && narrow_date_windows {
-            narrow_date_relax_triggered = true;
-            turns = before(
+        let (turns, final_branch) = if is_pure_date_browse {
+            let mut browsed = before(
                 deadline,
                 self.store.search_turns_with_lang(
-                    scope,
-                    ranges,
+                    scope.clone(),
+                    ranges.clone(),
                     Vec::new(),
                     rank_limit,
                     Some(lang),
                 ),
             )
             .await?;
-            if !turns.is_empty() {
-                final_branch = "narrow_date_relax";
+            if subday_ranges.is_some() && browsed.is_empty() {
+                browsed = before(
+                    deadline,
+                    self.store.search_turns_with_lang(
+                        scope,
+                        full_ranges,
+                        Vec::new(),
+                        rank_limit,
+                        Some(lang),
+                    ),
+                )
+                .await?;
             }
-        }
+            let branch = if browsed.is_empty() {
+                "current_miss"
+            } else {
+                "narrow_date_relax"
+            };
+            (browsed, branch)
+        } else {
+            let (mut cur_turns, mut ctx_turns, mut thread_turn_count) = before(
+                deadline,
+                self.store.search_turns_fallback_dual_with_lang(
+                    scope.clone(),
+                    ranges.clone(),
+                    cur_terms.clone(),
+                    ctx_terms.clone(),
+                    cur_limit,
+                    ctx_limit,
+                    Some(lang),
+                ),
+            )
+            .await?;
+            let mut subday_used = subday_ranges.is_some();
+            if subday_used && cur_turns.is_empty() && ctx_turns.is_empty() {
+                subday_used = false;
+                ranges = full_ranges.clone();
+                let retried = before(
+                    deadline,
+                    self.store.search_turns_fallback_dual_with_lang(
+                        scope.clone(),
+                        ranges.clone(),
+                        cur_terms.clone(),
+                        ctx_terms.clone(),
+                        cur_limit,
+                        ctx_limit,
+                        Some(lang),
+                    ),
+                )
+                .await?;
+                cur_turns = retried.0;
+                ctx_turns = retried.1;
+                thread_turn_count = retried.2;
+            }
+
+            let (mut turns, mut fb_trace) =
+                crate::retrieval::rank_context_turns_fallback_with_trace_and_headroom(
+                    query,
+                    &extracted.stripped_query,
+                    context_query.as_deref(),
+                    &antecedent_turn_ids,
+                    cur_turns,
+                    ctx_turns,
+                    thread_turn_count,
+                    rank_limit,
+                    exclude_count,
+                    Some(lang),
+                );
+            if subday_used && turns.is_empty() {
+                ranges = full_ranges;
+                let retried = before(
+                    deadline,
+                    self.store.search_turns_fallback_dual_with_lang(
+                        scope.clone(),
+                        ranges.clone(),
+                        cur_terms.clone(),
+                        ctx_terms.clone(),
+                        cur_limit,
+                        ctx_limit,
+                        Some(lang),
+                    ),
+                )
+                .await?;
+                let (full_turns, full_trace) =
+                    crate::retrieval::rank_context_turns_fallback_with_trace_and_headroom(
+                        query,
+                        &extracted.stripped_query,
+                        context_query.as_deref(),
+                        &antecedent_turn_ids,
+                        retried.0,
+                        retried.1,
+                        retried.2,
+                        rank_limit,
+                        exclude_count,
+                        Some(lang),
+                    );
+                turns = full_turns;
+                fb_trace = full_trace;
+            }
+
+            let mut branch = fb_trace.branch;
+            if turns.is_empty()
+                && (narrow_date_windows || (browse_date_windows && cur_terms.is_empty()))
+            {
+                turns = before(
+                    deadline,
+                    self.store.search_turns_with_lang(
+                        scope,
+                        ranges,
+                        Vec::new(),
+                        rank_limit,
+                        Some(lang),
+                    ),
+                )
+                .await?;
+                if !turns.is_empty() {
+                    branch = "narrow_date_relax";
+                }
+            }
+            (turns, branch)
+        };
 
         let effective_max_turns = if final_branch == "context_fallback" {
             max_turns.min(3)
@@ -1443,107 +1455,6 @@ impl Recall {
             .iter()
             .map(|t| vec![t.clone()])
             .collect::<Vec<_>>();
-        if let Some(ctx) = crate::langfuse::current_trace() {
-            if ctx.sampled && self.store.langfuse().is_enabled() {
-                let round4 = |v: f64| (v * 10_000.0).round() / 10_000.0;
-                let cur_filler_hits = fb_trace.cur_filler_clean.matched_fillers.len();
-                let top_candidates_json = fb_trace
-                    .top_candidates
-                    .iter()
-                    .map(|c| {
-                        json!({
-                            "turn_id": c.turn_id,
-                            "cur_raw": round4(c.cur_raw),
-                            "cur_norm": round4(c.cur_norm),
-                            "ctx_raw": round4(c.ctx_raw),
-                            "ctx_norm": round4(c.ctx_norm),
-                            "hybrid_score": round4(c.hybrid_score),
-                            "matched_cur_terms": c.matched_cur_terms,
-                            "matched_ctx_terms": c.matched_ctx_terms,
-                            "kept": c.kept,
-                        })
-                    })
-                    .collect::<Vec<_>>();
-                self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                    id: None,
-                    trace_id: ctx.trace_id,
-                    parent_observation_id: ctx.parent_observation_id,
-                    name: "fallback.fts5_bm25".into(),
-                    start_time: fb_start,
-                    end_time: chrono::Utc::now(),
-                    input: Some(json!({
-                        "query": query,
-                        "stripped_query": extracted.stripped_query,
-                        "cleaned_query": fb_trace.cur_filler_clean.cleaned_query,
-                        "context_query": context_query,
-                        "lang": lang.as_str(),
-                        "reason": reason,
-                        "has_date_windows": has_date_windows,
-                        "narrow_date_windows": narrow_date_windows,
-                    })),
-                    output: Some(json!({
-                        "branch": final_branch,
-                        "date_term": plan.date_term,
-                        "keywords": plan.keywords,
-                        "turns_found": turns.len(),
-                        "effective_max_turns": effective_max_turns,
-                        "filler_clean": {
-                            "cur_matched_fillers": fb_trace.cur_filler_clean.matched_fillers,
-                            "cur_filler_hits": cur_filler_hits,
-                            "cur_emptied": fb_trace.cur_filler_clean.emptied,
-                            "ctx_matched_fillers": fb_trace.ctx_filler_clean.matched_fillers,
-                            "ctx_emptied": fb_trace.ctx_filler_clean.emptied,
-                        },
-                        "gating_boundary": {
-                            "thread_turn_count": fb_trace.thread_turn_count,
-                            "candidate_pool_size": fb_trace.candidate_pool_size,
-                            "cur_channel_count": fb_trace.cur_channel_count,
-                            "ctx_channel_count": fb_trace.ctx_channel_count,
-                            "intersection_count": fb_trace.intersection_count,
-                            "used_context_terms": matches!(final_branch, "context_fallback" | "current_context_intersect"),
-                            "context_turns_scanned": context_turns_scanned,
-                            "idf_max": round4(fb_trace.idf_max),
-                            "norm_cur_floor": fb_trace.norm_cur_floor,
-                            "norm_ctx_floor": fb_trace.norm_ctx_floor,
-                            "has_pronoun": fb_trace.has_pronoun,
-                            "cur_clean_token_count": fb_trace.cur_clean_token_count,
-                            "max_cur_raw": round4(fb_trace.max_cur_raw),
-                            "max_cur_norm": round4(fb_trace.max_cur_norm),
-                            "best_cur_matched_terms": fb_trace.best_cur_matched_terms,
-                            "best_cur_only_single_cjk_bigram": fb_trace.best_cur_only_single_cjk_bigram,
-                            "max_ctx_raw": round4(fb_trace.max_ctx_raw),
-                            "max_ctx_norm": round4(fb_trace.max_ctx_norm),
-                            "best_ctx_matched_terms": fb_trace.best_ctx_matched_terms,
-                            "single_bigram_override": fb_trace.single_bigram_override,
-                            "pronoun_zero_intersection_override": fb_trace.pronoun_zero_intersection_override,
-                            "narrow_date_relax_triggered": narrow_date_relax_triggered,
-                            "relative_cutoff_ratio": fb_trace.relative_cutoff_ratio,
-                            "top_hybrid_score": round4(fb_trace.top_hybrid_score),
-                            "effective_cutoff_score": round4(fb_trace.effective_cutoff_score),
-                            "pre_cutoff_count": fb_trace.pre_cutoff_count,
-                            "post_cutoff_count": fb_trace.post_cutoff_count,
-                            "dropped_by_relative_cutoff": fb_trace.dropped_by_relative_cutoff,
-                            "top_candidates": top_candidates_json,
-                        },
-                    })),
-                    metadata: json!({
-                        "module": "private_context",
-                        "reason": reason,
-                        "branch": final_branch,
-                        "used_context_terms": matches!(final_branch, "context_fallback" | "current_context_intersect"),
-                        "has_pronoun": fb_trace.has_pronoun,
-                        "narrow_date_windows": narrow_date_windows,
-                        "cur_filler_hits": cur_filler_hits,
-                        "intersection_count": fb_trace.intersection_count,
-                        "single_bigram_override": fb_trace.single_bigram_override,
-                        "pronoun_zero_intersection_override": fb_trace.pronoun_zero_intersection_override,
-                        "narrow_date_relax_triggered": narrow_date_relax_triggered,
-                    }),
-                    level: if reason == "model_bypassed" { "DEFAULT" } else { "WARNING" },
-                    status_message: Some(reason.to_owned()),
-                });
-            }
-        }
         let (turns, dedup_dropped) = if let Some(exclude) = exclude_recent_turns {
             filter_recent_turns_preserving_relevance(
                 turns,
@@ -1691,7 +1602,7 @@ impl Recall {
         model_timeout_ms: Option<u64>,
         explicit_lang: Option<crate::lang::Lang>,
     ) -> Result<Value> {
-        self.private_memory_internal(scope, query, model_timeout_ms, explicit_lang, None)
+        self.private_memory_internal(scope, query, model_timeout_ms, explicit_lang, None, None)
             .await
     }
 
@@ -1702,6 +1613,7 @@ impl Recall {
         model_timeout_ms: Option<u64>,
         explicit_lang: Option<crate::lang::Lang>,
         prefetched_recent: Option<&[Turn]>,
+        max_memories: Option<usize>,
     ) -> Result<Value> {
         scope.validate()?;
         validate_query(query)?;
@@ -1717,32 +1629,8 @@ impl Recall {
             + Duration::from_millis(
                 effective_timeout_ms.saturating_add(PRIVATE_RECALL_IO_HEADROOM_MS),
             );
-        if crate::private_policy::rules()?.skip_recall(query) {
-            if let Some(ctx) = crate::langfuse::current_trace() {
-                if ctx.sampled && self.store.langfuse().is_enabled() {
-                    let now = chrono::Utc::now();
-                    self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                        id: None,
-                        trace_id: ctx.trace_id,
-                        parent_observation_id: ctx.parent_observation_id,
-                        name: "prefilter.recall_skip".into(),
-                        start_time: now,
-                        end_time: now,
-                        input: Some(json!({"query": query})),
-                        output: Some(json!({"decision": "intercept"})),
-                        metadata: json!({"module": "prefilter", "filter": "private_recall_skip", "decision": "intercept"}),
-                        level: "DEFAULT",
-                        status_message: Some("skipped_private_recall".into()),
-                    });
-                }
-            }
-            return Ok(
-                json!({"memories":[],"retrieval_required":false,"degraded":false,"elapsed_ms":elapsed(started)}),
-            );
-        }
         let resolved = self.resolve_request_lang(query, explicit_lang);
         let fast_lang = Some(resolved);
-        let cand_start = chrono::Utc::now();
         let today = chrono::Local::now().date_naive();
         let today_ymd = today.format("%Y/%m/%d").to_string();
         let recent_turns = match prefetched_recent {
@@ -1758,8 +1646,34 @@ impl Recall {
             Some((&self.calendar, today)),
             resolved,
         );
+        let query_date_ext = self
+            .calendar
+            .extract_recall_dates_for_lang(query, today, fast_lang);
         let mut recall_queries: Vec<String> = vec![query.to_owned()];
-        let cleaned_cur = crate::text_norm::strip_recall_followup_fillers(query, fast_lang);
+        for w in &query_date_ext.windows {
+            if (w.end - w.start).num_days() <= 35 {
+                let s_ymd = w.start.format("%Y-%m-%d").to_string();
+                let e_ymd = w.end.format("%Y-%m-%d").to_string();
+                let syn = crate::dates::synthesize_date_tokens(&s_ymd, &e_ymd).join(" ");
+                if !syn.is_empty() {
+                    recall_queries.push(syn);
+                }
+            }
+        }
+        let stripped_source = if !query_date_ext.windows.is_empty() {
+            query_date_ext.stripped_query.clone()
+        } else {
+            query.to_owned()
+        };
+        let query_date_ctx = (!query_date_ext.windows.is_empty()).then_some(
+            crate::retrieval::QueryDateContext {
+                today,
+                windows: query_date_ext.windows,
+                stripped_query: query_date_ext.stripped_query,
+            },
+        );
+        let cleaned_cur =
+            crate::text_norm::strip_recall_followup_fillers(&stripped_source, fast_lang);
         if !cleaned_cur.emptied && cleaned_cur.cleaned_query != query {
             recall_queries.push(cleaned_cur.cleaned_query);
         }
@@ -1805,60 +1719,24 @@ impl Recall {
         } else {
             None
         };
-        let mut fallback_started = chrono::Utc::now();
         let (candidates, mut memories, mut degraded, mut reason, resolved_lang, mut fallback_trace) =
             if let Some(fb_reason) = direct_fallback_reason {
-                fallback_started = chrono::Utc::now();
-                let (ranked, fb_trace) = crate::retrieval::rank_fallback_with_context_trace_for_lang_with_corpus(
+                let fb_limit = crate::retrieval::degraded_memory_limit(
+                    query,
+                    fast_lang,
+                    valid_entries.len(),
+                    max_memories,
+                );
+                let (ranked, fb_trace) = crate::retrieval::rank_fallback_with_context_trace_for_lang_with_corpus_and_dates(
                     query,
                     context_query.as_deref(),
                     &valid_entries,
                     now_ms(),
-                    3,
+                    fb_limit,
                     fast_lang,
                     corpus_size,
+                    query_date_ctx.as_ref(),
                 );
-                if let Some(ctx) = crate::langfuse::current_trace() {
-                    if ctx.sampled && self.store.langfuse().is_enabled() {
-                        self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                            id: None,
-                            trace_id: ctx.trace_id,
-                            parent_observation_id: ctx.parent_observation_id,
-                            name: "retrieval.candidates".into(),
-                            start_time: cand_start,
-                            end_time: chrono::Utc::now(),
-                            input: Some(json!({
-                                "query": query,
-                                "cleaned_query": fb_trace.cur_filler_clean.cleaned_query,
-                                "lang": resolved.as_str(),
-                                "has_context_query": context_query.is_some(),
-                            })),
-                            output: Some(json!({
-                                "total_entries": snapshot.entries.len(),
-                                "active_entries": valid_entries.len(),
-                                "candidate_count": 0,
-                                "bypassed_for_fallback": true,
-                                "filler_clean": {
-                                    "cur_matched_fillers": fb_trace.cur_filler_clean.matched_fillers,
-                                    "cur_filler_hits": fb_trace.cur_filler_clean.matched_fillers.len(),
-                                    "cur_emptied": fb_trace.cur_filler_clean.emptied,
-                                    "ctx_matched_fillers": fb_trace.ctx_filler_clean.matched_fillers,
-                                    "ctx_emptied": fb_trace.ctx_filler_clean.emptied,
-                                },
-                            })),
-                            metadata: json!({
-                                "module": "private_recall",
-                                "lang": resolved.as_str(),
-                                "bypassed_for_fallback": true,
-                                "cur_filler_hits": fb_trace.cur_filler_clean.matched_fillers.len(),
-                                "b_text": crate::retrieval::B_TEXT,
-                                "b_triggers": crate::retrieval::B_TRIGGERS,
-                            }),
-                            level: "DEFAULT",
-                            status_message: None,
-                        });
-                    }
-                }
                 (
                     Vec::new(),
                     ranked,
@@ -1880,53 +1758,6 @@ impl Recall {
                         fast_lang,
                         corpus_size,
                     );
-                if let Some(ctx) = crate::langfuse::current_trace() {
-                    if ctx.sampled && self.store.langfuse().is_enabled() {
-                        self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                            id: None,
-                            trace_id: ctx.trace_id,
-                            parent_observation_id: ctx.parent_observation_id,
-                            name: "retrieval.candidates".into(),
-                            start_time: cand_start,
-                            end_time: chrono::Utc::now(),
-                            input: Some(json!({
-                                "query": query,
-                                "cleaned_query": cand_trace.cur_filler_clean.cleaned_query,
-                                "lang": resolved.as_str(),
-                                "has_context_query": context_query.is_some(),
-                            })),
-                            output: Some(json!({
-                                "total_entries": snapshot.entries.len(),
-                                "active_entries": valid_entries.len(),
-                                "candidate_count": candidates.len(),
-                                "bm25_channel_count": cand_trace.bm25_channel_count,
-                                "context_channel_count": cand_trace.context_channel_count,
-                                "score_channel_count": cand_trace.score_channel_count,
-                                "small_bank_short_circuit": cand_trace.small_bank_short_circuit,
-                                "filler_clean": {
-                                    "cur_matched_fillers": cand_trace.cur_filler_clean.matched_fillers,
-                                    "cur_filler_hits": cand_trace.cur_filler_clean.matched_fillers.len(),
-                                    "cur_emptied": cand_trace.cur_filler_clean.emptied,
-                                    "ctx_matched_fillers": cand_trace.ctx_filler_clean.matched_fillers,
-                                    "ctx_emptied": cand_trace.ctx_filler_clean.emptied,
-                                },
-                            })),
-                            metadata: json!({
-                                "module": "private_recall",
-                                "lang": resolved.as_str(),
-                                "bm25_limit": self.config.bm25_candidates,
-                                "context_limit": self.config.context_candidates,
-                                "score_limit": self.config.score_candidates,
-                                "small_bank_short_circuit": cand_trace.small_bank_short_circuit,
-                                "cur_filler_hits": cand_trace.cur_filler_clean.matched_fillers.len(),
-                                "b_text": crate::retrieval::B_TEXT,
-                                "b_triggers": crate::retrieval::B_TRIGGERS,
-                            }),
-                            level: "DEFAULT",
-                            status_message: None,
-                        });
-                    }
-                }
                 if candidates.is_empty() {
                     return Ok(json!({"memories":[],"revision":snapshot.revision,
                         "degraded":false,"elapsed_ms":elapsed(started)}));
@@ -2009,16 +1840,22 @@ impl Recall {
                 match selected {
                     Ok(memories) => (candidates, memories, false, None, fast_lang, None),
                     Err(error) => {
-                        fallback_started = chrono::Utc::now();
+                        let fb_limit = crate::retrieval::degraded_memory_limit(
+                            query,
+                            fast_lang,
+                            valid_entries.len(),
+                            max_memories,
+                        );
                         let (ranked, fb_trace) =
-                            crate::retrieval::rank_fallback_with_context_trace_for_lang_with_corpus(
+                            crate::retrieval::rank_fallback_with_context_trace_for_lang_with_corpus_and_dates(
                                 query,
                                 context_query.as_deref(),
                                 &valid_entries,
                                 now_ms(),
-                                3,
+                                fb_limit,
                                 fast_lang,
                                 corpus_size,
+                                query_date_ctx.as_ref(),
                             );
                         (
                             candidates,
@@ -2067,15 +1904,21 @@ impl Recall {
                         .is_ok_and(|expired| !expired)
                 })
                 .collect::<Vec<_>>();
-            fallback_started = chrono::Utc::now();
-            let (ranked, fb_trace) = crate::retrieval::rank_fallback_with_context_trace_for_lang_with_corpus(
+            let fb_limit = crate::retrieval::degraded_memory_limit(
+                query,
+                resolved_lang,
+                current_candidates.len(),
+                max_memories,
+            );
+            let (ranked, fb_trace) = crate::retrieval::rank_fallback_with_context_trace_for_lang_with_corpus_and_dates(
                 query,
                 context_query.as_deref(),
                 &current_candidates,
                 now_ms(),
-                3,
+                fb_limit,
                 resolved_lang,
                 current_corpus,
+                query_date_ctx.as_ref(),
             );
             memories = ranked;
             fallback_trace = Some(fb_trace);
@@ -2083,141 +1926,48 @@ impl Recall {
             degraded = true;
             reason = Some("memory_changed_during_recall".to_owned());
         }
-        let before_disambig = memories.len();
         crate::retrieval::disambiguate(query, &mut memories, &disambig_pool);
-        let disambiguated_dropped = before_disambig.saturating_sub(memories.len());
-        let ids = memories.iter().map(|m| m.id.clone()).collect::<Vec<_>>();
-        let touch_entries = memories
-            .iter()
-            .map(|m| (m.id.clone(), m.row_revision))
-            .collect::<Vec<_>>();
         let touch_ts = now_ms();
-        let reinforce_score = !degraded;
-        let access_recorded = if touch_entries.is_empty() {
+        let touch_items = memories
+            .iter()
+            .map(|m| {
+                let reinforce_item = if degraded {
+                    fallback_trace
+                        .as_ref()
+                        .is_some_and(|t| t.reinforced_ids.contains(&m.id))
+                } else {
+                    true
+                };
+                (m.id.clone(), m.row_revision, reinforce_item)
+            })
+            .collect::<Vec<_>>();
+        let access_recorded = if touch_items.is_empty() {
             true
         } else {
-            self.store.queue_touch_entries_with_epoch(
+            self.store.queue_touch_items_with_epoch(
                 scope.clone(),
-                &touch_entries,
+                &touch_items,
                 touch_ts,
-                reinforce_score,
+                degraded,
                 Some(final_touch_epoch),
             )
         };
         if access_recorded {
             for m in &mut memories {
-                m.usage.recall_count = m.usage.recall_count.saturating_add(1);
-                if reinforce_score {
-                    m.last_accessed_at_ms = m.last_accessed_at_ms.max(touch_ts);
-                    m.usage.last_recalled_at_ms = Some(
-                        m.usage
-                            .last_recalled_at_ms
-                            .map_or(touch_ts, |old| old.max(touch_ts)),
-                    );
-                    m.usage.access_count = m.usage.access_count.max(1).saturating_add(1);
-                }
-            }
-        }
-        if degraded {
-            if let Some(ctx) = crate::langfuse::current_trace() {
-                if ctx.sampled && self.store.langfuse().is_enabled() {
-                    let r = reason.as_deref().unwrap_or("degraded");
-                    let fb = fallback_trace.as_ref();
-                    let round4 = |v: f64| (v * 10_000.0).round() / 10_000.0;
-                    let top_candidates_json = fb
-                        .map(|t| {
-                            t.top_candidates
-                                .iter()
-                                .map(|c| {
-                                    json!({
-                                        "id": c.id,
-                                        "cur_raw": round4(c.cur_raw),
-                                        "cur_norm": round4(c.cur_norm),
-                                        "ctx_raw": round4(c.ctx_raw),
-                                        "ctx_norm": round4(c.ctx_norm),
-                                        "hotness_u": round4(c.hotness_u),
-                                        "hybrid_score": round4(c.hybrid_score),
-                                        "matched_cur_terms": c.matched_cur_terms,
-                                        "matched_ctx_terms": c.matched_ctx_terms,
-                                        "kept": c.kept,
-                                    })
-                                })
-                                .collect::<Vec<_>>()
-                        })
-                        .unwrap_or_default();
-                    let branch = fb.map_or("empty", |t| t.branch);
-                    let single_bigram_override = fb.is_some_and(|t| t.single_bigram_override);
-                    let cur_filler_hits =
-                        fb.map_or(0, |t| t.cur_filler_clean.matched_fillers.len());
-                    self.store.langfuse().record_span(crate::langfuse::SpanRecord {
-                        id: None,
-                        trace_id: ctx.trace_id,
-                        parent_observation_id: ctx.parent_observation_id,
-                        name: "fallback.bm25_decay".into(),
-                        start_time: fallback_started,
-                        end_time: chrono::Utc::now(),
-                        input: Some(json!({
-                            "query": query,
-                            "cleaned_query": fb.map_or("", |t| t.cur_filler_clean.cleaned_query.as_str()),
-                            "context_query": context_query,
-                            "lang": resolved.as_str(),
-                            "reason": r,
-                        })),
-                        output: Some(json!({
-                            "branch": branch,
-                            "recalled_count": memories.len(),
-                            "recalled_ids": ids,
-                            "disambiguated_dropped": disambiguated_dropped,
-                            "touch_reinforce_score": reinforce_score,
-                            "filler_clean": {
-                                "cur_matched_fillers": fb.map(|t| &t.cur_filler_clean.matched_fillers),
-                                "cur_filler_hits": cur_filler_hits,
-                                "cur_emptied": fb.is_some_and(|t| t.cur_filler_clean.emptied),
-                                "ctx_matched_fillers": fb.map(|t| &t.ctx_filler_clean.matched_fillers),
-                                "ctx_emptied": fb.is_some_and(|t| t.ctx_filler_clean.emptied),
-                            },
-                            "gating_boundary": {
-                                "bank_size": fb.map_or(0, |t| t.bank_size),
-                                "idf_max": round4(fb.map_or(0.0, |t| t.idf_max)),
-                                "norm_cur_floor": fb.map_or(0.0, |t| t.norm_cur_floor),
-                                "norm_ctx_floor": fb.map_or(0.0, |t| t.norm_ctx_floor),
-                                "max_cur_raw": round4(fb.map_or(0.0, |t| t.max_cur_raw)),
-                                "max_cur_norm": round4(fb.map_or(0.0, |t| t.max_cur_norm)),
-                                "best_cur_matched_terms": fb.map_or(0, |t| t.best_cur_matched_terms),
-                                "best_cur_only_single_cjk_bigram": fb.is_some_and(|t| t.best_cur_only_single_cjk_bigram),
-                                "cur_clean_token_count": fb.map_or(0, |t| t.cur_clean_token_count),
-                                "max_ctx_raw": round4(fb.map_or(0.0, |t| t.max_ctx_raw)),
-                                "max_ctx_norm": round4(fb.map_or(0.0, |t| t.max_ctx_norm)),
-                                "best_ctx_matched_terms": fb.map_or(0, |t| t.best_ctx_matched_terms),
-                                "has_pronoun": fb.is_some_and(|t| t.has_pronoun),
-                                "single_bigram_override": single_bigram_override,
-                                "single_bigram_ctx_ratio": fb.map_or(0.0, |t| t.single_bigram_ctx_ratio),
-                                "relative_cutoff_ratio": fb.map_or(0.0, |t| t.relative_cutoff_ratio),
-                                "top_hybrid_score": round4(fb.map_or(0.0, |t| t.top_hybrid_score)),
-                                "effective_cutoff_score": round4(fb.map_or(0.0, |t| t.effective_cutoff_score)),
-                                "effective_limit": fb.map_or(0, |t| t.effective_limit),
-                                "pre_cutoff_count": fb.map_or(0, |t| t.pre_cutoff_count),
-                                "post_cutoff_count": fb.map_or(0, |t| t.post_cutoff_count),
-                                "dropped_by_relative_cutoff": fb.map_or(0, |t| t.dropped_by_relative_cutoff),
-                                "top_candidates": top_candidates_json,
-                            },
-                        })),
-                        metadata: json!({
-                            "module": "private_recall",
-                            "reason": r,
-                            "branch": branch,
-                            "single_bigram_override": single_bigram_override,
-                            "cur_filler_hits": cur_filler_hits,
-                            "disambiguated_dropped": disambiguated_dropped,
-                            "w_text": crate::retrieval::TEXT_FIELD_WEIGHT,
-                            "w_triggers": crate::retrieval::TRIGGER_FIELD_WEIGHT,
-                            "b_text": crate::retrieval::B_TEXT,
-                            "b_triggers": crate::retrieval::B_TRIGGERS,
-                        }),
-                        level: if r == "model_bypassed" { "DEFAULT" } else { "WARNING" },
-                        status_message: Some(r.to_owned()),
-                    });
-                }
+                let reinforce_item = if degraded {
+                    fallback_trace
+                        .as_ref()
+                        .is_some_and(|t| t.reinforced_ids.contains(&m.id))
+                } else {
+                    true
+                };
+                let delta =
+                    crate::store::TouchDelta::single_for_mode(touch_ts, reinforce_item, degraded);
+                crate::store::apply_touch_delta_to_usage(
+                    &mut m.last_accessed_at_ms,
+                    &mut m.usage,
+                    delta,
+                );
             }
         }
         let mut body = json!({"memories":memories,"revision":final_revision,
@@ -2233,6 +1983,7 @@ impl Recall {
         Ok(body)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn fused_recall_with_options(
         &self,
         scope: Scope,
@@ -2242,8 +1993,32 @@ impl Recall {
         max_bytes: usize,
         explicit_lang: Option<crate::lang::Lang>,
     ) -> Result<Value> {
+        self.fused_recall_with_max_memories(
+            scope,
+            query,
+            recent_turn_count,
+            max_turns,
+            max_bytes,
+            explicit_lang,
+            None,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn fused_recall_with_max_memories(
+        &self,
+        scope: Scope,
+        query: &str,
+        recent_turn_count: usize,
+        max_turns: usize,
+        max_bytes: usize,
+        explicit_lang: Option<crate::lang::Lang>,
+        max_memories: Option<usize>,
+    ) -> Result<Value> {
         scope.validate()?;
         validate_query(query)?;
+        let lang = self.resolve_request_lang(query, explicit_lang);
         if recent_turn_count == 0
             || recent_turn_count > 20
             || max_turns == 0
@@ -2254,7 +2029,6 @@ impl Recall {
             return Err(Error::Invalid("invalid_fused_recall_limits"));
         }
         let started = Instant::now();
-        let lang = self.resolve_request_lang(query, explicit_lang);
         let mut partial_errors = Map::new();
         let recent_fetch_limit = recent_turn_count.max(3);
         let recent_turns_all = match before(
@@ -2282,6 +2056,7 @@ impl Recall {
                 Some(0),
                 Some(lang),
                 Some(antecedent_slice),
+                max_memories,
             ),
             self.search_private_context_internal(
                 scope.clone(),
@@ -2694,11 +2469,7 @@ fn build_context_antecedent_query(
             };
             let has_pro = crate::text_norm::has_implicit_pronoun(trimmed, Some(lang));
             if !cleaned.emptied {
-                let base_clean = crate::text_norm::strip_recall_followup_fillers_with_overlay(
-                    &stripped,
-                    Some(lang),
-                    Some(&crate::rsi::TextOverlayHarness::default()),
-                );
+                let base_clean = crate::text_norm::strip_recall_followup_fillers(&stripped, Some(lang));
                 collected.push(if base_clean.emptied {
                     stripped.clone()
                 } else {
@@ -2708,7 +2479,7 @@ fn build_context_antecedent_query(
             let enough_tokens = if crate::text_norm::contains_cjk(&cleaned.cleaned_query) {
                 tok_count >= 7
             } else {
-                tok_count >= 2
+                tok_count >= 3
             };
             if !cleaned.emptied && !has_pro && enough_tokens {
                 break 'outer;
@@ -2724,11 +2495,7 @@ fn build_context_antecedent_query(
                         crate::text_norm::strip_recall_followup_fillers(&snippet, Some(lang));
                     if !cleaned.emptied {
                         let base_clean =
-                            crate::text_norm::strip_recall_followup_fillers_with_overlay(
-                                &snippet,
-                                Some(lang),
-                                Some(&crate::rsi::TextOverlayHarness::default()),
-                            );
+                            crate::text_norm::strip_recall_followup_fillers(&snippet, Some(lang));
                         collected.push(if base_clean.emptied {
                             snippet
                         } else {
@@ -3082,6 +2849,7 @@ mod tests {
                 namespace: String::new(),
                 memory_key: String::new(),
                 row_revision: 1,
+                ..Default::default()
             })
             .collect::<Vec<_>>();
         for value in [
@@ -3118,7 +2886,6 @@ mod tests {
                     input: MessageInput {
                         message_id: format!("message-{index}"),
                         turn_id,
-                        ordinal: 0,
                         role: Role::User,
                         content: format!("{index}{}。", "中文".repeat(400)),
                         lang: "zh-Hans".into(),
@@ -3209,7 +2976,6 @@ mod tests {
                 MessageInput {
                     message_id: "seed-u0".into(),
                     turn_id: "seed-turn".into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: "用于初始化私有记忆的对话".into(),
                     lang: "zh-Hans".into(),
@@ -3253,6 +3019,7 @@ mod tests {
             namespace: String::new(),
             memory_key: String::new(),
             row_revision: 1,
+            ..Default::default()
         }
     }
 

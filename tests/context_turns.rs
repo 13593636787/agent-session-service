@@ -38,7 +38,6 @@ async fn chain(db: &Store, id: &str) {
             MessageInput {
                 message_id: format!("{id}-{i}"),
                 turn_id: id.into(),
-                ordinal: i as u32,
                 role,
                 content: text.into(),
                 lang: "zh-Hans".into(),

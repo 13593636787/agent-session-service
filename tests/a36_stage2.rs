@@ -334,7 +334,7 @@ async fn unified_messages_three_tier_read_write_ordering_and_cascade_delete() {
     .await;
     assert_eq!(st, 200);
 
-    for (turn, mid, ord, role, content) in [
+    for (turn, mid, _ord, role, content) in [
         ("turn-1", "m-u1", 0, "user", "帮我查一下明天上海天气"),
         ("turn-1", "m-a1", 1, "assistant", "明天上海晴转多云，18到26度"),
         ("turn-2", "m-u2", 0, "user", "顺便记一下我喜欢简洁回复"),
@@ -347,13 +347,12 @@ async fn unified_messages_three_tier_read_write_ordering_and_cascade_delete() {
             &h_a,
             Some(json!({
                 "thread_id": "t-main",
-                "message": {
+                "messages": [{
                     "turn_id": turn,
                     "message_id": mid,
-                    "ordinal": ord,
                     "role": role,
                     "content": content
-                }
+                }]
             })),
         )
         .await;
@@ -409,7 +408,7 @@ async fn unified_messages_three_tier_read_write_ordering_and_cascade_delete() {
         &h_a_unver,
         Some(json!({
             "thread_id": "t-unver-msg",
-            "message": {"turn_id": "tu1", "message_id": "mu1", "role": "user", "content": "非主写者不允许"}
+            "messages": [{"turn_id": "tu1", "message_id": "mu1", "role": "user", "content": "非主写者不允许"}]
         })),
     )
     .await;
@@ -422,7 +421,7 @@ async fn unified_messages_three_tier_read_write_ordering_and_cascade_delete() {
         &h_a_unver,
         Some(json!({
             "thread_id": "t-main",
-            "message": {"turn_id": "tu1", "message_id": "mu1", "role": "user", "content": "跨档位拒绝"}
+            "messages": [{"turn_id": "tu1", "message_id": "mu1", "role": "user", "content": "跨档位拒绝"}]
         })),
     )
     .await;
@@ -439,7 +438,7 @@ async fn unified_messages_three_tier_read_write_ordering_and_cascade_delete() {
             hdr,
             Some(json!({
                 "thread_id": tid,
-                "message": {"turn_id": "t1", "message_id": uid, "role": "user", "content": "你好"}
+                "messages": [{"turn_id": "t1", "message_id": uid, "role": "user", "content": "你好"}]
             })),
         )
         .await;
@@ -451,7 +450,7 @@ async fn unified_messages_three_tier_read_write_ordering_and_cascade_delete() {
             hdr,
             Some(json!({
                 "thread_id": tid,
-                "message": {"turn_id": "t1", "message_id": aid, "role": "assistant", "content": "你好！"}
+                "messages": [{"turn_id": "t1", "message_id": aid, "role": "assistant", "content": "你好！"}]
             })),
         )
         .await;

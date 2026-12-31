@@ -13,6 +13,10 @@ pub(crate) const B_TEXT: f64 = 0.75;
 pub(crate) const B_TRIGGERS: f64 = 0.25;
 pub(crate) const TEXT_FIELD_WEIGHT: f64 = 0.75;
 pub(crate) const TRIGGER_FIELD_WEIGHT: f64 = 0.45;
+pub(crate) const KEY_FIELD_WEIGHT: f64 = 0.60;
+pub(crate) const DATE_FIELD_WEIGHT: f64 = 0.40;
+const B_KEY: f64 = 0.25;
+const B_DATE: f64 = 0.15;
 const FALLBACK_SCORE_BOOST: f64 = 0.12;
 const FALLBACK_RELATIVE_CUTOFF: f64 = 0.45;
 const FALLBACK_CONTEXT_RELATIVE_CUTOFF: f64 = 0.55;
@@ -37,6 +41,613 @@ struct Bm25fDocDetail {
     norm_score: f64,
     matched_terms: usize,
     matched_non_cjk_bigram: bool,
+    matched_primary_field: bool,
+    matched_text_or_key: bool,
+    matched_term_set: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct QueryDateContext {
+    pub today: chrono::NaiveDate,
+    pub windows: Vec<crate::dates::DateWindow>,
+    pub stripped_query: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct QueryRetrievalMode {
+    pub is_enumeration: bool,
+    pub is_disjunctive_comparison: bool,
+    pub disjunctive_subqueries: Option<(String, String)>,
+}
+
+impl QueryRetrievalMode {
+    pub fn as_str(&self) -> &'static str {
+        if self.is_enumeration && self.is_disjunctive_comparison {
+            "enum_comparison"
+        } else if self.is_enumeration {
+            "enumeration"
+        } else if self.is_disjunctive_comparison {
+            "comparison"
+        } else {
+            "standard"
+        }
+    }
+}
+
+fn is_valid_two_event_comparison_pair(a: &str, b: &str, lang: Option<Lang>) -> bool {
+    let is_routine = |s: &str| {
+        let low = crate::text_norm::fold_for_search(s);
+        matches!(
+            low.trim(),
+            "bed"
+                | "bedtime"
+                | "sleep"
+                | "work"
+                | "lunch"
+                | "dinner"
+                | "breakfast"
+                | "noon"
+                | "midnight"
+                | "school"
+                | "class"
+                | "睡觉"
+                | "睡前"
+                | "下班"
+                | "上班"
+                | "午饭"
+                | "晚饭"
+                | "早饭"
+                | "中午"
+        )
+    };
+    if is_routine(a) || is_routine(b) {
+        return false;
+    }
+    let ta: BTreeSet<String> = tokens_for_lang(a, lang).into_iter().collect();
+    let tb: BTreeSet<String> = tokens_for_lang(b, lang).into_iter().collect();
+    ta.len() >= 2 && tb.len() >= 2
+}
+
+pub(crate) fn warmup_static_regexes() {
+    let _ = classify_query_mode("which first a or b", Some(Lang::En));
+    let _ = hard_safety_restriction_regex();
+    let _ = standing_pref_tier2_regex();
+    let _ = preference_domain_mask("food");
+    let _ = crate::dates::extract_event_time_metadata("2026-01-01");
+    let _ = crate::private_policy::rules();
+}
+
+pub fn classify_query_mode(query: &str, lang: Option<Lang>) -> QueryRetrievalMode {
+    use regex::Regex;
+    use std::sync::OnceLock;
+    static ENUM_RE: OnceLock<Regex> = OnceLock::new();
+    static COMP_RE: OnceLock<Regex> = OnceLock::new();
+    static BETWEEN_EN_RE: OnceLock<Regex> = OnceLock::new();
+    static BETWEEN_ZH_RE: OnceLock<Regex> = OnceLock::new();
+    static ZH_PAIR_COMP_RE: OnceLock<Regex> = OnceLock::new();
+    static ZH_HAISHI_RE: OnceLock<Regex> = OnceLock::new();
+    static VS_SPLIT_RE: OnceLock<Regex> = OnceLock::new();
+    static OR_SPLIT_RE: OnceLock<Regex> = OnceLock::new();
+    static BEFORE_AFTER_EN_RE: OnceLock<Regex> = OnceLock::new();
+    static BEFORE_AFTER_ZH_RE: OnceLock<Regex> = OnceLock::new();
+
+    let enum_re = ENUM_RE.get_or_init(|| {
+        Regex::new(concat!(
+            r"(?i)(?:",
+            r"\b(?:how\s+many|how\s+often|list\s+all|all\s+the)\b",
+            r"|\bwhat\s+(?:are\s+some|kinds?\s+of|types?\s+of|ways)\b",
+            r"|\bwhat\s+(?:[a-z]{2,15}\s+)?[a-z]{3,}s\s+(?:has|have|did|does|do)\b",
+            r"|(?:多少次|几次|有几|几个|哪些|有哪些|一共|总共|分别|列举|列出|都有什么|都去了|都做了|都买了|都看了)",
+            r"|\b(?:wie\s+viele|wie\s+oft|alle\s+\w+\s+(?:aufzählen|nennen))\b",
+            r"|\b(?:quanti|quante|quante\s+volte|elenca|tutti\s+i|tutte\s+le)\b",
+            r"|\b(?:combien\s+de|combien\s+de\s+fois|tous\s+les|toutes\s+les)\b",
+            r"|\b(?:cuántos|cuántas|cuantos|cuantas|cuántas\s+veces|cuantas\s+veces|todos\s+los|todas\s+las)\b",
+            r")"
+        ))
+        .expect("valid enum_re")
+    });
+    let comp_re = COMP_RE.get_or_init(|| {
+        Regex::new(concat!(
+            r"(?i)(?:",
+            r"\b(?:which|what)\b.{0,80}\b(?:first|earlier|before|after|last|longer|shorter|older|newer|more\s+recent)\b.{0,120}\bor\b",
+            r"|\bbetween\s+.{1,80}\s+and\b",
+            r"|\b(?:which|would|does|did|do)\b.{0,60}\b(?:prefer|rather|more\s+interested|better|switch(?:ed)?\s+to|choose|chose|closer\s+to)\b.{0,80}\bor\b",
+            r"|\b(?:compare|comparison|versus|vs\.?)(?:\b|\s)",
+            r"|(?:哪一个先|哪个先|谁先|先.{1,30}还是|.{1,30}还是先|.{1,30}更早还是|哪一个更|哪个更|和.{1,30}之间|与.{1,30}之间|跟.{1,30}之间|(?:哪一个|哪个|谁|更喜欢|偏好).{0,20}还是|相比|对比)",
+            r"|\b(?:welch\w+\s+.{0,40}(?:zuerst|lieber)|zwischen\s+.{1,40}\s+und\b|vergleich\w*)",
+            r"|\b(?:qual\w*\s+.{0,40}prima|tra\s+.{1,40}\s+e\b|fra\s+.{1,40}\s+e\b|confront\w*)",
+            r"|\b(?:(?:lequel|laquelle|lesquels).{0,40}(?:premier|préfèr)|entre\s+.{1,40}\s+et\b|comparer\b)",
+            r"|\b(?:(?:cuál|cual).{0,40}primero|entre\s+.{1,40}\s+y\b|comparar\b)",
+            r")"
+        ))
+        .expect("valid comp_re")
+    });
+    let between_en = BETWEEN_EN_RE.get_or_init(|| {
+        Regex::new(r"(?i)^(.*?)\bbetween\s+(.{2,70}?)\s+and\s+(.{2,70}?)[?.!\s]*$")
+            .expect("valid between_en")
+    });
+    let between_zh = BETWEEN_ZH_RE.get_or_init(|| {
+        Regex::new(r"^(.*?)(?:和|与|跟)\s*([^，。？！?]{1,30})之间(.*)$").expect("valid between_zh")
+    });
+    let zh_pair_comp = ZH_PAIR_COMP_RE.get_or_init(|| {
+        Regex::new(
+            r"^(?:请问|帮我看看|你还记得|记不记得|在)?\s*([^，,。？！?]{1,36}?)(?:和|与|跟)\s*([^，,。？！?]{1,36}?)(?:当中|里面|里)?[，,\s]*(?:哪一个|哪个|谁)(.*?)[？?!。.\s]*$",
+        )
+        .expect("valid zh_pair_comp")
+    });
+    let zh_haishi = ZH_HAISHI_RE.get_or_init(|| {
+        Regex::new(
+            r"^(?:请问|帮我看看|你还记得|记不记得)?\s*(?:我|我们|用户)?(?:之前|以前|平时|到底|究竟)?(?:是)?(.{2,44}?)还是(.{2,44}?)(?:的)?(?:呢|吗|呀|啊)?[？?!。.\s]*$",
+        )
+        .expect("valid zh_haishi")
+    });
+    let vs_split = VS_SPLIT_RE.get_or_init(|| {
+        Regex::new(r"(?i)^(.{2,90}?)\s+(?:vs\.?|versus)\s+(.{2,100}?)[?.!？。！\s]*$")
+            .expect("valid vs_split")
+    });
+    let or_split = OR_SPLIT_RE.get_or_init(|| {
+        Regex::new(r"(?i)^(.{4,140}?)(?:,\s*|\s+)(?:or|oder|ou|o)\s+(.{2,100}?)[?.!\s]*$")
+            .expect("valid or_split")
+    });
+    let before_after_en = BEFORE_AFTER_EN_RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)^(?:did|was|were|has|had)\s+(.{4,80}?)\s+(?:happen\s+|occur\s+|take\s+place\s+)?(?:before|after|earlier\s+than|later\s+than)\s+(.{4,80}?)[?.!\s]*$",
+        )
+        .expect("valid before_after_en")
+    });
+    let before_after_zh = BEFORE_AFTER_ZH_RE.get_or_init(|| {
+        Regex::new(
+            r"^(?:是|有没有)?(.{2,40}?)(?:比|在)(.{2,40}?)(?:更早|更晚|之前|之后)(?:吗|呢|发生)?[？?!。.\s]*$",
+        )
+        .expect("valid before_after_zh")
+    });
+
+    let effective = lang.or_else(|| crate::lang::detect_text_lang(query));
+    let trimmed = query.trim();
+    let is_enumeration = enum_re.is_match(trimmed);
+    let mut is_disjunctive_comparison = comp_re.is_match(trimmed);
+    let mut disjunctive_subqueries = None;
+    if is_disjunctive_comparison {
+        if let Some(caps) = between_en.captures(trimmed) {
+            let prefix = caps.get(1).map_or("", |m| m.as_str()).trim();
+            let a = caps.get(2).map_or("", |m| m.as_str()).trim();
+            let b = caps.get(3).map_or("", |m| m.as_str()).trim();
+            if !a.is_empty() && !b.is_empty() {
+                disjunctive_subqueries = Some((
+                    format!("{prefix} {a}").trim().to_owned(),
+                    format!("{prefix} {b}").trim().to_owned(),
+                ));
+            }
+        } else if let Some(caps) = between_zh.captures(trimmed) {
+            let a = caps.get(1).map_or("", |m| m.as_str()).trim();
+            let b = caps.get(2).map_or("", |m| m.as_str()).trim();
+            let tail = caps.get(3).map_or("", |m| m.as_str()).trim();
+            if !a.is_empty() && !b.is_empty() {
+                disjunctive_subqueries = Some((
+                    format!("{a} {tail}").trim().to_owned(),
+                    format!("{b} {tail}").trim().to_owned(),
+                ));
+            }
+        } else if let Some(caps) = zh_haishi.captures(trimmed) {
+            let raw_a = caps.get(1).map_or("", |m| m.as_str()).trim();
+            let raw_b = caps.get(2).map_or("", |m| m.as_str()).trim();
+            let a = raw_a.strip_prefix('先').map_or(raw_a, str::trim);
+            let b = raw_b.strip_prefix('先').map_or(raw_b, str::trim);
+            if !a.is_empty() && !b.is_empty() {
+                disjunctive_subqueries = Some((a.to_owned(), b.to_owned()));
+            }
+        } else if let Some(caps) = zh_pair_comp.captures(trimmed) {
+            let a = caps.get(1).map_or("", |m| m.as_str()).trim();
+            let b = caps.get(2).map_or("", |m| m.as_str()).trim();
+            let tail = caps.get(3).map_or("", |m| m.as_str()).trim();
+            if !a.is_empty() && !b.is_empty() {
+                disjunctive_subqueries = Some((
+                    format!("{a} {tail}").trim().to_owned(),
+                    format!("{b} {tail}").trim().to_owned(),
+                ));
+            }
+        } else if let Some(caps) = vs_split.captures(trimmed) {
+            let left = caps.get(1).map_or("", |m| m.as_str()).trim();
+            let right = caps.get(2).map_or("", |m| m.as_str()).trim();
+            if !left.is_empty() && !right.is_empty() {
+                let (frame, a_part) = if let Some(comma) = left.rfind([',', '，']) {
+                    (left[..comma].trim(), left[comma + 1..].trim())
+                } else {
+                    ("", left)
+                };
+                let (b_part, tail) = if let Some(comma) = right.find([',', '，']) {
+                    (right[..comma].trim(), right[comma + 1..].trim())
+                } else {
+                    (right, "")
+                };
+                if !a_part.is_empty() && !b_part.is_empty() {
+                    let qa = format!("{frame} {a_part} {tail}").trim().to_owned();
+                    let qb = format!("{frame} {b_part} {tail}").trim().to_owned();
+                    disjunctive_subqueries = Some((qa, qb));
+                }
+            }
+        } else if let Some(caps) = or_split.captures(trimmed) {
+            let left = caps.get(1).map_or("", |m| m.as_str()).trim();
+            let right = caps.get(2).map_or("", |m| m.as_str()).trim();
+            if !left.is_empty() && !right.is_empty() {
+                let (frame, a_part) = if let Some(comma) = left.rfind(',') {
+                    (left[..comma].trim(), left[comma + 1..].trim())
+                } else {
+                    ("", left)
+                };
+                if !frame.is_empty() && !a_part.is_empty() {
+                    disjunctive_subqueries =
+                        Some((format!("{frame} {a_part}"), format!("{frame} {right}")));
+                } else {
+                    disjunctive_subqueries = Some((left.to_owned(), right.to_owned()));
+                }
+            }
+        }
+        if disjunctive_subqueries.is_none()
+            && !trimmed.to_ascii_lowercase().contains("compare")
+            && !trimmed.to_ascii_lowercase().contains("versus")
+            && !trimmed.contains("相比")
+            && !trimmed.contains("对比")
+        {
+            is_disjunctive_comparison = false;
+        }
+    } else if let Some(caps) = before_after_en.captures(trimmed) {
+        let a = caps.get(1).map_or("", |m| m.as_str()).trim();
+        let b = caps.get(2).map_or("", |m| m.as_str()).trim();
+        if is_valid_two_event_comparison_pair(a, b, effective) {
+            is_disjunctive_comparison = true;
+            disjunctive_subqueries = Some((a.to_owned(), b.to_owned()));
+        }
+    } else if let Some(caps) = before_after_zh.captures(trimmed) {
+        let a = caps.get(1).map_or("", |m| m.as_str()).trim();
+        let b = caps.get(2).map_or("", |m| m.as_str()).trim();
+        if is_valid_two_event_comparison_pair(a, b, effective) {
+            is_disjunctive_comparison = true;
+            disjunctive_subqueries = Some((a.to_owned(), b.to_owned()));
+        }
+    }
+    QueryRetrievalMode {
+        is_enumeration,
+        is_disjunctive_comparison,
+        disjunctive_subqueries,
+    }
+}
+
+
+pub fn is_open_recommendation_advice_query(query: &str) -> bool {
+    let low = crate::text_norm::fold_for_search(query);
+    if low.is_empty() {
+        return false;
+    }
+    if low.contains("last time")
+        || low.contains("you recommended")
+        || low.contains("you suggested")
+        || low.contains("previously recommended")
+        || low.contains("remind me")
+        || low.contains("上次推荐")
+        || low.contains("之前推荐")
+        || low.contains("error:")
+        || low.contains("warning:")
+        || low.contains("traceback")
+        || low.contains("stack trace")
+        || low.contains("compiler error")
+        || low.contains("compiler message")
+        || low.contains("exception:")
+        || low.contains("recommendation letter")
+        || low.contains("letter of recommendation")
+        || low.contains("推荐信")
+    {
+        return false;
+    }
+    if (low.contains("what do doctors recommend")
+        || low.contains("what do guidelines recommend")
+        || low.contains("what does the manual recommend"))
+        && !crate::text_norm::matches_word_boundary(&low, "me")
+        && !crate::text_norm::matches_word_boundary(&low, "my")
+        && !crate::text_norm::matches_word_boundary(&low, "i")
+    {
+        return false;
+    }
+    const EN_CUES: &[&str] = &[
+        "recommend",
+        "recommendation",
+        "recommendations",
+        "suggest",
+        "suggestion",
+        "suggestions",
+    ];
+    if EN_CUES
+        .iter()
+        .any(|w| crate::text_norm::matches_word_boundary(&low, w))
+    {
+        return true;
+    }
+    const PHRASE_CUES: &[&str] = &[
+        "options for me",
+        "options would you",
+        "options can you",
+        "options you can",
+        "options you would",
+        "any tips on what",
+        "any tips for",
+        "tips on what to",
+        "ideas for my",
+        "what should i buy",
+        "what should i get",
+        "what should i choose",
+        "what should i cook",
+        "what should i bake",
+        "what should i wear",
+        "help me choose",
+        "help me pick",
+        "推荐",
+        "有什么建议",
+        "给点建议",
+        "怎么挑",
+        "怎么选",
+        "买什么好",
+        "选哪个好",
+        "有什么忌口",
+        "有啥忌口",
+        "哪些忌口",
+        "什么忌口",
+        "有什么禁忌",
+        "注意什么过敏",
+        "有什么过敏",
+        "饮食禁忌",
+        "饮食注意",
+        "点菜注意",
+        "点餐注意",
+        "做饭注意",
+        "dietary restriction",
+        "dietary restrictions",
+        "food allergies",
+        "food allergy",
+        "foods to avoid",
+        "ingredients to avoid",
+        "empfehlen",
+        "empfehlung",
+        "vorschlag",
+        "vorschlagen",
+        "recommand",
+        "conseill",
+        "consigli",
+        "suggerisc",
+        "raccomand",
+        "recomend",
+        "sugerencia",
+        "aconsej",
+    ];
+    if PHRASE_CUES.iter().any(|p| low.contains(p)) {
+        return true;
+    }
+    let has_meal_or_health_ctx = [
+        "点菜", "点餐", "做饭", "聚餐", "餐厅", "吃饭", "买菜", "零食", "饮食", "用药", "吃药",
+        "dinner", "lunch", "meal", "menu", "cooking", "ordering food", "restaurant", "medication",
+    ]
+    .iter()
+    .any(|k| low.contains(k));
+    let has_caution_ask = [
+        "忌口", "禁忌", "注意", "避开", "不能吃", "过敏",
+        "watch out", "keep in mind", "be careful", "avoid", "allergic",
+    ]
+    .iter()
+    .any(|k| low.contains(k));
+    has_meal_or_health_ctx && has_caution_ask
+}
+
+fn hard_safety_restriction_regex() -> &'static regex::Regex {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| {
+        regex::Regex::new(concat!(
+            r"(?:",
+            r"过敏|忌口|禁用|禁食|乳糖不耐|素食|纯素|清真|无麸质|药物|用药|处方|哮喘|糖尿病|高血压|心脏病",
+            r"|\b(?:allerg\w*|intoleran\w*|vegan\w*|vegetarian\w*|gluten[-\s]?free|dairy[-\s]?free|nut[-\s]?free|halal|kosher|celiac|asthma|diabetes|hypertension|glutenfrei\w*|laktoseintoleran\w*|senza\s+glutine|sans\s+gluten|sin\s+gluten)\b",
+            r")",
+        ))
+        .expect("valid hard_safety_restriction_regex")
+    })
+}
+
+fn standing_pref_tier2_regex() -> &'static regex::Regex {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| {
+        regex::Regex::new(concat!(
+            r"(?:",
+            r"\b(?:prefer\w*|aversion\w*|avoid\w*|dislik\w*|hate[sd]?|hating|allerg\w*|intoleran\w*|steer\s+clear|gluten[-\s]?free|dairy[-\s]?free|vegan\w*|vegetarian\w*|open[-\s]?source|one[-\s]?time|independent\s+brand\w*|smaller.{0,16}independent|sensitive\s+to|favourit\w*|favorit\w*|love[sd]?|loving|enjoy\w*|bevorzug\w*|meidet|prefere\w*|evite\w*|preferisc\w*|evita|prefier\w*)\b",
+            r"|喜欢|偏好|讨厌|不喜欢|忌口|过敏|不耐受|避开|对.{1,8}敏感|敏感肌|只用|买断|无香",
+            r")",
+        ))
+        .expect("valid standing_pref_tier2_regex")
+    })
+}
+
+fn preference_domain_mask(folded: &str) -> u8 {
+    use regex::Regex;
+    use std::sync::OnceLock;
+    static FOOD_RE: OnceLock<Regex> = OnceLock::new();
+    static HEALTH_RE: OnceLock<Regex> = OnceLock::new();
+    static TECH_RE: OnceLock<Regex> = OnceLock::new();
+    static HOME_RE: OnceLock<Regex> = OnceLock::new();
+    static MEDIA_RE: OnceLock<Regex> = OnceLock::new();
+    static TRAVEL_RE: OnceLock<Regex> = OnceLock::new();
+
+    if folded.is_empty() {
+        return 0;
+    }
+    let food = FOOD_RE.get_or_init(|| {
+        Regex::new(r"(?:餐|饭|菜|食|吃|喝|茶|咖啡|酒|甜点|烹饪|食谱|忌口|海鲜|坚果|花生|乳糖|素食|清真|\b(?:food|meal|dinner|lunch|breakfast|eat\w*|drink\w*|coffee|tea|restaurant|cafe|recipe|cook\w*|bak\w*|snack|diet\w*|allerg\w*|vegan\w*|vegetarian\w*|gluten|dairy|nut|nuts|peanut\w*|seafood|spicy)\b)")
+            .expect("valid food_re")
+    });
+    let health = HEALTH_RE.get_or_init(|| {
+        Regex::new(r"(?:护肤|皮肤|面霜|洗面|洗发|香精|无香|敏感肌|睡眠|健身|运动|瑜伽|药|\b(?:skin\w*|cream|lotion|cleanser|shampoo|fragrance|scent\w*|cosmetic\w*|workout|fitness|exercise|yoga|sleep|health|medical|symptom)\b)")
+            .expect("valid health_re")
+    });
+    let tech = TECH_RE.get_or_init(|| {
+        Regex::new(r"(?:软件|应用|工具|代码|编程|开源|订阅|买断|电脑|手机|键盘|路由器|服务器|\b(?:software|app|apps|tool\w*|editor|ide|plugin|open[-\s]?source|subscription|one[-\s]?time|laptop|phone|keyboard|monitor|tech|cloud|cli)\b)")
+            .expect("valid tech_re")
+    });
+    let home = HOME_RE.get_or_init(|| {
+        Regex::new(r"(?:家具|家电|装修|客厅|卧室|厨房|灯|空调|床垫|扫地|收纳|家居|\b(?:home|house|furniture|appliance\w*|sofa|mattress|lamp|lighting|vacuum|kitchenware|decor|interior)\b)")
+            .expect("valid home_re")
+    });
+    let media = MEDIA_RE.get_or_init(|| {
+        Regex::new(r"(?:电影|电视剧|音乐|歌|书|小说|播客|游戏|纪录片|\b(?:movie\w*|film\w*|show\w*|series|music|song\w*|album|book\w*|novel\w*|podcast\w*|game\w*|gaming|read\w*|watch\w*|listen\w*)\b)")
+            .expect("valid media_re")
+    });
+    let travel = TRAVEL_RE.get_or_init(|| {
+        Regex::new(r"(?:旅行|旅游|酒店|航班|机票|露营|徒步|度假|景点|出行|\b(?:travel\w*|trip\w*|vacation|hotel\w*|flight\w*|airline|camp\w*|hik\w*|outdoor\w*|itinerary|destination)\b)")
+            .expect("valid travel_re")
+    });
+    let mut mask = 0u8;
+    if food.is_match(folded) {
+        mask |= 1 << 0;
+    }
+    if health.is_match(folded) {
+        mask |= 1 << 1;
+    }
+    if tech.is_match(folded) {
+        mask |= 1 << 2;
+    }
+    if home.is_match(folded) {
+        mask |= 1 << 3;
+    }
+    if media.is_match(folded) {
+        mask |= 1 << 4;
+    }
+    if travel.is_match(folded) {
+        mask |= 1 << 5;
+    }
+    mask
+}
+
+fn standing_preference_tier(m: &MemoryEntry, bank_len: usize) -> Option<u8> {
+    let low = crate::text_norm::fold_for_search(&m.text);
+    if low.is_empty()
+        || low.starts_with("assistant ")
+        || low.starts_with("for the user")
+        || low.starts_with("for user")
+        || low.starts_with("as of ")
+        || low.contains("is looking for a new")
+        || low.contains("is seeking ")
+        || low.starts_with("助手")
+        || low.starts_with("针对用户")
+    {
+        return None;
+    }
+    if m.validity_date.is_empty() && hard_safety_restriction_regex().is_match(&low) {
+        return Some(3);
+    }
+    if standing_pref_tier2_regex().is_match(&low) {
+        return Some(2);
+    }
+    if !m.event_start_ymd.is_empty() {
+        return None;
+    }
+    if low.contains("picked ") || low.contains("chose ") {
+        return Some(1);
+    }
+    if bank_len <= 12
+        && !low.contains("192.168.")
+        && !low.contains("http://")
+        && !low.contains("https://")
+    {
+        return Some(1);
+    }
+    None
+}
+
+fn supplement_standing_preferences_for_advice(
+    query: &str,
+    entries: &[MemoryEntry],
+    selected: &mut Vec<MemoryEntry>,
+    limit: usize,
+    now: i64,
+) -> usize {
+    if selected.len() >= limit || !is_open_recommendation_advice_query(query) {
+        return 0;
+    }
+    let q_mask = preference_domain_mask(&crate::text_norm::fold_for_search(query));
+    let existing: BTreeSet<String> = selected.iter().map(|m| m.id.clone()).collect();
+    struct PrefCand<'a> {
+        hard_in_domain: bool,
+        domain_rank: u8,
+        domain_overlap: u32,
+        tier: u8,
+        entry: &'a MemoryEntry,
+    }
+    let mut cands: Vec<PrefCand<'_>> = entries
+        .iter()
+        .filter(|m| !existing.contains(&m.id))
+        .filter_map(|m| {
+            let tier = standing_preference_tier(m, entries.len())?;
+            let m_mask = preference_domain_mask(&crate::text_norm::fold_for_search(&m.text));
+            let overlap = if q_mask != 0 {
+                (q_mask & m_mask).count_ones()
+            } else {
+                0
+            };
+            let domain_rank = if q_mask == 0 {
+                1
+            } else if overlap > 0 {
+                2
+            } else if m_mask == 0 {
+                1
+            } else {
+                0
+            };
+            let hard_in_domain = tier == 3 && domain_rank > 0;
+            Some(PrefCand {
+                hard_in_domain,
+                domain_rank,
+                domain_overlap: overlap,
+                tier,
+                entry: m,
+            })
+        })
+        .collect();
+    if cands.is_empty() {
+        return 0;
+    }
+    cands.sort_by(|a, b| {
+        b.hard_in_domain
+            .cmp(&a.hard_in_domain)
+            .then_with(|| b.domain_rank.cmp(&a.domain_rank))
+            .then_with(|| b.tier.cmp(&a.tier))
+            .then_with(|| b.domain_overlap.cmp(&a.domain_overlap))
+            .then_with(|| memory::compare(b.entry, a.entry, now))
+            .then_with(|| a.entry.id.cmp(&b.entry.id))
+    });
+    let budget = 4usize.min(limit.saturating_sub(selected.len()));
+    let mut added = 0usize;
+    for cand in cands.into_iter().take(budget) {
+        selected.push(cand.entry.clone());
+        added += 1;
+    }
+    added
+}
+
+pub fn degraded_memory_limit(
+    query: &str,
+    lang: Option<Lang>,
+    bank_size: usize,
+    caller_max: Option<usize>,
+) -> usize {
+    if let Some(explicit) = caller_max {
+        return explicit.clamp(1, 16);
+    }
+    let mode = classify_query_mode(query, lang);
+    let mut base = if mode.is_enumeration || mode.is_disjunctive_comparison || bank_size >= 40 {
+        12
+    } else if bank_size >= 16 {
+        10
+    } else {
+        3
+    };
+    if is_open_recommendation_advice_query(query) {
+        base = base.max(6);
+    }
+    base.min(bank_size.max(1))
 }
 
 #[derive(Debug, Clone, Default)]
@@ -93,6 +704,11 @@ pub struct FallbackRankTrace {
     pub cur_filler_clean: crate::text_norm::QueryFillerCleanResult,
     pub ctx_filler_clean: crate::text_norm::QueryFillerCleanResult,
     pub top_candidates: Vec<FallbackCandidateScoreTrace>,
+    pub query_mode: &'static str,
+    pub hop2_triggered: bool,
+    pub hop2_added_count: usize,
+    pub hop2_ids: BTreeSet<String>,
+    pub reinforced_ids: BTreeSet<String>,
 }
 
 fn idf_max_for_bank(document_count: usize) -> f64 {
@@ -115,13 +731,6 @@ pub(crate) fn tokens_for_lang(text: &str, lang: Option<Lang>) -> Vec<String> {
     crate::text_norm::bm25_tokens(text, lang)
 }
 
-fn tokens_for_lang_with_overlay(
-    text: &str,
-    lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
-) -> Vec<String> {
-    crate::text_norm::bm25_tokens_with_overlay(text, lang, text_overlay)
-}
 
 fn tokens(text: &str) -> Vec<String> {
     tokens_for_lang(text, None)
@@ -319,133 +928,1095 @@ fn bm25f_details_for_lang(
     entries: &[MemoryEntry],
     lang: Option<Lang>,
 ) -> Vec<Bm25fDocDetail> {
-    let snap = crate::rsi::active_profile();
-    bm25f_details_for_lang_with_overlay(
-        query,
-        entries,
-        lang,
-        snap.as_deref().map(|s| &s.text_overlay),
-    )
+    bm25f_details_for_lang_with_overlay(query, entries, lang)
 }
 
 fn bm25f_details_for_lang_with_overlay(
     query: &str,
     entries: &[MemoryEntry],
     lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
 ) -> Vec<Bm25fDocDetail> {
-    bm25f_details_for_lang_with_overlay_and_corpus(query, entries, lang, text_overlay, None)
+    bm25f_details_for_lang_with_overlay_and_corpus(query, entries, lang, None)
+}
+
+struct TokenizedBank {
+    effective: Option<Lang>,
+    text_docs: Vec<Vec<String>>,
+    key_docs: Vec<Vec<String>>,
+    date_docs: Vec<Vec<String>>,
+    trigger_docs: Vec<Vec<String>>,
+    primary_df: BTreeMap<String, usize>,
+    doc_df: BTreeMap<String, usize>,
+    entry_date_ranges: Vec<Option<(chrono::NaiveDate, chrono::NaiveDate)>>,
+    proper_name_stems: BTreeSet<String>,
+    avg_text: f64,
+    avg_key: f64,
+    avg_date: f64,
+    avg_triggers: f64,
+    document_count: usize,
+    effective_doc_count: usize,
+    idf_max: f64,
+    is_partial: bool,
+}
+
+fn non_empty_avg_len(docs: &[Vec<String>], floor: f64) -> f64 {
+    let mut sum = 0usize;
+    let mut cnt = 0usize;
+    for d in docs {
+        if !d.is_empty() {
+            sum += d.len();
+            cnt += 1;
+        }
+    }
+    if cnt == 0 {
+        floor
+    } else {
+        (sum as f64 / cnt as f64).max(floor)
+    }
+}
+
+fn alpha_high_df(
+    df: usize,
+    _document_count: usize,
+    effective_doc_count: usize,
+    _is_partial: bool,
+) -> f64 {
+    if effective_doc_count < 12 || df == 0 {
+        return 1.0;
+    }
+    let rho = df as f64 / effective_doc_count as f64;
+    if rho <= 0.25 {
+        1.0
+    } else if rho >= 0.85 {
+        0.0
+    } else {
+        ((1.0 - rho) / 0.75).powf(1.5)
+    }
+}
+
+fn alpha_trigger_df(doc_df: usize, effective_doc_count: usize) -> f64 {
+    if effective_doc_count < 12 || doc_df == 0 {
+        return 1.0;
+    }
+    let rho = doc_df as f64 / effective_doc_count as f64;
+    if rho <= 0.12 {
+        1.0
+    } else if rho >= 0.50 {
+        0.0
+    } else {
+        ((0.50 - rho) / 0.38).powf(1.5)
+    }
+}
+
+fn is_titlecase_word(base: &str) -> bool {
+    let mut chars = base.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    let rest: Vec<char> = chars.collect();
+    !rest.is_empty() && first.is_uppercase() && rest.iter().all(|c| c.is_lowercase())
+}
+
+fn collect_mid_sentence_proper_stems(
+    entries: &[MemoryEntry],
+    effective: Option<Lang>,
+) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let is_de_det = |w: &str| {
+        matches!(
+            w,
+            "der"
+                | "die"
+                | "das"
+                | "ein"
+                | "eine"
+                | "einen"
+                | "einem"
+                | "einer"
+                | "eines"
+                | "den"
+                | "dem"
+                | "des"
+                | "kein"
+                | "keine"
+                | "keinen"
+                | "keinem"
+                | "im"
+                | "am"
+                | "zum"
+                | "zur"
+                | "beim"
+                | "vom"
+                | "ins"
+                | "ans"
+                | "mein"
+                | "meine"
+                | "sein"
+                | "seine"
+                | "ihr"
+                | "ihre"
+                | "unser"
+                | "unsere"
+        )
+    };
+    for m in entries {
+        let is_de = effective == Some(Lang::De)
+            || (effective.is_none() && crate::lang::detect_text_lang(&m.text) == Some(Lang::De));
+        let mut prev_ended_sent = true;
+        let mut prev_low = String::new();
+        for raw_w in m.text.split_whitespace() {
+            let ended = raw_w.ends_with(['.', '!', '?', ':', ';', '\n']);
+            let clean = raw_w
+                .trim_matches(|c: char| !c.is_alphabetic() && c != '\'' && c != '\u{2019}');
+            let base = clean
+                .strip_suffix("'s")
+                .or_else(|| clean.strip_suffix("\u{2019}s"))
+                .unwrap_or(clean);
+            let char_len = base.chars().count();
+            if !prev_ended_sent
+                && (4..=14).contains(&char_len)
+                && is_titlecase_word(base)
+                && !(is_de && is_de_det(&prev_low))
+            {
+                for st in tokens_for_lang(base, effective) {
+                    if st.chars().count() >= 4 {
+                        out.insert(st);
+                    }
+                }
+            }
+            prev_low = base.chars().flat_map(char::to_lowercase).collect();
+            prev_ended_sent = ended;
+        }
+    }
+    out
+}
+
+fn expand_proper_nickname_synonyms(
+    raw_query: &str,
+    bank: &TokenizedBank,
+) -> Vec<(String, String)> {
+    if bank.proper_name_stems.is_empty() {
+        return Vec::new();
+    }
+    let is_de = bank.effective == Some(Lang::De);
+    let query_has_uppercase = raw_query.chars().any(char::is_uppercase);
+    let is_initial_stop = |low: &str| {
+        matches!(
+            low,
+            "what"
+                | "when"
+                | "where"
+                | "which"
+                | "who"
+                | "whom"
+                | "whose"
+                | "why"
+                | "how"
+                | "can"
+                | "could"
+                | "would"
+                | "should"
+                | "will"
+                | "does"
+                | "did"
+                | "are"
+                | "was"
+                | "were"
+                | "have"
+                | "has"
+                | "had"
+                | "the"
+                | "this"
+                | "that"
+                | "these"
+                | "those"
+                | "please"
+                | "tell"
+                | "give"
+                | "list"
+                | "show"
+                | "find"
+                | "plan"
+                | "book"
+                | "check"
+                | "suggest"
+                | "recommend"
+                | "come"
+                | "dove"
+                | "quando"
+                | "quale"
+                | "quali"
+                | "quanti"
+                | "quante"
+                | "quel"
+                | "quelle"
+                | "quels"
+                | "quelles"
+                | "quand"
+                | "comment"
+                | "combien"
+                | "como"
+                | "cuando"
+                | "donde"
+                | "cual"
+                | "cuales"
+                | "cuantos"
+                | "cuantas"
+                | "wann"
+                | "warum"
+                | "welche"
+                | "welcher"
+                | "welches"
+                | "welchen"
+                | "wie"
+        )
+    };
+    let is_possessive_contraction = |low: &str| {
+        matches!(
+            low,
+            "who"
+                | "what"
+                | "that"
+                | "it"
+                | "here"
+                | "there"
+                | "where"
+                | "when"
+                | "how"
+                | "let"
+                | "one"
+                | "today"
+                | "men"
+                | "women"
+                | "user"
+        )
+    };
+    let is_common_non_name_word = |low: &str| {
+        matches!(
+            low,
+            "bill"
+                | "will"
+                | "mark"
+                | "rose"
+                | "dawn"
+                | "hope"
+                | "grace"
+                | "grant"
+                | "frank"
+                | "gene"
+                | "ward"
+                | "lane"
+                | "dale"
+                | "dean"
+                | "cole"
+                | "clay"
+                | "drew"
+                | "reed"
+                | "wade"
+                | "plan"
+                | "book"
+                | "show"
+                | "list"
+                | "find"
+                | "help"
+                | "work"
+                | "home"
+                | "time"
+                | "year"
+                | "week"
+                | "trip"
+                | "food"
+                | "room"
+                | "door"
+                | "lock"
+                | "lamp"
+                | "desk"
+                | "file"
+                | "code"
+                | "port"
+                | "user"
+                | "data"
+                | "care"
+                | "part"
+                | "form"
+                | "line"
+                | "side"
+                | "case"
+                | "kind"
+                | "type"
+                | "sort"
+                | "area"
+                | "step"
+                | "rule"
+                | "goal"
+                | "idea"
+                | "item"
+                | "note"
+                | "page"
+                | "post"
+                | "site"
+                | "team"
+                | "tool"
+                | "view"
+        )
+    };
+    let words: Vec<&str> = raw_query.split_whitespace().collect();
+    let mut pairs = Vec::new();
+    for (idx, &raw_w) in words.iter().enumerate() {
+        let clean = raw_w
+            .trim_matches(|c: char| !c.is_alphabetic() && c != '\'' && c != '\u{2019}');
+        let had_possessive = clean.ends_with("'s")
+            || clean.ends_with("\u{2019}s")
+            || clean.ends_with("'S")
+            || clean.ends_with("\u{2019}S");
+        let base = clean
+            .strip_suffix("'s")
+            .or_else(|| clean.strip_suffix("\u{2019}s"))
+            .or_else(|| clean.strip_suffix("'S"))
+            .or_else(|| clean.strip_suffix("\u{2019}S"))
+            .unwrap_or(clean);
+        let char_len = base.chars().count();
+        if !(3..=5).contains(&char_len) || !base.chars().all(char::is_alphabetic) {
+            continue;
+        }
+        let low = crate::text_norm::fold_for_search(base);
+        if low.is_empty() || (had_possessive && is_possessive_contraction(&low)) {
+            continue;
+        }
+        let title = is_titlecase_word(base);
+        let eligible_form = if title {
+            !(idx == 0 && !had_possessive && (is_de || is_initial_stop(&low)))
+        } else if had_possessive {
+            !crate::text_norm::is_latin_stopword(&low)
+        } else {
+            !query_has_uppercase
+                && (4..=5).contains(&char_len)
+                && !is_initial_stop(&low)
+                && !crate::text_norm::is_latin_stopword(&low)
+                && !is_common_non_name_word(&low)
+        };
+        if !eligible_form {
+            continue;
+        }
+        let nick_stems = tokens_for_lang(base, bank.effective);
+        let Some(nick_stem) = nick_stems.first() else {
+            continue;
+        };
+        if !title && !had_possessive && bank.primary_df.get(nick_stem).copied().unwrap_or(0) > 0 {
+            continue;
+        }
+        let df_nick = bank.doc_df.get(nick_stem).copied().unwrap_or(0);
+        let low_chars = low.chars().count();
+        let matches: Vec<&String> = bank
+            .proper_name_stems
+            .iter()
+            .filter(|cand| {
+                let cand_chars = cand.chars().count();
+                cand.as_str() != nick_stem.as_str()
+                    && cand.starts_with(&low)
+                    && cand_chars >= low_chars + 2
+                    && cand_chars <= low_chars + 6
+            })
+            .collect();
+        if matches.len() == 1 {
+            let cand = matches[0];
+            let df_cand = bank.doc_df.get(cand).copied().unwrap_or(0);
+            if df_cand > 0 && (df_nick == 0 || (df_nick <= 2 && df_cand >= 4 * df_nick)) {
+                pairs.push((nick_stem.clone(), cand.clone()));
+            }
+        }
+    }
+    pairs
+}
+
+fn build_tokenized_bank(
+    entries: &[MemoryEntry],
+    effective: Option<Lang>,
+    corpus_size: Option<usize>,
+) -> TokenizedBank {
+    let text_docs = entries
+        .iter()
+        .map(|m| tokens_for_lang(&m.text, effective))
+        .collect::<Vec<_>>();
+    let key_docs = entries
+        .iter()
+        .map(|m| {
+            if m.memory_key.is_empty() {
+                Vec::new()
+            } else {
+                tokens_for_lang(&m.memory_key, effective)
+            }
+        })
+        .collect::<Vec<_>>();
+    let mut entry_date_ranges = Vec::with_capacity(entries.len());
+    let date_docs = entries
+        .iter()
+        .map(|m| {
+            let (s, e) = if !m.event_start_ymd.is_empty() {
+                (m.event_start_ymd.clone(), m.event_end_ymd.clone())
+            } else if m.text.bytes().any(|b| b.is_ascii_digit()) {
+                let (ds, de, _) = crate::dates::extract_event_time_metadata(&m.text);
+                (ds, de)
+            } else {
+                (String::new(), String::new())
+            };
+            if s.is_empty() {
+                entry_date_ranges.push(None);
+                Vec::new()
+            } else {
+                let d_start = chrono::NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok();
+                let d_end = if e.is_empty() {
+                    d_start
+                } else {
+                    chrono::NaiveDate::parse_from_str(&e, "%Y-%m-%d")
+                        .ok()
+                        .or(d_start)
+                };
+                entry_date_ranges.push(d_start.zip(d_end).filter(|(a, b)| a <= b));
+                let joined = crate::dates::synthesize_date_tokens(&s, &e).join(" ");
+                tokens_for_lang(&joined, effective)
+            }
+        })
+        .collect::<Vec<_>>();
+    let trigger_docs = entries
+        .iter()
+        .map(|m| {
+            let mut seen = BTreeSet::new();
+            let mut dedup = Vec::new();
+            for tok in m
+                .recall_triggers
+                .iter()
+                .flat_map(|t| tokens_for_lang(t, effective))
+            {
+                if seen.insert(tok.clone()) {
+                    dedup.push(tok);
+                }
+            }
+            dedup
+        })
+        .collect::<Vec<_>>();
+    let document_count = entries.len();
+    let effective_doc_count = corpus_size.unwrap_or(document_count).max(document_count);
+    let is_partial = corpus_size.is_some_and(|c| c > document_count);
+    let mut primary_df = BTreeMap::<String, usize>::new();
+    let mut doc_df = BTreeMap::<String, usize>::new();
+    for i in 0..document_count {
+        let mut uniq_prim = BTreeSet::<&str>::new();
+        let mut uniq_all = BTreeSet::<&str>::new();
+        for doc in [&text_docs[i], &key_docs[i], &date_docs[i]] {
+            for t in doc {
+                uniq_prim.insert(t.as_str());
+                uniq_all.insert(t.as_str());
+            }
+        }
+        for t in &trigger_docs[i] {
+            uniq_all.insert(t.as_str());
+        }
+        for t in uniq_prim {
+            *primary_df.entry(t.to_owned()).or_insert(0) += 1;
+        }
+        for t in uniq_all {
+            *doc_df.entry(t.to_owned()).or_insert(0) += 1;
+        }
+    }
+    let avg_text = winsorized_average_length(&text_docs, 128);
+    let avg_key = non_empty_avg_len(&key_docs, 4.0);
+    let avg_date = non_empty_avg_len(&date_docs, 6.0);
+    let avg_triggers = average_trigger_length(&trigger_docs, entries);
+    let proper_name_stems = collect_mid_sentence_proper_stems(entries, effective);
+    let idf_max = idf_max_for_bank(effective_doc_count);
+    TokenizedBank {
+        effective,
+        text_docs,
+        key_docs,
+        date_docs,
+        trigger_docs,
+        primary_df,
+        doc_df,
+        entry_date_ranges,
+        proper_name_stems,
+        avg_text,
+        avg_key,
+        avg_date,
+        avg_triggers,
+        document_count,
+        effective_doc_count,
+        idf_max,
+        is_partial,
+    }
+}
+
+fn score_weighted_terms_on_bank(
+    weighted_terms: &BTreeMap<String, f64>,
+    entries: &[MemoryEntry],
+    bank: &TokenizedBank,
+    apply_specific_gate: bool,
+) -> Vec<Bm25fDocDetail> {
+    if bank.document_count == 0 || weighted_terms.is_empty() {
+        return vec![Bm25fDocDetail::default(); bank.document_count];
+    }
+    let frequencies = weighted_terms
+        .iter()
+        .map(|(term, &q_w)| {
+            let doc_df = bank.doc_df.get(term).copied().unwrap_or(0);
+            let prim_df = bank.primary_df.get(term).copied().unwrap_or(0);
+            let gate_df = if prim_df > 0 { prim_df } else { doc_df };
+            (term, doc_df, prim_df, gate_df, q_w)
+        })
+        .collect::<Vec<_>>();
+    let specific = frequencies
+        .iter()
+        .filter(|(_, _, _, gate_df, _)| *gate_df > 0 && *gate_df * 2 <= bank.effective_doc_count)
+        .map(|(term, _, _, _, _)| *term)
+        .collect::<Vec<_>>();
+    let all_universal = bank.effective_doc_count >= 10
+        && frequencies
+            .iter()
+            .all(|(_, _, _, gate_df, _)| *gate_df == 0 || *gate_df == bank.effective_doc_count);
+    let q_in_count = frequencies
+        .iter()
+        .filter(|(_, _, _, gate_df, _)| {
+            *gate_df > 0
+                && *gate_df < bank.effective_doc_count
+                && alpha_high_df(
+                    *gate_df,
+                    bank.document_count,
+                    bank.effective_doc_count,
+                    bank.is_partial,
+                ) > 0.0
+        })
+        .count();
+
+    (0..bank.document_count)
+        .map(|index| {
+            let has_specific = !apply_specific_gate
+                || specific.is_empty()
+                || specific.iter().any(|term| {
+                    bank.text_docs[index].contains(term)
+                        || bank.key_docs[index].contains(term)
+                        || bank.date_docs[index].contains(term)
+                        || bank.trigger_docs[index].contains(term)
+                });
+            if all_universal || !has_specific {
+                return Bm25fDocDetail::default();
+            }
+            let mut detail = Bm25fDocDetail::default();
+            let mut matched_effective = 0usize;
+            for &(term, doc_df, prim_df, _, q_w) in &frequencies {
+                if doc_df == 0 {
+                    continue;
+                }
+                let mut text_tf =
+                    bank.text_docs[index].iter().filter(|t| *t == term).count() as f64;
+                let mut key_tf =
+                    bank.key_docs[index].iter().filter(|t| *t == term).count() as f64;
+                let mut date_tf =
+                    bank.date_docs[index].iter().filter(|t| *t == term).count() as f64;
+                let mut trigger_tf = bank.trigger_docs[index]
+                    .iter()
+                    .filter(|t| *t == term)
+                    .count() as f64;
+                if text_tf == 0.0 && key_tf == 0.0 && date_tf == 0.0 && trigger_tf == 0.0 {
+                    continue;
+                }
+                let is_primary_hit = text_tf > 0.0 || key_tf > 0.0 || date_tf > 0.0;
+                let alpha_trig = alpha_trigger_df(doc_df, bank.effective_doc_count);
+                let (eff_df, alpha) = if is_primary_hit {
+                    let df_p = prim_df.max(1);
+                    let alpha_p = alpha_high_df(
+                        df_p,
+                        bank.document_count,
+                        bank.effective_doc_count,
+                        bank.is_partial,
+                    );
+                    (df_p, alpha_p)
+                } else {
+                    (doc_df, alpha_trig)
+                };
+                if alpha <= 0.0 {
+                    continue;
+                }
+                let rho = eff_df as f64 / bank.effective_doc_count.max(1) as f64;
+                if bank.effective_doc_count >= 12 && rho > 0.30 {
+                    text_tf = text_tf.min(1.0);
+                    key_tf = key_tf.min(1.0);
+                    date_tf = date_tf.min(1.0);
+                    trigger_tf = trigger_tf.min(1.0);
+                }
+                let raw_text_ratio = bank.text_docs[index].len() as f64 / bank.avg_text;
+                let text_ratio = if entries[index].text.len() > crate::contract::MEMORY_TEXT_BYTES {
+                    raw_text_ratio.min(3.5)
+                } else {
+                    raw_text_ratio
+                };
+                let norm_text = text_tf / (1.0 - B_TEXT + B_TEXT * text_ratio);
+                let norm_key = if key_tf > 0.0 {
+                    key_tf / (1.0 - B_KEY + B_KEY * bank.key_docs[index].len() as f64 / bank.avg_key)
+                } else {
+                    0.0
+                };
+                let norm_date = if date_tf > 0.0 {
+                    date_tf
+                        / (1.0 - B_DATE
+                            + B_DATE * bank.date_docs[index].len() as f64 / bank.avg_date)
+                } else {
+                    0.0
+                };
+                let trig_scale = if is_primary_hit {
+                    (alpha_trig / alpha.max(1e-9)).min(1.0)
+                } else {
+                    1.0
+                };
+                let norm_trig = if trigger_tf > 0.0 && trig_scale > 0.0 {
+                    trig_scale * trigger_tf
+                        / (1.0 - B_TRIGGERS
+                            + B_TRIGGERS * bank.trigger_docs[index].len() as f64
+                                / bank.avg_triggers)
+                } else {
+                    0.0
+                };
+                let fielded_tf = TEXT_FIELD_WEIGHT * norm_text
+                    + KEY_FIELD_WEIGHT * norm_key
+                    + DATE_FIELD_WEIGHT * norm_date
+                    + TRIGGER_FIELD_WEIGHT * norm_trig;
+                if fielded_tf == 0.0 {
+                    continue;
+                }
+                let idf = (1.0
+                    + (bank.effective_doc_count as f64 - eff_df as f64 + 0.5)
+                        / (eff_df as f64 + 0.5))
+                    .ln()
+                    * alpha;
+                let tf_sat = fielded_tf * (K1 + 1.0) / (fielded_tf + K1);
+                detail.raw_score += q_w * idf * tf_sat;
+                detail.norm_score += q_w * (idf / bank.idf_max) * tf_sat;
+                detail.matched_terms += 1;
+                detail.matched_term_set.insert(term.clone());
+                if is_primary_hit {
+                    detail.matched_primary_field = true;
+                }
+                if text_tf > 0.0 || key_tf > 0.0 {
+                    detail.matched_text_or_key = true;
+                }
+                if eff_df < bank.effective_doc_count {
+                    matched_effective += 1;
+                }
+                if !is_cjk_bigram(term) {
+                    detail.matched_non_cjk_bigram = true;
+                }
+            }
+            if matched_effective >= 2 && q_in_count >= 2 {
+                let cov = (matched_effective as f64 / q_in_count as f64).min(1.0);
+                detail.raw_score *= 1.0 + 0.20 * cov;
+            }
+            detail
+        })
+        .collect()
+}
+
+fn resolve_default_query_date_context(
+    query: &str,
+    now: i64,
+    lang: Option<Lang>,
+) -> Option<QueryDateContext> {
+    static CAL: std::sync::OnceLock<Option<crate::dates::Calendar>> = std::sync::OnceLock::new();
+    let cal = CAL
+        .get_or_init(|| crate::dates::Calendar::new().ok())
+        .as_ref()?;
+    let today = memory::today_for_retention(now);
+    let ext = cal.extract_recall_dates_for_lang(query, today, lang);
+    (!ext.windows.is_empty()).then_some(QueryDateContext {
+        today,
+        windows: ext.windows,
+        stripped_query: ext.stripped_query,
+    })
+}
+
+fn apply_query_date_window_overlap(
+    details: &mut [Bm25fDocDetail],
+    bank: &TokenizedBank,
+    date_ctx: &QueryDateContext,
+) {
+    if date_ctx.windows.is_empty() || details.is_empty() {
+        return;
+    }
+    let stripped_clean =
+        crate::text_norm::strip_recall_followup_fillers(&date_ctx.stripped_query, bank.effective);
+    let stripped_non_date_tokens: Vec<String> = if stripped_clean.emptied {
+        Vec::new()
+    } else {
+        tokens_for_lang(&stripped_clean.cleaned_query, bank.effective)
+    };
+    let non_date_content_empty = stripped_non_date_tokens.is_empty();
+    let in_bank_non_date_specific = stripped_non_date_tokens
+        .iter()
+        .filter(|t| {
+            let p_df = bank.primary_df.get(*t).copied().unwrap_or(0);
+            let g_df = if p_df > 0 {
+                p_df
+            } else {
+                bank.doc_df.get(*t).copied().unwrap_or(0)
+            };
+            g_df > 0 && g_df * 2 <= bank.effective_doc_count
+        })
+        .count();
+
+    for w in &date_ctx.windows {
+        let span_days = (w.end - w.start).num_days();
+        let is_narrow_window = span_days <= 14;
+        let is_month_window = span_days <= 35;
+        let df_win = bank
+            .entry_date_ranges
+            .iter()
+            .filter(|r| r.is_some_and(|(ms, me)| ms <= w.end && me >= w.start))
+            .count();
+        if df_win == 0 {
+            continue;
+        }
+        let alpha_win = alpha_high_df(
+            df_win,
+            bank.document_count,
+            bank.effective_doc_count,
+            bank.is_partial,
+        );
+        if alpha_win <= 0.0 {
+            continue;
+        }
+        let idf = (1.0
+            + (bank.effective_doc_count as f64 - df_win as f64 + 0.5) / (df_win as f64 + 0.5))
+            .ln()
+            * alpha_win;
+        let tf_sat = DATE_FIELD_WEIGHT * (K1 + 1.0) / (DATE_FIELD_WEIGHT + K1);
+        for (idx, detail) in details.iter_mut().enumerate() {
+            let Some((ms, me)) = bank.entry_date_ranges[idx] else {
+                continue;
+            };
+            if !(ms <= w.end && me >= w.start) {
+                continue;
+            }
+            let already_had_lexical = detail.matched_terms > 0;
+            let is_today_only = w.start == date_ctx.today && w.end == date_ctx.today;
+            let weight = if is_today_only {
+                if already_had_lexical || non_date_content_empty {
+                    0.75
+                } else {
+                    0.0
+                }
+            } else if is_narrow_window {
+                if already_had_lexical || non_date_content_empty || in_bank_non_date_specific == 0 {
+                    1.0
+                } else {
+                    0.35
+                }
+            } else if is_month_window
+                && (already_had_lexical || non_date_content_empty || in_bank_non_date_specific == 0)
+            {
+                0.85
+            } else if already_had_lexical || non_date_content_empty {
+                0.75
+            } else {
+                0.0
+            };
+            if weight <= 0.0 {
+                continue;
+            }
+            detail.raw_score += weight * idf * tf_sat;
+            detail.norm_score += weight * (idf / bank.idf_max) * tf_sat;
+            detail.matched_primary_field = true;
+            if !already_had_lexical {
+                detail.matched_terms += 1;
+                detail.matched_non_cjk_bigram = true;
+            }
+        }
+    }
+}
+
+fn score_query_on_bank_with_dates(
+    raw_query: &str,
+    cleaned_query: &str,
+    entries: &[MemoryEntry],
+    bank: &TokenizedBank,
+    apply_specific_gate: bool,
+    date_ctx: Option<&QueryDateContext>,
+) -> (Vec<Bm25fDocDetail>, BTreeSet<String>) {
+    let mut query_terms = crate::text_norm::expand_query_terms_for_corpus(
+        cleaned_query,
+        bank.effective,
+        &bank.doc_df,
+        bank.effective_doc_count,
+    )
+    .into_iter()
+    .collect::<BTreeSet<_>>();
+    for dt in crate::dates::extract_query_date_tokens(raw_query) {
+        for tok in tokens_for_lang(&dt, bank.effective) {
+            if bank.doc_df.contains_key(&tok) {
+                query_terms.insert(tok);
+            }
+        }
+    }
+    let is_advice_q = is_open_recommendation_advice_query(raw_query);
+    let is_framing_stem = |s: &str| -> bool {
+        matches!(
+            s,
+            "recommend"
+                | "suggest"
+                | "option"
+                | "options"
+                | "idea"
+                | "ideas"
+                | "tip"
+                | "tips"
+                | "look"
+                | "looking"
+                | "great"
+                | "good"
+                | "best"
+                | "some"
+        )
+    };
+    let nick_pairs = expand_proper_nickname_synonyms(raw_query, bank);
+    let mut weighted = query_terms
+        .iter()
+        .map(|t| {
+            let w = if is_advice_q && is_framing_stem(t.as_str()) {
+                0.12
+            } else if matches!(t.as_str(), "recommend" | "suggest") && query_terms.len() >= 3 {
+                0.35
+            } else {
+                1.0
+            };
+            (t.clone(), w)
+        })
+        .collect::<BTreeMap<_, _>>();
+    for (nick, full_stem) in nick_pairs {
+        let df_nick = bank.doc_df.get(&nick).copied().unwrap_or(0);
+        let df_full = bank.doc_df.get(&full_stem).copied().unwrap_or(0);
+        query_terms.insert(full_stem.clone());
+        weighted.entry(full_stem).or_insert(1.0);
+        if df_nick > 0 && df_full > df_nick {
+            let idf_nick = (1.0
+                + (bank.effective_doc_count as f64 - df_nick as f64 + 0.5)
+                    / (df_nick as f64 + 0.5))
+                .ln();
+            let idf_full = (1.0
+                + (bank.effective_doc_count as f64 - df_full as f64 + 0.5)
+                    / (df_full as f64 + 0.5))
+                .ln();
+            if idf_nick > 0.0 {
+                weighted.insert(nick, (idf_full / idf_nick).clamp(0.15, 1.0));
+            }
+        }
+    }
+    let mut details = score_weighted_terms_on_bank(&weighted, entries, bank, apply_specific_gate);
+    if let Some(dctx) = date_ctx {
+        apply_query_date_window_overlap(&mut details, bank, dctx);
+    }
+    (details, query_terms)
+}
+
+fn score_query_on_bank(
+    query: &str,
+    entries: &[MemoryEntry],
+    bank: &TokenizedBank,
+    apply_specific_gate: bool,
+) -> (Vec<Bm25fDocDetail>, BTreeSet<String>) {
+    score_query_on_bank_with_dates(query, query, entries, bank, apply_specific_gate, None)
 }
 
 fn bm25f_details_for_lang_with_overlay_and_corpus(
     query: &str,
     entries: &[MemoryEntry],
     lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
     corpus_size: Option<usize>,
 ) -> Vec<Bm25fDocDetail> {
-    let effective = lang.or_else(|| crate::lang::detect_text_lang(query));
-    let text_docs = entries
-        .iter()
-        .map(|m| tokens_for_lang_with_overlay(&m.text, effective, text_overlay))
-        .collect::<Vec<_>>();
-    let trigger_docs = entries
-        .iter()
-        .map(|m| {
-            let mut toks = m
-                .recall_triggers
-                .iter()
-                .flat_map(|t| tokens_for_lang_with_overlay(t, effective, text_overlay))
-                .collect::<Vec<_>>();
-            if !m.memory_key.is_empty() {
-                toks.extend(tokens_for_lang_with_overlay(
-                    &m.memory_key,
-                    effective,
-                    text_overlay,
-                ));
-            }
-            toks
-        })
-        .collect::<Vec<_>>();
-    let query_terms = tokens_for_lang_with_overlay(query, effective, text_overlay)
-        .into_iter()
-        .collect::<BTreeSet<_>>();
-    let document_count = entries.len();
-    if document_count == 0 || query_terms.is_empty() {
-        return vec![Bm25fDocDetail::default(); document_count];
+    if entries.is_empty() {
+        return Vec::new();
     }
-    let effective_doc_count = corpus_size.unwrap_or(document_count).max(document_count);
-    let avg_text = winsorized_average_length(&text_docs, 128);
-    let avg_triggers = average_trigger_length(&trigger_docs, entries);
-    let idf_max = idf_max_for_bank(effective_doc_count);
-    let frequencies = query_terms
-        .iter()
-        .map(|term| {
-            let df = (0..document_count)
-                .filter(|&index| {
-                    text_docs[index].contains(term) || trigger_docs[index].contains(term)
-                })
-                .count();
-            (term, df)
-        })
-        .collect::<BTreeMap<_, _>>();
-    let specific = frequencies
-        .iter()
-        .filter(|(_, df)| **df > 0 && **df * 2 <= effective_doc_count)
-        .map(|(term, _)| *term)
-        .collect::<Vec<_>>();
+    let effective = lang.or_else(|| crate::lang::detect_text_lang(query));
+    let bank = build_tokenized_bank(entries, effective, corpus_size);
+    score_query_on_bank(query, entries, &bank, true).0
+}
 
-    let all_universal = effective_doc_count >= 10
-        && frequencies
-            .values()
-            .all(|&df| df == 0 || df == effective_doc_count);
+fn is_generic_bridge_term(term: &str) -> bool {
+    if term.chars().all(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    let has_ascii_alpha = term.bytes().any(|b| b.is_ascii_alphabetic());
+    let has_ascii_digit = term.bytes().any(|b| b.is_ascii_digit());
+    if term.is_ascii() && term.len() < 3 && !(has_ascii_alpha && has_ascii_digit) {
+        return true;
+    }
+    if matches!(
+        term,
+        "的" | "了" | "吗" | "呢" | "吧" | "啊" | "呀" | "着"
+    ) {
+        return true;
+    }
+    let mut ch = term.chars();
+    if let (Some(c1), Some(c2), None) = (ch.next(), ch.next(), ch.next()) {
+        if matches!(
+            c1,
+            '一'
+                | '两'
+                | '二'
+                | '三'
+                | '四'
+                | '五'
+                | '六'
+                | '七'
+                | '八'
+                | '九'
+                | '十'
+                | '百'
+                | '千'
+                | '万'
+                | '几'
+                | '这'
+                | '那'
+                | '每'
+                | '某'
+                | '上'
+                | '下'
+                | '半'
+        ) && matches!(
+            c2,
+            '个' | '台' | '件' | '次' | '条' | '张' | '份' | '套' | '双' | '位' | '种' | '款'
+        ) {
+            return true;
+        }
+    }
+    matches!(
+        term,
+        "user"
+            | "peopl"
+            | "person"
+            | "time"
+            | "year"
+            | "month"
+            | "week"
+            | "day"
+            | "today"
+            | "yesterday"
+            | "tomorrow"
+            | "life"
+            | "feel"
+            | "felt"
+            | "happi"
+            | "good"
+            | "great"
+            | "nice"
+            | "new"
+            | "plan"
+            | "thing"
+            | "make"
+            | "made"
+            | "like"
+            | "love"
+            | "enjoy"
+            | "want"
+            | "need"
+            | "also"
+            | "recent"
+            | "start"
+            | "work"
+            | "home"
+            | "friend"
+            | "famili"
+            | "时间"
+            | "最近"
+            | "喜欢"
+            | "平时"
+            | "计划"
+            | "安排"
+            | "送了"
+            | "买了"
+            | "去了"
+            | "来了"
+            | "放在"
+            | "住在"
+            | "作为"
+            | "是在"
+            | "有的"
+            | "和我"
+            | "和你"
+            | "和他"
+            | "和她"
+            | "给我"
+            | "给你"
+            | "给他"
+            | "给她"
+            | "把它"
+            | "把这"
+            | "把那"
+            | "这个"
+            | "那个"
+            | "什么"
+            | "怎么"
+            | "可以"
+            | "需要"
+            | "自己"
+            | "我们"
+            | "他们"
+    )
+}
 
-    (0..document_count)
-        .map(|index| {
-            let has_specific = specific.is_empty()
-                || specific.iter().any(|term| {
-                    text_docs[index].contains(term) || trigger_docs[index].contains(term)
-                });
-            if all_universal || !has_specific {
-                return Bm25fDocDetail::default();
+fn is_generic_room_or_zone_bridge(term: &str) -> bool {
+    matches!(
+        term,
+        "书房"
+            | "客厅"
+            | "主卧"
+            | "次卧"
+            | "卧室"
+            | "厨房"
+            | "阳台"
+            | "卫生间"
+            | "浴室"
+            | "走廊"
+            | "玄关"
+            | "车库"
+            | "家里"
+            | "家中"
+            | "公司"
+            | "学校"
+            | "医院"
+            | "超市"
+            | "周末"
+            | "早上"
+            | "晚上"
+            | "下午"
+            | "上午"
+            | "每天"
+            | "kitchen"
+            | "bedroom"
+            | "bathroom"
+            | "living"
+            | "garage"
+            | "garden"
+            | "office"
+            | "school"
+            | "morning"
+            | "evening"
+            | "weekend"
+    )
+}
+
+fn extract_proper_or_code_terms(text: &str, lang: Option<Lang>) -> BTreeSet<String> {
+    let mut out = crate::text_norm::extract_alnum_identifiers(text);
+    for (idx, word) in text.split_whitespace().enumerate() {
+        let trimmed = word.trim_matches(|c: char| !c.is_alphanumeric());
+        if idx > 0 && trimmed.chars().count() >= 3 {
+            let mut chars = trimmed.chars();
+            if let Some(first) = chars.next() {
+                if first.is_uppercase() && chars.any(char::is_lowercase) {
+                    for tok in tokens_for_lang(trimmed, lang) {
+                        out.insert(tok);
+                    }
+                }
             }
-            let mut detail = Bm25fDocDetail::default();
-            for (term, df) in &frequencies {
-                if *df == 0 {
-                    continue;
-                }
-                let text_tf = text_docs[index].iter().filter(|t| *t == *term).count() as f64;
-                let trigger_tf =
-                    trigger_docs[index].iter().filter(|t| *t == *term).count() as f64;
-                let raw_text_ratio = text_docs[index].len() as f64 / avg_text;
-                let text_ratio = if entries[index].text.len() > crate::contract::MEMORY_TEXT_BYTES {
-                    raw_text_ratio.min(3.5)
-                } else {
-                    raw_text_ratio
-                };
-                let normalized_text_tf = text_tf / (1.0 - B_TEXT + B_TEXT * text_ratio);
-                let normalized_trigger_tf = trigger_tf
-                    / (1.0 - B_TRIGGERS
-                        + B_TRIGGERS * trigger_docs[index].len() as f64 / avg_triggers);
-                let fielded_tf = TEXT_FIELD_WEIGHT * normalized_text_tf
-                    + TRIGGER_FIELD_WEIGHT * normalized_trigger_tf;
-                if fielded_tf == 0.0 {
-                    continue;
-                }
-                let idf = (1.0
-                    + (effective_doc_count as f64 - *df as f64 + 0.5) / (*df as f64 + 0.5))
-                    .ln();
-                let tf_sat = fielded_tf * (K1 + 1.0) / (fielded_tf + K1);
-                detail.raw_score += idf * tf_sat;
-                detail.norm_score += (idf / idf_max) * tf_sat;
-                detail.matched_terms += 1;
-                if !is_cjk_bigram(term) {
-                    detail.matched_non_cjk_bigram = true;
-                }
-            }
-            detail
-        })
-        .collect()
+        }
+    }
+    out
 }
 
 pub fn bm25f_scores_for_lang(
@@ -465,14 +2036,7 @@ pub fn bm25f_scores_for_lang_with_corpus(
     lang: Option<Lang>,
     corpus_size: Option<usize>,
 ) -> Vec<f64> {
-    let snap = crate::rsi::active_profile();
-    bm25f_details_for_lang_with_overlay_and_corpus(
-        query,
-        entries,
-        lang,
-        snap.as_deref().map(|s| &s.text_overlay),
-        corpus_size,
-    )
+    bm25f_details_for_lang_with_overlay_and_corpus(query, entries, lang, corpus_size)
     .into_iter()
     .map(|d| d.raw_score)
     .collect()
@@ -508,15 +2072,7 @@ pub fn rank_for_lang_with_corpus(
     lang: Option<Lang>,
     corpus_size: Option<usize>,
 ) -> Vec<MemoryEntry> {
-    let snap = crate::rsi::active_profile();
-    let overlay = snap.as_deref().map(|s| &s.text_overlay);
-    let scores: Vec<f64> = bm25f_details_for_lang_with_overlay_and_corpus(
-        query,
-        entries,
-        lang,
-        overlay,
-        corpus_size,
-    )
+    let scores: Vec<f64> = bm25f_details_for_lang_with_overlay_and_corpus(query, entries, lang, corpus_size)
     .into_iter()
     .map(|d| d.raw_score)
     .collect();
@@ -575,92 +2131,68 @@ pub fn rank_fallback_with_context_trace_for_lang_with_corpus(
     lang: Option<Lang>,
     corpus_size: Option<usize>,
 ) -> (Vec<MemoryEntry>, FallbackRankTrace) {
-    let snap = crate::rsi::active_profile();
-    let overlay = snap.as_deref().map(|s| &s.text_overlay);
-    let (selected, trace) = rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
+    rank_fallback_with_context_trace_for_lang_with_corpus_and_dates(
         query,
         context_query,
         entries,
         now,
         limit,
         lang,
-        overlay,
         corpus_size,
-    );
-    if let Some(ref active_snap) = snap {
-        let active_ver = active_snap.version.as_str();
-        let top_id = selected.first().map(|m| m.id.as_str());
-        crate::rsi::signals::maybe_record_recall_boundary(
-            active_ver,
-            "memory_fallback",
-            trace.branch,
-            trace.max_cur_norm,
-            trace.norm_cur_floor,
-            trace.max_ctx_norm,
-            trace.norm_ctx_floor,
-            trace.has_pronoun,
-            trace.cur_clean_token_count,
-            trace.intersection_count,
-            trace.single_bigram_override,
-            trace.pronoun_zero_intersection_override,
-            top_id,
-        );
-        crate::rsi::shadow::maybe_compare_memory_fallback(
-            active_ver,
-            query,
-            context_query,
-            entries,
-            now,
-            limit,
-            lang,
-            trace.branch,
-            top_id,
-        );
-    }
-    (selected, trace)
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay(
-    query: &str,
-    context_query: Option<&str>,
-    entries: &[MemoryEntry],
-    now: i64,
-    limit: usize,
-    lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
-) -> (Vec<MemoryEntry>, FallbackRankTrace) {
-    rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
-        query,
-        context_query,
-        entries,
-        now,
-        limit,
-        lang,
-        text_overlay,
         None,
     )
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
+pub fn rank_fallback_with_context_trace_for_lang_with_corpus_and_dates(
     query: &str,
     context_query: Option<&str>,
     entries: &[MemoryEntry],
     now: i64,
     limit: usize,
     lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
     corpus_size: Option<usize>,
+    explicit_date_ctx: Option<&QueryDateContext>,
 ) -> (Vec<MemoryEntry>, FallbackRankTrace) {
-    let cur_clean =
-        crate::text_norm::strip_recall_followup_fillers_with_overlay(query, lang, text_overlay);
+    rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus_and_dates(
+        query,
+        context_query,
+        entries,
+        now,
+        limit,
+        lang,
+        corpus_size,
+        explicit_date_ctx,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus_and_dates(
+    query: &str,
+    context_query: Option<&str>,
+    entries: &[MemoryEntry],
+    now: i64,
+    limit: usize,
+    lang: Option<Lang>,
+    corpus_size: Option<usize>,
+    explicit_date_ctx: Option<&QueryDateContext>,
+) -> (Vec<MemoryEntry>, FallbackRankTrace) {
+    let effective = lang.or_else(|| crate::lang::detect_text_lang(query));
+    let owned_date_ctx = if explicit_date_ctx.is_none() {
+        resolve_default_query_date_context(query, now, effective)
+    } else {
+        None
+    };
+    let effective_date_ctx = explicit_date_ctx.or(owned_date_ctx.as_ref());
+    let lexical_source = match effective_date_ctx {
+        Some(dctx) => dctx.stripped_query.as_str(),
+        None => query,
+    };
+    let cur_clean = crate::text_norm::strip_recall_followup_fillers(lexical_source, lang);
     let has_pronoun = crate::text_norm::has_implicit_pronoun(query, lang);
     let trimmed_ctx = context_query.map(str::trim).filter(|s| !s.is_empty());
     let ctx_clean = trimmed_ctx
-        .map(|ctx| {
-            crate::text_norm::strip_recall_followup_fillers_with_overlay(ctx, lang, text_overlay)
-        })
+        .map(|ctx| crate::text_norm::strip_recall_followup_fillers(ctx, lang))
         .unwrap_or_default();
     let effective_bank_size = corpus_size.unwrap_or(entries.len()).max(entries.len());
     let mut trace = FallbackRankTrace {
@@ -678,39 +2210,42 @@ pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
     if entries.is_empty() || limit == 0 {
         return (Vec::new(), trace);
     }
+    let bank = build_tokenized_bank(entries, effective, corpus_size);
+    let query_mode = classify_query_mode(query, effective);
+    trace.query_mode = query_mode.as_str();
+
+    let (cur_details, cur_query_terms) = if cur_clean.emptied {
+        let mut details = vec![Bm25fDocDetail::default(); entries.len()];
+        if let Some(dctx) = effective_date_ctx {
+            apply_query_date_window_overlap(&mut details, &bank, dctx);
+        }
+        (details, BTreeSet::new())
+    } else {
+        score_query_on_bank_with_dates(
+            query,
+            &cur_clean.cleaned_query,
+            entries,
+            &bank,
+            true,
+            effective_date_ctx,
+        )
+    };
     let cur_clean_token_count = if cur_clean.emptied {
         0
     } else {
-        tokens_for_lang_with_overlay(&cur_clean.cleaned_query, lang, text_overlay)
+        tokens_for_lang(&cur_clean.cleaned_query, lang)
             .into_iter()
             .collect::<BTreeSet<_>>()
             .len()
     };
     trace.cur_clean_token_count = cur_clean_token_count;
-    let cur_details = if cur_clean.emptied {
-        vec![Bm25fDocDetail::default(); entries.len()]
-    } else {
-        bm25f_details_for_lang_with_overlay_and_corpus(
-            &cur_clean.cleaned_query,
-            entries,
-            lang,
-            text_overlay,
-            corpus_size,
-        )
-    };
     let ctx_details = trimmed_ctx.map(|raw_ctx| {
         let effective_ctx = if ctx_clean.emptied {
             raw_ctx
         } else {
             ctx_clean.cleaned_query.as_str()
         };
-        bm25f_details_for_lang_with_overlay_and_corpus(
-            effective_ctx,
-            entries,
-            lang,
-            text_overlay,
-            corpus_size,
-        )
+        score_query_on_bank(effective_ctx, entries, &bank, true).0
     });
 
     if let Some(best_cur) = cur_details.iter().max_by(|a, b| {
@@ -762,32 +2297,52 @@ pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
     let pronoun_zero_intersection_override = has_pronoun
         && intersection_count == 0
         && trace.max_cur_norm >= NORM_CUR_FLOOR
+        && trace.max_cur_norm < 0.42
         && cur_clean_token_count <= CTX_PRONOUN_ZERO_INTERSECT_MAX_TERMS
         && trace.max_ctx_norm >= CTX_PRONOUN_ZERO_INTERSECT_MIN_CTX_NORM
+        && trace.max_ctx_norm >= 1.6 * trace.max_cur_norm
         && trace.best_ctx_matched_terms >= 2;
     trace.pronoun_zero_intersection_override = pronoun_zero_intersection_override;
 
-    let is_short_elliptical_fallback = if crate::text_norm::contains_cjk(&cur_clean.cleaned_query) {
+    let base_short_elliptical_fallback = if crate::text_norm::contains_cjk(&cur_clean.cleaned_query)
+    {
         cur_clean_token_count <= 3
     } else {
         cur_clean_token_count <= 1
     };
+    let blocked_standalone_entity = !has_pronoun
+        && cur_clean.matched_fillers.is_empty()
+        && (!crate::text_norm::extract_alnum_identifiers(&cur_clean.cleaned_query).is_empty()
+            || (effective != Some(Lang::De)
+                && query
+                    .split_whitespace()
+                    .skip(1)
+                    .any(|w| {
+                        let clean = w.trim_matches(|c: char| !c.is_alphabetic());
+                        clean.chars().count() >= 3 && is_titlecase_word(clean)
+                    })));
+    let is_short_elliptical_fallback =
+        base_short_elliptical_fallback && !blocked_standalone_entity;
     let is_short_elliptical_intersect = if crate::text_norm::contains_cjk(&cur_clean.cleaned_query) {
         cur_clean_token_count <= 3
     } else {
         cur_clean_token_count <= 2
     };
-    let allow_context_fallback = cur_clean.emptied
-        || has_pronoun
-        || is_short_elliptical_fallback
-        || single_bigram_override
-        || pronoun_zero_intersection_override;
+    let is_pure_noise = crate::private_policy::rules().is_ok_and(|p| p.noise_only(query));
+    let allow_context_fallback = !is_pure_noise
+        && (cur_clean.emptied
+            || has_pronoun
+            || is_short_elliptical_fallback
+            || single_bigram_override
+            || pronoun_zero_intersection_override);
     let ctx_norm_denom = trace.max_ctx_norm.max(1.0);
     let query_codes = if !has_pronoun && !is_short_elliptical_fallback && !cur_clean.emptied {
         crate::text_norm::extract_alnum_identifiers(&cur_clean.cleaned_query)
     } else {
         BTreeSet::new()
     };
+
+    let is_wide_mode = query_mode.is_enumeration || query_mode.is_disjunctive_comparison;
 
     let (mut ranked, rel_cutoff, effective_limit, branch) = if trace.max_cur_norm >= NORM_CUR_FLOOR
         && !single_bigram_override
@@ -822,62 +2377,91 @@ pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
                 (Vec::new(), FALLBACK_RELATIVE_CUTOFF, limit, "current_miss")
             }
         } else {
+            let floor = if is_wide_mode { 0.22 } else { NORM_CUR_FLOOR };
+            let allow_ctx_boost_in_primary = has_pronoun || is_short_elliptical_intersect;
             let items = entries
                 .iter()
                 .enumerate()
                 .filter_map(|(i, m)| {
                     let cur = &cur_details[i];
-                    if cur.raw_score <= 0.0 {
-                        return None;
-                    }
-                    if !query_codes.is_empty() && memory_has_disjoint_alnum_code(&query_codes, m) {
+                    let disjoint_code = !query_codes.is_empty()
+                        && memory_has_disjoint_alnum_code(&query_codes, m);
+                    let code_damping = if disjoint_code {
+                        if cur.matched_terms < 2 {
+                            return None;
+                        }
+                        0.45
+                    } else {
+                        1.0
+                    };
+                    if cur.raw_score <= 0.0 || cur.norm_score * code_damping < floor {
                         return None;
                     }
                     let ctx = ctx_details
                         .as_ref()
                         .map_or_else(Bm25fDocDetail::default, |v| v[i].clone());
-                    let norm_eff = cur.norm_score + 0.15 * ctx.norm_score;
-                    if norm_eff < NORM_CUR_FLOOR {
-                        return None;
-                    }
-                    let b_eff = cur.raw_score + 0.15 * ctx.raw_score;
                     let hotness_u = memory::normalized_hotness(m, now);
-                    let score = b_eff * (1.0 + FALLBACK_SCORE_BOOST * hotness_u);
+                    let base_raw = cur.raw_score * code_damping;
+                    let score = if allow_ctx_boost_in_primary {
+                        let ctx_ratio = (ctx.norm_score / ctx_norm_denom).clamp(0.0, 1.0);
+                        base_raw
+                            * (1.0 + 0.15 * ctx_ratio)
+                            * (1.0 + FALLBACK_SCORE_BOOST * hotness_u)
+                    } else {
+                        base_raw * (1.0 + FALLBACK_SCORE_BOOST * hotness_u)
+                    };
                     Some((i, m, score, cur.clone(), ctx, hotness_u))
                 })
                 .collect::<Vec<_>>();
-            (items, FALLBACK_RELATIVE_CUTOFF, limit, "current_primary")
+            let cutoff_ratio = if is_wide_mode {
+                0.22
+            } else {
+                FALLBACK_RELATIVE_CUTOFF
+            };
+            (items, cutoff_ratio, limit, "current_primary")
         }
     } else if allow_context_fallback {
-            if let Some(ref ctx_vec) = ctx_details {
-                let items = entries
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, m)| {
-                        let ctx = &ctx_vec[i];
-                        if ctx.norm_score < NORM_CTX_FLOOR || ctx.raw_score <= 0.0 {
-                            return None;
-                        }
-                        let cur = cur_details[i].clone();
-                        let b_eff = 0.5 * ctx.raw_score;
-                        let hotness_u = memory::normalized_hotness(m, now);
-                        let score = b_eff * (1.0 + FALLBACK_SCORE_BOOST * hotness_u);
-                        Some((i, m, score, cur, ctx.clone(), hotness_u))
-                    })
-                    .collect::<Vec<_>>();
-                (
-                    items,
-                    FALLBACK_CONTEXT_RELATIVE_CUTOFF,
-                    limit.min(2),
-                    "context_fallback",
-                )
-            } else {
-                return (Vec::new(), trace);
-            }
+        if let Some(ref ctx_vec) = ctx_details {
+            let items = entries
+                .iter()
+                .enumerate()
+                .filter_map(|(i, m)| {
+                    let ctx = &ctx_vec[i];
+                    if ctx.norm_score < NORM_CTX_FLOOR || ctx.raw_score <= 0.0 {
+                        return None;
+                    }
+                    let cur = cur_details[i].clone();
+                    let b_eff = 0.5 * ctx.raw_score;
+                    let hotness_u = memory::normalized_hotness(m, now);
+                    let score = b_eff * (1.0 + FALLBACK_SCORE_BOOST * hotness_u);
+                    Some((i, m, score, cur, ctx.clone(), hotness_u))
+                })
+                .collect::<Vec<_>>();
+            (
+                items,
+                FALLBACK_CONTEXT_RELATIVE_CUTOFF,
+                limit.min(2),
+                "context_fallback",
+            )
         } else {
-            trace.branch = "current_miss";
+            let mut advice_sel = Vec::new();
+            if supplement_standing_preferences_for_advice(query, entries, &mut advice_sel, limit, now) > 0 {
+                trace.branch = "standing_preference_profile";
+                trace.post_cutoff_count = advice_sel.len();
+                return (advice_sel, trace);
+            }
             return (Vec::new(), trace);
-        };
+        }
+    } else {
+        let mut advice_sel = Vec::new();
+        if supplement_standing_preferences_for_advice(query, entries, &mut advice_sel, limit, now) > 0 {
+            trace.branch = "standing_preference_profile";
+            trace.post_cutoff_count = advice_sel.len();
+            return (advice_sel, trace);
+        }
+        trace.branch = "current_miss";
+        return (Vec::new(), trace);
+    };
 
     trace.branch = branch;
     trace.relative_cutoff_ratio = rel_cutoff;
@@ -890,6 +2474,12 @@ pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
     });
     trace.pre_cutoff_count = ranked.len();
     let Some(&(_, _, top_score, _, _, _)) = ranked.first() else {
+        let mut advice_sel = Vec::new();
+        if supplement_standing_preferences_for_advice(query, entries, &mut advice_sel, limit, now) > 0 {
+            trace.branch = "standing_preference_profile";
+            trace.post_cutoff_count = advice_sel.len();
+            return (advice_sel, trace);
+        }
         trace.branch = "empty";
         return (Vec::new(), trace);
     };
@@ -897,15 +2487,69 @@ pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
     trace.top_hybrid_score = top_score;
     trace.effective_cutoff_score = cutoff;
 
-    let mut selected = Vec::new();
+    let salient_query_terms: BTreeSet<String> = cur_query_terms
+        .iter()
+        .filter(|t| {
+            let p_df = bank.primary_df.get(*t).copied().unwrap_or(0);
+            let df = if p_df > 0 {
+                p_df
+            } else {
+                bank.doc_df.get(*t).copied().unwrap_or(0)
+            };
+            df > 0 && (bank.effective_doc_count < 12 || df * 4 <= bank.effective_doc_count)
+        })
+        .cloned()
+        .collect();
+    let is_open_advice = is_open_recommendation_advice_query(query);
+    let top1_cur_ref = &ranked[0].3;
+    let top1_covers_all_salient = !is_wide_mode
+        && !is_open_advice
+        && !salient_query_terms.is_empty()
+        && salient_query_terms
+            .iter()
+            .all(|t| top1_cur_ref.matched_term_set.contains(t))
+        && top1_cur_ref.matched_terms >= 2
+        && top1_cur_ref.norm_score >= 0.72;
+    let max_multi_slot_relax_additions: usize = if top1_covers_all_salient {
+        3
+    } else {
+        usize::MAX
+    };
+    let mut multi_slot_relax_added = 0usize;
+    let mut covered_salient: BTreeSet<String> = BTreeSet::new();
+
+    let mut selected: Vec<MemoryEntry> = Vec::new();
+    let mut selected_indices: Vec<usize> = Vec::new();
+    let mut selected_ids: BTreeSet<String> = BTreeSet::new();
     let mut dropped_by_cutoff = 0usize;
     let mut top_candidates = Vec::new();
-    for (_, m, s, cur, ctx, hotness_u) in ranked {
-        let passes_cutoff = s >= cutoff;
-        if !passes_cutoff {
+    for (idx, m, s, cur, ctx, hotness_u) in &ranked {
+        let passes_cutoff = *s >= cutoff;
+        let raw_multi_slot_relax = !passes_cutoff
+            && branch == "current_primary"
+            && effective_limit >= 6
+            && *s >= top_score * 0.24
+            && ((cur.matched_primary_field && cur.norm_score >= 0.20)
+                || (cur.matched_terms >= 2 && cur.norm_score >= 0.24)
+                || cur.norm_score >= 0.36);
+        let multi_slot_relax =
+            raw_multi_slot_relax && multi_slot_relax_added < max_multi_slot_relax_additions;
+        let complementary_rescue = !passes_cutoff
+            && !multi_slot_relax
+            && branch == "current_primary"
+            && !is_wide_mode
+            && selected.len() < effective_limit
+            && cur.norm_score >= 0.30
+            && *s >= top_score * 0.22
+            && cur
+                .matched_term_set
+                .iter()
+                .any(|t| salient_query_terms.contains(t) && !covered_salient.contains(t));
+        if !passes_cutoff && !multi_slot_relax && !complementary_rescue {
             dropped_by_cutoff += 1;
         }
-        let kept = passes_cutoff && selected.len() < effective_limit;
+        let kept = (passes_cutoff || multi_slot_relax || complementary_rescue)
+            && selected.len() < effective_limit;
         if top_candidates.len() < 5 {
             top_candidates.push(FallbackCandidateScoreTrace {
                 id: m.id.clone(),
@@ -913,15 +2557,366 @@ pub(crate) fn rank_fallback_with_context_trace_for_lang_with_overlay_and_corpus(
                 cur_norm: cur.norm_score,
                 ctx_raw: ctx.raw_score,
                 ctx_norm: ctx.norm_score,
-                hotness_u,
-                hybrid_score: s,
+                hotness_u: *hotness_u,
+                hybrid_score: *s,
                 matched_cur_terms: cur.matched_terms,
                 matched_ctx_terms: ctx.matched_terms,
                 kept,
             });
         }
         if kept {
-            selected.push(m.clone());
+            if multi_slot_relax {
+                multi_slot_relax_added += 1;
+            }
+            for t in &cur.matched_term_set {
+                if salient_query_terms.contains(t) {
+                    covered_salient.insert(t.clone());
+                }
+            }
+            selected.push((*m).clone());
+            selected_indices.push(*idx);
+            selected_ids.insert(m.id.clone());
+        }
+    }
+    let primary_1hop_ids = selected_ids.clone();
+
+    if branch == "current_primary"
+        && query_mode.is_enumeration
+        && bank.effective_doc_count <= 16
+        && selected.len() < effective_limit
+        && !selected_indices.is_empty()
+    {
+        let anchor_idx = selected_indices[0];
+        let topic_high_df: Vec<&String> = cur_query_terms
+            .iter()
+            .filter(|t| {
+                let df = bank.doc_df.get(*t).copied().unwrap_or(0);
+                df * 2 > bank.effective_doc_count
+                    && (bank.text_docs[anchor_idx].contains(*t)
+                        || bank.trigger_docs[anchor_idx].contains(*t))
+            })
+            .collect();
+        if !topic_high_df.is_empty() {
+            for (i, m) in entries.iter().enumerate() {
+                if selected.len() >= effective_limit {
+                    break;
+                }
+                if selected_ids.contains(&m.id) {
+                    continue;
+                }
+                if topic_high_df
+                    .iter()
+                    .any(|t| bank.text_docs[i].contains(*t) || bank.trigger_docs[i].contains(*t))
+                {
+                    selected.push(m.clone());
+                    selected_indices.push(i);
+                    selected_ids.insert(m.id.clone());
+                }
+            }
+        }
+    }
+
+    if branch == "current_primary" && query_mode.is_disjunctive_comparison {
+        if let Some((ref qa, ref qb)) = query_mode.disjunctive_subqueries {
+            let da = score_query_on_bank(qa, entries, &bank, true).0;
+            let db = score_query_on_bank(qb, entries, &bank, true).0;
+            let mut rank_a: Vec<(usize, f64)> = da
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| d.norm_score >= 0.25 && d.raw_score > 0.0)
+                .map(|(i, d)| (i, d.raw_score))
+                .collect();
+            let mut rank_b: Vec<(usize, f64)> = db
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| d.norm_score >= 0.25 && d.raw_score > 0.0)
+                .map(|(i, d)| (i, d.raw_score))
+                .collect();
+            rank_a.sort_by(|x, y| y.1.total_cmp(&x.1));
+            rank_b.sort_by(|x, y| y.1.total_cmp(&x.1));
+            if !rank_a.is_empty() && !rank_b.is_empty() {
+                let mut interleaved: Vec<MemoryEntry> = Vec::new();
+                let mut inter_ids: BTreeSet<String> = BTreeSet::new();
+                let per_side = (effective_limit / 2).clamp(2, 3);
+                for slot in 0..per_side {
+                    if let Some(&(ia, _)) = rank_a.get(slot) {
+                        if interleaved.len() < effective_limit
+                            && inter_ids.insert(entries[ia].id.clone())
+                        {
+                            interleaved.push(entries[ia].clone());
+                        }
+                    }
+                    if let Some(&(ib, _)) = rank_b.get(slot) {
+                        if interleaved.len() < effective_limit
+                            && inter_ids.insert(entries[ib].id.clone())
+                        {
+                            interleaved.push(entries[ib].clone());
+                        }
+                    }
+                }
+                for m in selected {
+                    if interleaved.len() >= effective_limit {
+                        break;
+                    }
+                    if inter_ids.insert(m.id.clone()) {
+                        interleaved.push(m);
+                    }
+                }
+                selected = interleaved;
+                selected_ids = inter_ids;
+                selected_indices = selected
+                    .iter()
+                    .filter_map(|m| entries.iter().position(|e| e.id == m.id))
+                    .collect();
+            }
+        }
+    }
+
+    if branch == "current_primary"
+        && effective_limit >= 3
+        && selected.len() < effective_limit
+        && entries.len() >= 8
+        && !selected_indices.is_empty()
+    {
+        let top1_idx = selected_indices[0];
+        let top1_detail = &cur_details[top1_idx];
+        let top1_anchored = top1_detail.norm_score >= 0.45
+            && top1_detail.matched_terms > 0
+            && top1_detail.matched_term_set.iter().any(|t| {
+                let p_df = bank.primary_df.get(t).copied().unwrap_or(0);
+                let df = if p_df > 0 {
+                    p_df
+                } else {
+                    bank.doc_df.get(t).copied().unwrap_or(0)
+                };
+                df > 0
+                    && (bank.effective_doc_count < 12
+                        || df * 100 <= bank.effective_doc_count * 35)
+            });
+        let q_in_sal: BTreeSet<String> = cur_query_terms
+            .iter()
+            .filter(|t| {
+                let p_df = bank.primary_df.get(*t).copied().unwrap_or(0);
+                let df = if p_df > 0 {
+                    p_df
+                } else {
+                    bank.doc_df.get(*t).copied().unwrap_or(0)
+                };
+                df > 0
+                    && (bank.effective_doc_count < 12
+                        || df * 100 <= bank.effective_doc_count * 30)
+            })
+            .cloned()
+            .collect();
+        let u_res: BTreeSet<String> = q_in_sal
+            .iter()
+            .filter(|t| !top1_detail.matched_term_set.contains(*t))
+            .cloned()
+            .collect();
+        let raw_q_toks: BTreeSet<String> = tokens_for_lang(query, effective).into_iter().collect();
+        let has_unanswered_query_term = cur_query_terms
+            .iter()
+            .any(|t| !top1_detail.matched_term_set.contains(t))
+            || raw_q_toks.iter().any(|t| {
+                !is_generic_bridge_term(t)
+                    && !bank.text_docs[top1_idx].contains(t)
+                    && !bank.trigger_docs[top1_idx].contains(t)
+            });
+        let allow_explicit_entity_hop = top1_detail.norm_score >= 0.55 && has_unanswered_query_term;
+        if top1_anchored && (!u_res.is_empty() || allow_explicit_entity_hop) {
+            let max_bridge_df = ((bank.effective_doc_count as f64) * 0.12).floor() as usize;
+            let max_bridge_df = max_bridge_df.max(2);
+            let top1_proper_set = extract_proper_or_code_terms(&entries[top1_idx].text, effective);
+            let mut top1_explicit_entities = BTreeSet::<String>::new();
+            let mut bridge_scores = BTreeMap::<String, f64>::new();
+            let anchor_take = if u_res.is_empty() { 1 } else { 2 };
+            for (pos, &anchor_i) in selected_indices.iter().take(anchor_take).enumerate() {
+                if cur_details[anchor_i].norm_score < 0.45 {
+                    continue;
+                }
+                let proper_set = extract_proper_or_code_terms(&entries[anchor_i].text, effective);
+                let text_set: BTreeSet<&str> =
+                    bank.text_docs[anchor_i].iter().map(String::as_str).collect();
+                let trig_set: BTreeSet<&str> = bank.trigger_docs[anchor_i]
+                    .iter()
+                    .map(String::as_str)
+                    .collect();
+                for cand in text_set.union(&trig_set) {
+                    let cand_str = *cand;
+                    if cur_query_terms.contains(cand_str) || is_generic_bridge_term(cand_str) {
+                        continue;
+                    }
+                    let df = bank.doc_df.get(cand_str).copied().unwrap_or(0);
+                    if df < 2 || df > max_bridge_df {
+                        continue;
+                    }
+                    if pos == 0 && allow_explicit_entity_hop && text_set.contains(cand_str) {
+                        let p_df = bank.primary_df.get(cand_str).copied().unwrap_or(0);
+                        if (2..=5).contains(&p_df)
+                            && p_df <= max_bridge_df
+                            && !is_generic_room_or_zone_bridge(cand_str)
+                        {
+                            top1_explicit_entities.insert(cand_str.to_owned());
+                        }
+                    }
+                    let idf = (1.0
+                        + (bank.effective_doc_count as f64 - df as f64 + 0.5) / (df as f64 + 0.5))
+                        .ln();
+                    let field_w = if text_set.contains(cand_str) {
+                        1.25
+                    } else {
+                        0.0
+                    } + if trig_set.contains(cand_str) {
+                        0.75
+                    } else {
+                        0.0
+                    };
+                    let proper_w = if proper_set.contains(cand_str) {
+                        1.35
+                    } else {
+                        1.0
+                    };
+                    let score = idf * field_w * proper_w;
+                    let entry = bridge_scores.entry(cand_str.to_owned()).or_insert(0.0);
+                    if score > *entry {
+                        *entry = score;
+                    }
+                }
+            }
+            let mut ranked_bridges: Vec<(String, f64)> = bridge_scores.into_iter().collect();
+            ranked_bridges.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            let top_bridges: BTreeSet<String> = ranked_bridges
+                .into_iter()
+                .take(4)
+                .map(|(t, _)| t)
+                .collect();
+            if !top_bridges.is_empty() {
+                let mut q2_weights = BTreeMap::<String, f64>::new();
+                for b in &top_bridges {
+                    let w = if top1_explicit_entities.contains(b) {
+                        1.20
+                    } else {
+                        1.0
+                    };
+                    q2_weights.insert(b.clone(), w);
+                }
+                for r in &u_res {
+                    q2_weights.insert(r.clone(), 1.3);
+                }
+                let hop2_details = score_weighted_terms_on_bank(&q2_weights, entries, &bank, false);
+                let mut hop2_cands: Vec<(usize, f64, bool)> = hop2_details
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, d)| {
+                        if selected_ids.contains(&entries[i].id) {
+                            return None;
+                        }
+                        let disjoint_code = !query_codes.is_empty()
+                            && memory_has_disjoint_alnum_code(&query_codes, &entries[i]);
+                        let code_damping = if disjoint_code {
+                            if d.matched_terms < 2 {
+                                return None;
+                            }
+                            0.45
+                        } else {
+                            1.0
+                        };
+                        let eff_norm = d.norm_score * code_damping;
+                        let eff_raw = d.raw_score * code_damping;
+                        let hits_bridge =
+                            d.matched_term_set.iter().any(|t| top_bridges.contains(t));
+                        let hits_residual = !u_res.is_empty()
+                            && d.matched_term_set
+                                .iter()
+                                .any(|t| u_res.contains(t) || q_in_sal.contains(t));
+                        if hits_bridge && hits_residual && eff_norm >= 0.55 {
+                            return Some((i, eff_raw, true));
+                        }
+                        if allow_explicit_entity_hop && eff_norm >= 0.48 {
+                            let primary_entity_hits: Vec<&String> = top_bridges
+                                .iter()
+                                .filter(|b| {
+                                    top1_explicit_entities.contains(*b)
+                                        && (bank.text_docs[i].contains(*b)
+                                            || bank.key_docs[i].contains(*b))
+                                })
+                                .collect();
+                            let hits_proper_or_code = primary_entity_hits
+                                .iter()
+                                .any(|b| top1_proper_set.contains(*b));
+                            if hits_proper_or_code
+                                || (primary_entity_hits.len() >= 2 && eff_norm >= 0.52)
+                            {
+                                return Some((i, eff_raw, false));
+                            }
+                        }
+                        None
+                    })
+                    .collect();
+                hop2_cands.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| b.1.total_cmp(&a.1)));
+                let hop2_budget = 2usize.min(effective_limit.saturating_sub(selected.len()));
+                let mut added = 0usize;
+                let mut non_residual_added = 0usize;
+                for (hi, _, has_res) in hop2_cands {
+                    if added >= hop2_budget {
+                        break;
+                    }
+                    if !has_res && non_residual_added >= 1 {
+                        continue;
+                    }
+                    let m = entries[hi].clone();
+                    if selected_ids.insert(m.id.clone()) {
+                        trace.hop2_ids.insert(m.id.clone());
+                        selected.push(m);
+                        added += 1;
+                        if !has_res {
+                            non_residual_added += 1;
+                        }
+                    }
+                }
+                if added > 0 {
+                    trace.hop2_triggered = true;
+                    trace.hop2_added_count = added;
+                }
+            }
+        }
+    }
+
+    supplement_standing_preferences_for_advice(query, entries, &mut selected, effective_limit, now);
+    if matches!(branch, "current_primary" | "current_context_intersect") {
+        let mut unboosted_cur_order: Vec<usize> = (0..entries.len())
+            .filter(|&i| cur_details[i].raw_score > 0.0)
+            .collect();
+        unboosted_cur_order.sort_by(|&ia, &ib| {
+            cur_details[ib]
+                .raw_score
+                .total_cmp(&cur_details[ia].raw_score)
+                .then_with(|| {
+                    cur_details[ib]
+                        .norm_score
+                        .total_cmp(&cur_details[ia].norm_score)
+                })
+                .then_with(|| entries[ia].id.cmp(&entries[ib].id))
+        });
+        let top1_cur_raw = unboosted_cur_order
+            .first()
+            .map_or(0.0, |&i| cur_details[i].raw_score);
+        for (rank_cur, &doc_idx) in unboosted_cur_order.iter().take(2).enumerate() {
+            let id = &entries[doc_idx].id;
+            if !primary_1hop_ids.contains(id) || !selected_ids.contains(id) {
+                continue;
+            }
+            let cur = &cur_details[doc_idx];
+            let rank_ok = rank_cur == 0
+                || (rank_cur == 1
+                    && cur.raw_score >= 0.70 * top1_cur_raw
+                    && cur.norm_score >= 0.55);
+            let field_ok = cur.matched_primary_field && cur.norm_score >= 0.48;
+            let terms_ok =
+                cur.matched_terms >= 2 || (cur.matched_non_cjk_bigram && cur.norm_score >= 0.52);
+            if rank_ok && field_ok && terms_ok {
+                trace.reinforced_ids.insert(id.clone());
+            }
         }
     }
     trace.post_cutoff_count = selected.len();
@@ -1021,13 +3016,12 @@ fn bm25f_turn_details_for_lang_with_overlay(
     turns: &[Turn],
     thread_turn_count: usize,
     lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
 ) -> Vec<Bm25fDocDetail> {
     if turns.is_empty() {
         return Vec::new();
     }
     let effective = lang.or_else(|| crate::lang::detect_text_lang(query));
-    let query_terms = tokens_for_lang_with_overlay(query, effective, text_overlay)
+    let query_terms = tokens_for_lang(query, effective)
         .into_iter()
         .collect::<BTreeSet<_>>();
     if query_terms.is_empty() {
@@ -1041,7 +3035,7 @@ fn bm25f_turn_details_for_lang_with_overlay(
         let mut a = Vec::new();
         let mut t = Vec::new();
         for m in &turn.messages {
-            let toks = tokens_for_lang_with_overlay(&m.input.content, effective, text_overlay);
+            let toks = tokens_for_lang(&m.input.content, effective);
             match m.input.role {
                 Role::User => u.extend(toks),
                 Role::Assistant => a.extend(toks),
@@ -1154,17 +3148,6 @@ pub fn rank_context_turns_fallback_with_trace_and_headroom(
     dedup_headroom: usize,
     lang: Option<Lang>,
 ) -> (Vec<Turn>, ContextFallbackRankTrace) {
-    let shadow_inputs = if crate::rsi::shadow::should_sample_context_shadow(
-        raw_query,
-        stripped_query,
-        thread_turn_count,
-    ) {
-        Some((cur_turns.clone(), ctx_turns.clone()))
-    } else {
-        None
-    };
-    let snap = crate::rsi::active_profile();
-    let overlay = snap.as_deref().map(|s| &s.text_overlay);
     let (selected, trace) = rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
         raw_query,
         stripped_query,
@@ -1176,72 +3159,8 @@ pub fn rank_context_turns_fallback_with_trace_and_headroom(
         max_turns,
         dedup_headroom,
         lang,
-        overlay,
     );
-    if let Some(ref active_snap) = snap {
-        let active_ver = active_snap.version.as_str();
-        let top_id = selected.first().map(|t| t.turn_id.as_str());
-        crate::rsi::signals::maybe_record_recall_boundary(
-            active_ver,
-            "context_fallback",
-            trace.branch,
-            trace.max_cur_norm,
-            trace.norm_cur_floor,
-            trace.max_ctx_norm,
-            trace.norm_ctx_floor,
-            trace.has_pronoun,
-            trace.cur_clean_token_count,
-            trace.intersection_count,
-            trace.single_bigram_override,
-            trace.pronoun_zero_intersection_override,
-            top_id,
-        );
-        if let Some((shadow_cur, shadow_ctx)) = shadow_inputs {
-            crate::rsi::shadow::maybe_compare_context_fallback(
-                active_ver,
-                raw_query,
-                stripped_query,
-                context_query,
-                antecedent_turn_ids,
-                shadow_cur,
-                shadow_ctx,
-                thread_turn_count,
-                max_turns,
-                lang,
-                trace.branch,
-                top_id,
-            );
-        }
-    }
     (selected, trace)
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay(
-    raw_query: &str,
-    stripped_query: &str,
-    context_query: Option<&str>,
-    antecedent_turn_ids: &BTreeSet<String>,
-    cur_turns: Vec<Turn>,
-    ctx_turns: Vec<Turn>,
-    thread_turn_count: usize,
-    max_turns: usize,
-    lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
-) -> (Vec<Turn>, ContextFallbackRankTrace) {
-    rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
-        raw_query,
-        stripped_query,
-        context_query,
-        antecedent_turn_ids,
-        cur_turns,
-        ctx_turns,
-        thread_turn_count,
-        max_turns,
-        0,
-        lang,
-        text_overlay,
-    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1256,18 +3175,13 @@ pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
     max_turns: usize,
     dedup_headroom: usize,
     lang: Option<Lang>,
-    text_overlay: Option<&crate::rsi::TextOverlayHarness>,
 ) -> (Vec<Turn>, ContextFallbackRankTrace) {
-    let cur_clean = crate::text_norm::strip_recall_followup_fillers_with_overlay(
-        stripped_query,
-        lang,
-        text_overlay,
-    );
+    let cur_clean = crate::text_norm::strip_recall_followup_fillers(stripped_query, lang);
     let has_pronoun = crate::text_norm::has_implicit_pronoun(raw_query, lang);
     let trimmed_ctx = context_query.map(str::trim).filter(|s| !s.is_empty());
     let ctx_clean = trimmed_ctx
         .map(|ctx| {
-            crate::text_norm::strip_recall_followup_fillers_with_overlay(ctx, lang, text_overlay)
+            crate::text_norm::strip_recall_followup_fillers(ctx, lang)
         })
         .unwrap_or_default();
 
@@ -1290,7 +3204,7 @@ pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
     let cur_clean_token_count = if cur_clean.emptied {
         0
     } else {
-        tokens_for_lang_with_overlay(&cur_clean.cleaned_query, lang, text_overlay)
+        tokens_for_lang(&cur_clean.cleaned_query, lang)
             .into_iter()
             .collect::<BTreeSet<_>>()
             .len()
@@ -1319,7 +3233,7 @@ pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
     let cur_details = if cur_clean.emptied {
         vec![Bm25fDocDetail::default(); candidates.len()]
     } else {
-        bm25f_turn_details_for_lang_with_overlay(&cur_clean.cleaned_query, &candidates, effective_n, lang, text_overlay)
+        bm25f_turn_details_for_lang_with_overlay(&cur_clean.cleaned_query, &candidates, effective_n, lang)
     };
     let ctx_details = trimmed_ctx.map(|raw_ctx| {
         let effective_ctx = if ctx_clean.emptied {
@@ -1327,7 +3241,7 @@ pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
         } else {
             ctx_clean.cleaned_query.as_str()
         };
-        bm25f_turn_details_for_lang_with_overlay(effective_ctx, &candidates, effective_n, lang, text_overlay)
+        bm25f_turn_details_for_lang_with_overlay(effective_ctx, &candidates, effective_n, lang)
     });
 
     let exclude_antecedent_for_ctx = ctx_details.as_ref().is_some_and(|ctx_vec| {
@@ -1420,12 +3334,14 @@ pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
         && trace.max_cur_norm >= NORM_CUR_FLOOR
         && (has_pronoun || is_short_elliptical_intersect)
         && trace.max_ctx_norm >= NORM_CTX_FLOOR;
-    let allow_context_fallback = cur_clean.emptied
-        || has_pronoun
-        || is_short_elliptical_fallback
-        || single_bigram_override
-        || pronoun_zero_intersection_override
-        || antecedent_only_cur_echo;
+    let is_pure_noise = crate::private_policy::rules().is_ok_and(|p| p.noise_only(raw_query));
+    let allow_context_fallback = !is_pure_noise
+        && (cur_clean.emptied
+            || has_pronoun
+            || is_short_elliptical_fallback
+            || single_bigram_override
+            || pronoun_zero_intersection_override
+            || antecedent_only_cur_echo);
     let ctx_norm_denom = trace.max_ctx_norm.max(1.0);
     let query_codes = if !has_pronoun && !is_short_elliptical_fallback && !cur_clean.emptied {
         crate::text_norm::extract_alnum_identifiers(&cur_clean.cleaned_query)
@@ -1472,10 +3388,17 @@ pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
                 .enumerate()
                 .filter_map(|(i, t)| {
                     let cur = &cur_details[i];
-                    if cur.raw_score <= 0.0 || cur.norm_score < NORM_CUR_FLOOR {
-                        return None;
-                    }
-                    if !query_codes.is_empty() && turn_has_disjoint_alnum_code(&query_codes, t) {
+                    let disjoint_code = !query_codes.is_empty()
+                        && turn_has_disjoint_alnum_code(&query_codes, t);
+                    let code_damping = if disjoint_code {
+                        if cur.matched_terms < 2 {
+                            return None;
+                        }
+                        0.45
+                    } else {
+                        1.0
+                    };
+                    if cur.raw_score <= 0.0 || cur.norm_score * code_damping < NORM_CUR_FLOOR {
                         return None;
                     }
                     let ctx = if is_ctx_eligible(i) {
@@ -1486,7 +3409,7 @@ pub(crate) fn rank_context_turns_fallback_with_trace_with_overlay_and_headroom(
                         Bm25fDocDetail::default()
                     };
                     let ctx_ratio = (ctx.norm_score / ctx_norm_denom).clamp(0.0, 1.0);
-                    let score = cur.raw_score * (1.0 + CTX_PRIMARY_BOOST * ctx_ratio);
+                    let score = (cur.raw_score * code_damping) * (1.0 + CTX_PRIMARY_BOOST * ctx_ratio);
                     Some((i, t, score, cur.clone(), ctx))
                 })
                 .collect::<Vec<_>>();
@@ -1595,14 +3518,12 @@ pub fn rerank_model_context_turns(
     if turns.is_empty() || max_turns == 0 {
         return (turns, false);
     }
-    let snap = crate::rsi::active_profile();
-    let ov = snap.as_ref().map(|s| &s.text_overlay);
-    let cur_clean = crate::text_norm::strip_recall_followup_fillers_with_overlay(stripped_query, lang, ov);
+    let cur_clean = crate::text_norm::strip_recall_followup_fillers(stripped_query, lang);
     let has_pronoun = crate::text_norm::has_implicit_pronoun(raw_query, lang);
     let cur_clean_token_count = if cur_clean.emptied {
         0
     } else {
-        tokens_for_lang_with_overlay(&cur_clean.cleaned_query, lang, ov)
+        tokens_for_lang(&cur_clean.cleaned_query, lang)
             .into_iter()
             .collect::<BTreeSet<_>>()
             .len()
@@ -1638,13 +3559,13 @@ pub fn rerank_model_context_turns(
     let trimmed_ctx = context_query.map(str::trim).filter(|s| !s.is_empty());
     let ctx_details = if is_implicit_for_ctx {
         trimmed_ctx.map(|raw_ctx| {
-            let clean = crate::text_norm::strip_recall_followup_fillers_with_overlay(raw_ctx, lang, ov);
+            let clean = crate::text_norm::strip_recall_followup_fillers(raw_ctx, lang);
             let eff = if clean.emptied {
                 raw_ctx
             } else {
                 clean.cleaned_query.as_str()
             };
-            bm25f_turn_details_for_lang_with_overlay(eff, &pool, effective_n, lang, ov)
+            bm25f_turn_details_for_lang_with_overlay(eff, &pool, effective_n, lang)
         })
     } else {
         None
@@ -1698,7 +3619,7 @@ pub fn rerank_model_context_turns(
     };
 
     let plan_details =
-        bm25f_turn_details_for_lang_with_overlay(&plan_query, &pool, effective_n, lang, ov);
+        bm25f_turn_details_for_lang_with_overlay(&plan_query, &pool, effective_n, lang);
     let max_plan_norm = plan_details
         .iter()
         .map(|d| d.norm_score)
@@ -1786,8 +3707,21 @@ pub fn rerank_model_context_turns(
 }
 
 pub fn disambiguate(query: &str, selected: &mut Vec<MemoryEntry>, candidates: &[MemoryEntry]) {
+    let empty = BTreeSet::new();
+    disambiguate_with_protected(query, selected, candidates, &empty);
+}
+
+pub fn disambiguate_with_protected(
+    query: &str,
+    selected: &mut Vec<MemoryEntry>,
+    candidates: &[MemoryEntry],
+    protected_ids: &BTreeSet<String>,
+) {
     let mentions = |part: &str| crate::text_norm::matches_word_boundary(query, part);
     selected.retain(|item| {
+        if protected_ids.contains(&item.id) {
+            return true;
+        }
         let a = item.text.to_lowercase().chars().collect::<Vec<_>>();
         !candidates.iter().filter(|m| m.id != item.id).any(|other| {
             let Some((left, right)) =
@@ -1936,30 +3870,45 @@ pub fn candidates_with_context_trace_for_lang_with_corpus(
     lang: Option<Lang>,
     corpus_size: Option<usize>,
 ) -> (Vec<MemoryEntry>, CandidatePoolTrace) {
-    let snap = crate::rsi::active_profile();
-    let ov = snap.as_ref().map(|s| &s.text_overlay);
-    let cur_clean = crate::text_norm::strip_recall_followup_fillers_with_overlay(query, lang, ov);
+    let effective = lang.or_else(|| crate::lang::detect_text_lang(query));
+    let date_ctx = resolve_default_query_date_context(query, now, effective);
+    let lexical_source = match date_ctx.as_ref() {
+        Some(dctx) => dctx.stripped_query.as_str(),
+        None => query,
+    };
+    let cur_clean = crate::text_norm::strip_recall_followup_fillers(lexical_source, lang);
     let trimmed_ctx = context_query.map(str::trim).filter(|s| !s.is_empty());
     let ctx_clean = trimmed_ctx
-        .map(|ctx| crate::text_norm::strip_recall_followup_fillers_with_overlay(ctx, lang, ov))
+        .map(|ctx| crate::text_norm::strip_recall_followup_fillers(ctx, lang))
         .unwrap_or_default();
     let mut trace = CandidatePoolTrace {
         cur_filler_clean: cur_clean.clone(),
         ctx_filler_clean: ctx_clean.clone(),
         ..CandidatePoolTrace::default()
     };
-    let cur_details = if cur_clean.emptied {
-        vec![Bm25fDocDetail::default(); entries.len()]
+    let cur_details = if entries.is_empty() {
+        Vec::new()
     } else {
-        bm25f_details_for_lang_with_overlay_and_corpus(
-            &cur_clean.cleaned_query,
-            entries,
-            lang,
-            ov,
-            corpus_size,
-        )
+        let bank = build_tokenized_bank(entries, effective, corpus_size);
+        if cur_clean.emptied {
+            let mut details = vec![Bm25fDocDetail::default(); entries.len()];
+            if let Some(ref dctx) = date_ctx {
+                apply_query_date_window_overlap(&mut details, &bank, dctx);
+            }
+            details
+        } else {
+            score_query_on_bank_with_dates(
+                query,
+                &cur_clean.cleaned_query,
+                entries,
+                &bank,
+                true,
+                date_ctx.as_ref(),
+            )
+            .0
+        }
     };
-    let mut chosen = if bm25_limit == 0 || cur_clean.emptied {
+    let mut chosen = if bm25_limit == 0 || (cur_clean.emptied && date_ctx.is_none()) {
         Vec::new()
     } else {
         let mut ranked = entries
@@ -1983,7 +3932,7 @@ pub fn candidates_with_context_trace_for_lang_with_corpus(
     let cur_tok_cnt = if cur_clean.emptied {
         0
     } else {
-        tokens_for_lang_with_overlay(&cur_clean.cleaned_query, lang, ov)
+        tokens_for_lang(&cur_clean.cleaned_query, lang)
             .into_iter()
             .collect::<BTreeSet<_>>()
             .len()
@@ -2001,8 +3950,9 @@ pub fn candidates_with_context_trace_for_lang_with_corpus(
             .map(|d| d.norm_score)
             .fold(0.0_f64, f64::max)
     };
-    let need_context_channel =
-        has_pronoun || cur_clean.emptied || is_short_elliptical || max_cur_norm < NORM_CUR_FLOOR;
+    let is_pure_noise = crate::private_policy::rules().is_ok_and(|p| p.noise_only(query));
+    let need_context_channel = !is_pure_noise
+        && (has_pronoun || cur_clean.emptied || is_short_elliptical || max_cur_norm < NORM_CUR_FLOOR);
     if context_limit > 0 && need_context_channel {
         if let Some(raw_ctx) = trimmed_ctx {
             let effective_ctx = if ctx_clean.emptied {
@@ -2065,8 +4015,53 @@ pub fn candidates(query: &str, entries: &[MemoryEntry], now: i64) -> Vec<MemoryE
     )
 }
 
+fn is_meta_label_trigger(folded: &str) -> bool {
+    matches!(
+        folded,
+        "preference"
+            | "preferences"
+            | "habit"
+            | "habits"
+            | "memory"
+            | "memories"
+            | "fact"
+            | "facts"
+            | "choice"
+            | "item"
+            | "items"
+            | "object"
+            | "artifact"
+            | "detail"
+            | "details"
+            | "info"
+            | "information"
+            | "lifestyle"
+            | "personal"
+            | "office"
+            | "today"
+            | "办公室"
+            | "偏好"
+            | "习惯"
+            | "记忆"
+            | "事实"
+            | "选择"
+            | "物品"
+            | "细节"
+            | "vorliebe"
+            | "gewohnheit"
+            | "erinnerung"
+            | "preferenza"
+            | "abitudine"
+            | "ricordo"
+            | "habitude"
+            | "souvenir"
+            | "preferencia"
+            | "habito"
+            | "recuerdo"
+    )
+}
+
 pub fn sanitize_triggers(text: &str, proposed: &[String]) -> Vec<String> {
-    let text_lower = text.to_lowercase();
     let text_folded = crate::text_norm::fold_for_search(text);
     let mut result = Vec::new();
     let mut seen = BTreeSet::new();
@@ -2074,13 +4069,19 @@ pub fn sanitize_triggers(text: &str, proposed: &[String]) -> Vec<String> {
     for raw in proposed {
         for part in raw.split([',', '，', '、', ';', '；', '|', '\n']) {
             let trigger = part.trim();
-            let normalized = trigger.to_lowercase();
             let folded = crate::text_norm::fold_for_search(trigger);
+            let overlaps_text = if folded.is_empty() {
+                true
+            } else if crate::text_norm::contains_cjk(&folded) || folded.len() >= 4 {
+                text_folded.contains(&folded)
+            } else {
+                crate::text_norm::matches_word_boundary(&text_folded, &folded)
+            };
             if trigger.is_empty()
                 || trigger.len() > RECALL_TRIGGER_TEXT_BYTES
                 || trigger.chars().any(char::is_control)
-                || text_lower.contains(&normalized)
-                || (!folded.is_empty() && text_folded.contains(&folded))
+                || is_meta_label_trigger(&folded)
+                || overlaps_text
                 || seen.contains(&folded)
             {
                 continue;
@@ -2147,6 +4148,7 @@ mod scale_free_fallback_tests {
             namespace: String::new(),
             memory_key: String::new(),
             row_revision: 1,
+            ..Default::default()
         }
     }
 

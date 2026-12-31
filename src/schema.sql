@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS private_memories (
  source_thread_id TEXT NOT NULL,source_turn_id TEXT NOT NULL,
  user_asserted INTEGER NOT NULL DEFAULT 0,evidence TEXT NOT NULL DEFAULT '',recall_triggers_json TEXT NOT NULL DEFAULT '[]',usage_json TEXT NOT NULL DEFAULT '{}',
  namespace TEXT NOT NULL DEFAULT '',memory_key TEXT NOT NULL DEFAULT '',row_revision INTEGER NOT NULL DEFAULT 1,
+ event_start_ymd TEXT NOT NULL DEFAULT '',event_end_ymd TEXT NOT NULL DEFAULT '',temporal_kind TEXT NOT NULL DEFAULT '',
  PRIMARY KEY(owner_id,home_id,agent_id,id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_private_memories_ns_key ON private_memories(owner_id,home_id,agent_id,namespace,memory_key) WHERE namespace != '' AND memory_key != '';
@@ -102,7 +103,8 @@ CREATE INDEX IF NOT EXISTS idx_private_memories_ns ON private_memories(owner_id,
 CREATE INDEX IF NOT EXISTS idx_private_memories_recent ON private_memories(owner_id,home_id,agent_id,updated_at_ms DESC,id ASC);
 CREATE INDEX IF NOT EXISTS idx_private_memories_accessed ON private_memories(owner_id,home_id,agent_id,last_accessed_at_ms DESC,id ASC);
 CREATE INDEX IF NOT EXISTS idx_private_memories_validity ON private_memories(validity_date,owner_id,home_id,agent_id) WHERE validity_date != '';
-CREATE VIRTUAL TABLE IF NOT EXISTS private_memories_fts USING fts5(scope_key, text_tokens, trigger_tokens, key_tokens, tokenize='unicode61 remove_diacritics 0');
+CREATE INDEX IF NOT EXISTS idx_private_memories_event_time ON private_memories(owner_id,home_id,agent_id,event_start_ymd,event_end_ymd) WHERE event_start_ymd != '';
+CREATE VIRTUAL TABLE IF NOT EXISTS private_memories_fts USING fts5(scope_key, text_tokens, key_tokens, date_tokens, trigger_tokens, tokenize='unicode61 remove_diacritics 0');
 CREATE TRIGGER IF NOT EXISTS private_memories_fts_ad AFTER DELETE ON private_memories BEGIN
  DELETE FROM private_memories_fts WHERE rowid = OLD.rowid;
 END;
@@ -117,6 +119,7 @@ CREATE TABLE IF NOT EXISTS public_threads (
  subject_kind TEXT NOT NULL CHECK(subject_kind IN ('user','device_public')),
  security_tier TEXT NOT NULL DEFAULT 'verified' CHECK(security_tier IN ('verified','unverified_voice','device_public')),
  thread_type TEXT NOT NULL DEFAULT 'default' CHECK(thread_type IN ('default','voice','agent','audio')),
+ device_id TEXT NOT NULL DEFAULT '',
  title TEXT,
  pinned_expert_id TEXT,
  preferences_json TEXT NOT NULL DEFAULT '{}',
@@ -132,6 +135,7 @@ CREATE TABLE IF NOT EXISTS public_threads (
  PRIMARY KEY(owner_id,home_id,thread_id)
 );
 CREATE INDEX IF NOT EXISTS idx_public_threads_owner_tier_active ON public_threads(owner_id,home_id,security_tier,last_activated_at_ms DESC,thread_id DESC);
+CREATE INDEX IF NOT EXISTS idx_public_threads_device ON public_threads(owner_id,home_id,device_id,last_activated_at_ms DESC) WHERE device_id != '';
 CREATE TABLE IF NOT EXISTS public_thread_messages (
  message_seq INTEGER PRIMARY KEY AUTOINCREMENT,
  owner_id TEXT NOT NULL,
@@ -228,4 +232,4 @@ CREATE TABLE IF NOT EXISTS thread_deletions (
 );
 CREATE INDEX IF NOT EXISTS idx_thread_deletions_scope ON thread_deletions(owner_id,home_id,security_tier,deletion_seq ASC);
 CREATE INDEX IF NOT EXISTS idx_thread_deletions_time ON thread_deletions(deleted_at_ms ASC);
-PRAGMA user_version = 20;
+PRAGMA user_version = 21;

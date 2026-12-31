@@ -69,44 +69,6 @@ fn is_empty_value_field(value: Option<&Value>) -> bool {
     }
 }
 
-fn is_permanent_validity_sentinel(raw: &str) -> bool {
-    let folded = crate::text_norm::fold_for_search(raw.trim());
-    matches!(
-        folded.as_str(),
-        "" | "永久"
-            | "长期"
-            | "长期有效"
-            | "永久有效"
-            | "无"
-            | "无期限"
-            | "不限"
-            | "permanent"
-            | "permanently"
-            | "forever"
-            | "none"
-            | "null"
-            | "n/a"
-            | "na"
-            | "never"
-            | "indefinite"
-            | "no expiry"
-            | "no expiration"
-            | "dauerhaft"
-            | "unbegrenzt"
-            | "keine"
-            | "kein"
-            | "permanente"
-            | "nessuna"
-            | "nessuno"
-            | "aucune"
-            | "aucun"
-            | "illimite"
-            | "ninguna"
-            | "ninguno"
-            | "indefinido"
-            | "sin vencimiento"
-    )
-}
 
 fn normalize_public_payload(category: &str, payload: &mut Value, operation: &str) {
     let Some(obj) = payload.as_object_mut() else {
@@ -410,18 +372,9 @@ fn private(value: Value) -> Value {
 fn private_item(value: Value) -> Value {
     let object = value.as_object();
     let get = |name: &str| object.and_then(|o| o.get(name));
-    let raw_validity = get("validity_date")
-        .or_else(|| get("validity_days"))
-        .and_then(loose_string)
-        .unwrap_or_default();
-    let validity = if is_permanent_validity_sentinel(&raw_validity) {
-        String::new()
-    } else {
-        raw_validity.trim().to_owned()
-    };
     let text = get("text")
         .and_then(loose_string)
-        .map(|s| truncate_utf8(&s, MEMORY_TEXT_BYTES))
+        .map(|s| truncate_utf8(&scrub_placeholder_dates(&s), MEMORY_TEXT_BYTES))
         .unwrap_or_default();
     let target_ids = array_of_strings(
         get("target_ids")
@@ -438,7 +391,6 @@ fn private_item(value: Value) -> Value {
         "target_ids": target_ids,
         "text": text,
         "recall_triggers": normalize_trigger_list(get("recall_triggers")),
-        "validity_date": validity,
         "evidence": get("evidence").and_then(loose_string).unwrap_or_default(),
     })
 }
@@ -667,6 +619,31 @@ fn loose_bool(value: &Value) -> bool {
     })
 }
 
+fn scrub_placeholder_dates(text: &str) -> String {
+    static Y_XX_XX: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static YM_XX: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static XXXX_MD: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let r1 = Y_XX_XX.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b((?:19|20)\d{2})-(?:XX|\?\?)-(?:XX|\?\?)\b")
+            .expect("valid Y_XX_XX")
+    });
+    let r2 = YM_XX.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b((?:19|20)\d{2}-\d{2})-(?:XX|\?\?)\b").expect("valid YM_XX")
+    });
+    let r3 = XXXX_MD.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b(?:XXXX|\?\?\?\?)-(\d{2}-\d{2})\b").expect("valid XXXX_MD")
+    });
+    let s1 = r1.replace_all(text, "$1");
+    let s2 = r2.replace_all(&s1, "$1");
+    let s3 = r3.replace_all(&s2, "$1");
+    s3.lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -731,7 +708,7 @@ mod tests {
         );
         assert_eq!(value["private"][0]["operation"], "update");
         assert_eq!(value["private"][0]["text"], "");
-        assert_eq!(value["private"][0]["validity_date"], "");
+        assert!(value["private"][0].get("validity_date").is_none());
     }
 
     #[test]
@@ -801,7 +778,7 @@ mod tests {
                 {"operation":"insert","text":"User lives in Lyon","validity_date":"permanent","evidence":"I live in Lyon"}
             ]}),
         );
-        assert_eq!(priv_out["private"][0]["validity_date"], "");
+        assert!(priv_out["private"][0].get("validity_date").is_none());
     }
 
     #[test]
@@ -812,7 +789,6 @@ mod tests {
                 "operation":"insert",
                 "text":"Check dentist",
                 "recall_triggers":[r#"soins dentaires","clinique","famille"#],
-                "validity_date":"",
                 "evidence":"Check dentist"
             }]}),
         );

@@ -160,11 +160,10 @@ fn scope(owner: &str, home: &str, thread: &str, agent: &str) -> Scope {
     }
 }
 
-fn msg(turn: &str, id: &str, ordinal: u32, role: Role, content: &str) -> MessageInput {
+fn msg(turn: &str, id: &str, _ordinal: u32, role: Role, content: &str) -> MessageInput {
     MessageInput {
         message_id: id.into(),
         turn_id: turn.into(),
-        ordinal,
         role,
         content: content.into(),
         lang: "zh-Hans".into(),
@@ -710,7 +709,7 @@ async fn public_stage_runs_before_private_noise_filter() {
     store
         .append(
             s.clone(),
-            msg("o1", "om1", 0, Role::User, "打开客厅灯，以后默认最大音量别超过40"),
+            msg("o1", "om1", 0, Role::User, "你好，以后默认最大音量别超过40"),
         )
         .await
         .unwrap();

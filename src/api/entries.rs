@@ -1,12 +1,11 @@
-use super::{emit_api_trace, principal, ApiState, Input, QueryInput};
+use super::{principal, ApiState, Input, QueryInput};
 use crate::{
     error::{Error, Result},
     store::entries::{ClearPrivateEntriesInput, ListPrivateEntriesInput, WritePrivateEntryInput},
 };
 use axum::{extract::State, http::HeaderMap, Json};
 use serde::Deserialize;
-use serde_json::{json, Value};
-use std::time::Instant;
+use serde_json::Value;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -33,7 +32,6 @@ pub(super) async fn handle_private_entries(
     headers: HeaderMap,
     Input(req): Input<PrivateEntriesRequest>,
 ) -> Result<Json<Value>> {
-    let started = Instant::now();
     let p = principal(
         &s,
         &headers,
@@ -81,46 +79,7 @@ pub(super) async fn handle_private_entries(
         expires_at_ms: req.expires_at_ms,
         ttl_ms: req.ttl_ms,
     };
-    let trace_tid = write_req
-        .thread_id
-        .clone()
-        .or_else(|| {
-            write_req
-                .ephemeral_session_id
-                .as_ref()
-                .map(|e| format!("ephemeral:{e}"))
-        })
-        .unwrap_or_else(|| "_".into());
-    let meta_in = json!({
-        "threadId": write_req.thread_id,
-        "ephemeral": write_req.ephemeral_session_id.is_some(),
-        "entryKind": write_req.entry_kind,
-        "securityTier": p.security_tier.as_str(),
-    });
-    let res = s.store.write_private_entry(p.clone(), write_req).await;
-    let meta_out = match &res {
-        Ok(v) => Ok(json!({
-            "duplicate": v.get("duplicate"),
-            "entrySeq": v.get("entry").and_then(|e| e.get("entrySeq")),
-        })),
-        Err(Error::Conflict(c)) => Err(Error::Conflict(c)),
-        Err(Error::Invalid(c)) => Err(Error::Invalid(c)),
-        Err(Error::Forbidden) => Err(Error::Forbidden),
-        Err(Error::NotFound) => Err(Error::NotFound),
-        Err(Error::Capacity) => Err(Error::Capacity),
-        Err(_) => Err(Error::Storage),
-    };
-    emit_api_trace(
-        &s,
-        &p.to_scope(trace_tid),
-        "api.private_entries.write",
-        "entries",
-        None,
-        meta_in,
-        &meta_out,
-        started.elapsed().as_millis() as u64,
-    );
-    Ok(Json(res?))
+    Ok(Json(s.store.write_private_entry(p, write_req).await?))
 }
 
 pub(super) async fn list_private_entries(
@@ -134,6 +93,5 @@ pub(super) async fn list_private_entries(
         req.agent_id.as_deref(),
         req.home_id.as_deref(),
     )?;
-    let res = s.store.list_private_entries(p, req).await?;
-    Ok(Json(res))
+    Ok(Json(s.store.list_private_entries(p, req).await?))
 }

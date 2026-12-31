@@ -33,7 +33,6 @@ fn message(
     MessageInput {
         message_id: format!("{turn}-{ordinal}"),
         turn_id: turn.into(),
-        ordinal,
         role,
         content: text.into(),
         lang: "zh-Hans".into(),
@@ -390,7 +389,7 @@ async fn dead_rows_retire_on_restart() {
     assert_eq!(
         c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        20
+        21
     );
     assert!(c
         .prepare("PRAGMA foreign_key_check")
@@ -404,7 +403,7 @@ async fn dead_rows_retire_on_restart() {
 
 #[tokio::test]
 async fn pure_device_turn_and_its_final_receipt_never_call_memory_model() {
-    let (w, _) = worker(vec![]).await;
+    let (w, _) = worker(vec![("extract_private_memory", Ok(json!({"private":[]}))) ]).await;
     let s = scope("uclaw");
     w.store
         .append(
@@ -459,7 +458,6 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
     let u1 = MessageInput {
         message_id: "m-u1".into(),
         turn_id: turn_1.into(),
-        ordinal: 0,
         role: Role::User,
         content: "帮我查周六去苏州北站的高铁票".into(),
         lang: "zh-Hans".into(),
@@ -467,7 +465,6 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
     let a1_mid = MessageInput {
         message_id: "m-a1-mid".into(),
         turn_id: turn_1.into(),
-        ordinal: 0,
         role: Role::Assistant,
         content: "正在查询列车".into(),
         lang: "zh-Hans".into(),
@@ -475,7 +472,6 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
     let t1 = MessageInput {
         message_id: "m-t1".into(),
         turn_id: turn_1.into(),
-        ordinal: 0,
         role: Role::Tool,
         content: "train_search: G7002 09:00".into(),
         lang: "zh-Hans".into(),
@@ -483,7 +479,6 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
     let a1_final = MessageInput {
         message_id: "m-a1-final".into(),
         turn_id: turn_1.into(),
-        ordinal: 0,
         role: Role::Assistant,
         content: "已查到周六09:00的G7002次列车。".into(),
         lang: "zh-Hans".into(),
@@ -501,8 +496,9 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
 
     let mem_user = w.store.claim_job_kind("memory").await.unwrap().unwrap();
     assert_eq!(mem_user.turn.turn_id, turn_1);
-    assert_eq!(mem_user.turn.messages.len(), 1);
+    assert_eq!(mem_user.turn.messages.len(), 4);
     assert_eq!(mem_user.turn.messages[0].input.role, Role::User);
+    assert_eq!(mem_user.turn.messages[3].seq, mem_user.job.message_seq);
     w.store
         .finish_job(mem_user.clone(), w.process(&mem_user).await.unwrap())
         .await
@@ -512,10 +508,9 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
     let summary_job = w.store.claim_job_kind("summary").await.unwrap().unwrap();
     assert_eq!(summary_job.turn.turn_id, turn_1);
     assert_eq!(summary_job.turn.messages.len(), 4);
-    assert_eq!(summary_job.turn.messages[0].input.ordinal, 0);
-    assert_eq!(summary_job.turn.messages[1].input.ordinal, 1);
-    assert_eq!(summary_job.turn.messages[2].input.ordinal, 2);
-    assert_eq!(summary_job.turn.messages[3].input.ordinal, 3);
+    assert!(summary_job.turn.messages.windows(2).all(|w| w[0].seq < w[1].seq));
+    assert_eq!(summary_job.turn.messages[0].input.role, Role::User);
+    assert_eq!(summary_job.turn.messages[3].input.role, Role::Assistant);
     w.store
         .finish_job(summary_job.clone(), w.process(&summary_job).await.unwrap())
         .await
@@ -527,7 +522,6 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
             MessageInput {
                 message_id: "m-u2".into(),
                 turn_id: turn_2.into(),
-                ordinal: 0,
                 role: Role::User,
                 content: "好的谢谢".into(),
                 lang: "zh-Hans".into(),
@@ -541,7 +535,6 @@ async fn turn_id_manages_multi_message_turns_without_manual_ordinal() {
             MessageInput {
                 message_id: "m-a2".into(),
                 turn_id: turn_2.into(),
-                ordinal: 0,
                 role: Role::Assistant,
                 content: "不客气".into(),
                 lang: "zh-Hans".into(),

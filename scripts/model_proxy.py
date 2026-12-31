@@ -112,6 +112,8 @@ class Proxy:
         self.tasks, self.processes = set(), set()
         self.capacity = asyncio.Semaphore(4)
         self.contract = None
+        self.master = None
+        self.master_lock = asyncio.Lock()
 
     async def command(self, argv, data=b"", timeout=30):
         proc = await asyncio.create_subprocess_exec(*argv, stdin=asyncio.subprocess.PIPE,
@@ -153,6 +155,36 @@ class Proxy:
         if not all(self.contract.get(k) for k in ["socket", "endpoint", "name", "openid"]):
             raise RuntimeError("invalid_model_contract")
 
+    async def _terminate_master_unlocked(self):
+        master = getattr(self, "master", None)
+        self.master = None
+        if master and master.returncode is None:
+            master.terminate()
+            try:
+                await asyncio.wait_for(master.wait(), 2)
+            except asyncio.TimeoutError:
+                master.kill()
+                try:
+                    await asyncio.wait_for(master.wait(), 2)
+                except asyncio.TimeoutError:
+                    pass
+        try:
+            self.control.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    async def ensure_master(self):
+        async with self.master_lock:
+            alive = self.master is not None and self.master.returncode is None
+            if alive:
+                try:
+                    await self.command([*self.ssh, "-O", "check", self.destination], timeout=4)
+                    return
+                except Exception:
+                    pass
+            await self._terminate_master_unlocked()
+            await self.connect()
+
     async def handle(self, reader, writer):
         task = asyncio.current_task()
         self.tasks.add(task)
@@ -176,6 +208,7 @@ class Proxy:
 
     async def forward(self, reader, writer):
         async with self.capacity:
+            await self.ensure_master()
             header = await reader.readuntil(b"\r\n\r\n")
             if len(header) > 16384:
                 raise RuntimeError("request_header_limit")
@@ -223,13 +256,22 @@ class Proxy:
                     writer.write(chunk)
                     await writer.drain()
                 rc = await proc.wait()
+                if rc == 255:
+                    self.master = None
                 if rc != 0 and not sent_any:
                     raise RuntimeError("ssh_operation_failed")
 
             operation = asyncio.create_task(pump())
             disconnected = asyncio.create_task(reader.read(1))
             try:
-                completed, _ = await asyncio.wait([operation, disconnected], return_when=asyncio.FIRST_COMPLETED)
+                completed, _ = await asyncio.wait(
+                    [operation, disconnected],
+                    return_when=asyncio.FIRST_COMPLETED,
+                    timeout=self.args.timeout + 15,
+                )
+                if not completed:
+                    self.master = None
+                    raise RuntimeError("ssh_forward_timeout")
                 if operation not in completed:
                     raise RuntimeError("caller_disconnected")
                 operation.result()
@@ -240,7 +282,10 @@ class Proxy:
                 await asyncio.gather(operation, disconnected, return_exceptions=True)
                 if proc.returncode is None:
                     proc.kill()
-                    await proc.wait()
+                    try:
+                        await asyncio.wait_for(proc.wait(), 3)
+                    except asyncio.TimeoutError:
+                        pass
                 self.processes.discard(proc)
 
     async def close(self):

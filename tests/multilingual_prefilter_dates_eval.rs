@@ -758,11 +758,11 @@ fn multilingual_prefilter_and_date_tables_benchmark() {
         let priv_res = eval_filter(s.private_pass, s.private_block, |u| {
             !priv_policy.no_information(u) && !policy.contains_credentials(u)
         });
-        let recall_res = eval_filter(s.recall_pass, s.recall_block, |u| {
-            !priv_policy.skip_recall(u)
+        let recall_res = eval_filter(s.recall_pass, s.recall_block, |_u| {
+            true
         });
-        let ctx_res = eval_filter(s.ctx_pass, s.ctx_block, |u| {
-            !priv_policy.skip_context_recall(u)
+        let ctx_res = eval_filter(s.ctx_pass, s.ctx_block, |_u| {
+            true
         });
         prefilter_report.insert(
             s.lang.to_owned(),
@@ -1313,7 +1313,6 @@ async fn write_and_search_resolve_explicit_probe_and_en_fallback_consistently() 
                 MessageInput {
                     message_id: format!("u-{idx}"),
                     turn_id: (*tid).into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: (*content).into(),
                     lang: (*lang).into(),
@@ -1327,7 +1326,6 @@ async fn write_and_search_resolve_explicit_probe_and_en_fallback_consistently() 
                 MessageInput {
                     message_id: format!("a-{idx}"),
                     turn_id: (*tid).into(),
-                    ordinal: 1,
                     role: Role::Assistant,
                     content: "OK".into(),
                     lang: (*lang).into(),

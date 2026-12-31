@@ -81,7 +81,7 @@ async fn fixture(
     (temp, QwenModel::new(config(socket, 4096)).unwrap(), server)
 }
 fn response(content: &str, finish: &str) -> String {
-    json!({"choices":[{"finish_reason":finish,"message":{"role":"assistant","content":content}}]})
+    json!({"choices":[{"finish_reason":finish,"message": {"role":"assistant","content":content}}]})
         .to_string()
 }
 

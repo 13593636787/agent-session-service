@@ -9,7 +9,7 @@
 - NAS 上的服务由原有 `start-session.py` 管理，没有另建 systemd unit、容器、端口或第二个长期实例。
 - 三个业务入口是 Unix Socket：`/run/agent-session/ha_agent.sock`、`master.sock`、`uclaw.sock`。
 - 新版就绪探针是 `GET /healthz?ready=true`；旧版 `/readyz` 已不存在，不能再用它判断新版是否就绪。
-- 数据库升级由新版程序启动时执行，当前数据库版本为 SQLite `user_version=17`。不能手工删除数据库或直接修改 `PRAGMA user_version`。
+- 数据库升级由新版程序启动时执行，当前数据库版本为 SQLite `user_version=21`。不能手工删除数据库或直接修改 `PRAGMA user_version`。
 - 更新脚本在停服前会检查进程、配置、模型地址、UID、数据库完整性和未完成任务；失败回退会同时恢复 `session.sqlite3`、`session.sqlite3-wal` 和 `session.sqlite3-shm`（存在时）。
 
 ## 2. 准备源码和交叉编译工具
@@ -37,7 +37,6 @@ CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=target \
   --test api_uds --test context_turns --test resilient_maintenance \
   --test public_agent_roles --test dream_new_policy_rescore --test message_note_flows \
   --test partition_maintenance --test recall_contract --test lifecycle_contract \
-  --test langfuse_integration
 
 bash scripts/package_194.sh
 file target/aarch64-unknown-linux-gnu/release/ug-agent-sessiond
@@ -97,7 +96,7 @@ ssh "$NAS" "cd '$ROOT' && python3 - '$UPLOAD/session-194.tar.gz' '$PKG_SHA'" < s
 
 更新脚本会完成以下动作：锁定安装目录；确认只有一个正确的旧进程；记录旧程序和配置校验和；检查 SQLite；备份旧程序、配置、启动脚本和数据库；停止旧进程；安装新 release；让新版执行数据库迁移；把 `start-session.py` 中旧的 `/readyz` 自动改为 `/healthz?ready=true`；启动同一套三个 Socket；验证 `/healthz` 和 `/healthz?ready=true`；最后确认运行中的程序 SHA256。
 
-成功输出应包含新 release、三个 Socket 健康/就绪通过和 `user_version=17`。本次实际运行程序为：
+成功输出应包含新 release、三个 Socket 健康/就绪通过和 `user_version=21`。本次实际运行程序为：
 
 ```text
 /volume2/@aiconsole/agent_session_service/releases/20261221-153538-f8d9646a/ug-agent-sessiond
@@ -111,7 +110,7 @@ ssh "$NAS" "cd '$ROOT' && python3 - '$UPLOAD/session-194.tar.gz' '$PKG_SHA'" < s
 | `master-agent` | 999 | `/run/agent-session/master.sock` | 是 |
 | `uclaw` | 995 | `/run/agent-session/uclaw.sock` | 否 |
 
-模型配置仍是 `Qwen3.5-4B-llm`，模型 Socket 是 `/var/run/ugreen.aiconsole.public.sock`，Langfuse 保持关闭；新版业务参数（默认语言、prompt v2、上下文上限、召回候选数和私有记忆超时）由新版 `service.toml` 生效。
+模型配置仍是 `Qwen3.5-4B-llm`，模型 Socket 是 `/var/run/ugreen.aiconsole.public.sock`；新版业务参数（默认语言、prompt v2、上下文上限、召回候选数和私有记忆超时）由新版 `service.toml` 生效。
 
 ## 6. 用新版接口做在线功能验收
 
@@ -178,7 +177,7 @@ ssh "$NAS" 'rm -f /tmp/online_smoke_194.py /tmp/online_smoke_194_v2.py /tmp/onli
 ## 9. 本次部署记录
 
 - NAS 安装目录：`/volume2/@aiconsole/agent_session_service`。
-- 数据库：SQLite `user_version=17`，`quick_check=ok`，`application_id=1095978290`。
+- 数据库：SQLite `user_version=21`，`quick_check=ok`，`application_id=1095978290`。
 - 回滚备份：`/volume2/@aiconsole/agent_session_service/backup-session-20261221-153538.tar.gz`。
 - 安装包 SHA256：`637035d1cfc6c457969db491198b31c1ff52178ed57fef5f3efe34e1467455fc`。
 - 程序 SHA256：`f8d9646a4e07fa47a0582072b70902261d5033b2d0dded58fea269557ec02ff8`。

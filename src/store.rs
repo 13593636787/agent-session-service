@@ -41,48 +41,99 @@ struct TouchKey {
     expected_row_revision: Option<i64>,
 }
 
+pub(crate) const MAX_RECALL_TOUCH_BATCH: usize = 16;
+pub(crate) const DEGRADED_REINFORCE_COOLDOWN_MS: i64 = 6 * 3_600_000;
+
+fn opt_max_i64(a: Option<i64>, b: Option<i64>) -> Option<i64> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x.max(y)),
+        (Some(x), None) => Some(x),
+        (None, Some(y)) => Some(y),
+        (None, None) => None,
+    }
+}
+
 #[derive(Clone, Copy, Default)]
-struct TouchDelta {
-    recall_delta: u64,
-    access_delta: u64,
-    latest_access_ts: Option<i64>,
+pub(crate) struct TouchDelta {
+    pub(crate) recall_delta: u64,
+    pub(crate) direct_access_delta: u64,
+    pub(crate) direct_access_ts: Option<i64>,
+    pub(crate) cooled_reinforce_ts: Option<i64>,
 }
 
 impl TouchDelta {
-    fn single(now: i64, reinforce_score: bool) -> Self {
-        if reinforce_score {
+    pub(crate) fn single(now: i64, reinforce_score: bool) -> Self {
+        Self::single_for_mode(now, reinforce_score, false)
+    }
+
+    pub(crate) fn single_for_mode(now: i64, reinforce_score: bool, degraded_cooled: bool) -> Self {
+        if !reinforce_score {
             Self {
                 recall_delta: 1,
-                access_delta: 1,
-                latest_access_ts: Some(now),
+                direct_access_delta: 0,
+                direct_access_ts: None,
+                cooled_reinforce_ts: None,
+            }
+        } else if degraded_cooled {
+            Self {
+                recall_delta: 1,
+                direct_access_delta: 0,
+                direct_access_ts: None,
+                cooled_reinforce_ts: Some(now),
             }
         } else {
             Self {
                 recall_delta: 1,
-                access_delta: 0,
-                latest_access_ts: None,
+                direct_access_delta: 1,
+                direct_access_ts: Some(now),
+                cooled_reinforce_ts: None,
             }
         }
     }
 
     fn merge(&mut self, other: Self) {
         self.recall_delta = self.recall_delta.saturating_add(other.recall_delta);
-        self.access_delta = self.access_delta.saturating_add(other.access_delta);
-        self.latest_access_ts = match (self.latest_access_ts, other.latest_access_ts) {
-            (Some(a), Some(b)) => Some(a.max(b)),
-            (Some(a), None) => Some(a),
-            (None, Some(b)) => Some(b),
-            (None, None) => None,
-        };
+        self.direct_access_delta = self
+            .direct_access_delta
+            .saturating_add(other.direct_access_delta);
+        self.direct_access_ts = opt_max_i64(self.direct_access_ts, other.direct_access_ts);
+        self.cooled_reinforce_ts =
+            opt_max_i64(self.cooled_reinforce_ts, other.cooled_reinforce_ts);
     }
 
     fn is_empty(&self) -> bool {
-        self.recall_delta == 0 && self.access_delta == 0
+        self.recall_delta == 0
+            && self.direct_access_delta == 0
+            && self.direct_access_ts.is_none()
+            && self.cooled_reinforce_ts.is_none()
     }
 }
 
-pub(crate) fn is_dream_transient_infra_error(code: &str) -> bool {
-    scheduling::is_transient_infra_error(code)
+pub(crate) fn apply_touch_delta_to_usage(
+    last_accessed_at_ms: &mut i64,
+    usage: &mut MemoryUsage,
+    delta: TouchDelta,
+) {
+    usage.recall_count = usage.recall_count.saturating_add(delta.recall_delta);
+    if delta.direct_access_delta > 0 {
+        usage.access_count = usage
+            .access_count
+            .max(1)
+            .saturating_add(delta.direct_access_delta);
+    }
+    if let Some(ts) = delta.direct_access_ts {
+        *last_accessed_at_ms = (*last_accessed_at_ms).max(ts);
+        usage.last_recalled_at_ms = Some(usage.last_recalled_at_ms.map_or(ts, |old| old.max(ts)));
+    }
+    if let Some(ts) = delta.cooled_reinforce_ts {
+        let prev_recalled = usage.last_recalled_at_ms;
+        if prev_recalled.is_none_or(|prev| ts.saturating_sub(prev) >= DEGRADED_REINFORCE_COOLDOWN_MS)
+        {
+            usage.access_count = usage.access_count.max(1).saturating_add(1);
+            *last_accessed_at_ms = (*last_accessed_at_ms).max(ts);
+            usage.last_recalled_at_ms = Some(prev_recalled.map_or(ts, |old| old.max(ts)));
+        }
+    }
 }
 
 #[derive(Default)]
@@ -138,13 +189,15 @@ struct TouchBuffer {
     wake: Notify,
 }
 
+type ScopeOverlayMap = HashMap<String, Vec<(Option<i64>, TouchDelta)>>;
+
 impl TouchBuffer {
     fn enqueue_keys_with_epoch(
         &self,
         scope: &Scope,
-        items: &[(String, Option<i64>)],
+        items: &[(String, Option<i64>, bool)],
         now: i64,
-        reinforce_score: bool,
+        degraded_cooled: bool,
         expected_epoch: Option<u64>,
     ) -> usize {
         let Ok(mut st) = self.state.lock() else {
@@ -155,8 +208,8 @@ impl TouchBuffer {
                 return 0;
             }
         }
-        let delta = TouchDelta::single(now, reinforce_score);
-        for (id, row_rev) in items {
+        for (id, row_rev, reinforce_item) in items {
+            let delta = TouchDelta::single_for_mode(now, *reinforce_item, degraded_cooled);
             let key = TouchKey {
                 owner_id: scope.owner_id.clone(),
                 home_id: scope.home_id.clone(),
@@ -170,13 +223,6 @@ impl TouchBuffer {
         drop(st);
         self.wake.notify_one();
         len
-    }
-
-    fn scope_epoch(&self, scope: &Scope) -> u64 {
-        self.state
-            .lock()
-            .map(|st| st.current_epoch(&scope.owner_id, &scope.home_id, &scope.agent_id))
-            .unwrap_or(0)
     }
 
     fn pending_len(&self) -> usize {
@@ -296,21 +342,25 @@ impl TouchBuffer {
         }
     }
 
-    fn overlay_snapshot(&self, scope: &Scope, snapshot: &mut MemorySnapshot) {
+    fn capture_scope_overlay(
+        &self,
+        scope: &Scope,
+    ) -> (ScopeOverlayMap, u64) {
         let Ok(st) = self.state.lock() else {
-            return;
+            return (HashMap::new(), 0);
         };
+        let epoch = st.current_epoch(&scope.owner_id, &scope.home_id, &scope.agent_id);
         if st.pending.is_empty() && st.active_batches.values().all(HashMap::is_empty) {
-            return;
+            return (HashMap::new(), epoch);
         }
-        let mut by_id: HashMap<&str, Vec<(Option<i64>, TouchDelta)>> = HashMap::new();
+        let mut by_id: HashMap<String, Vec<(Option<i64>, TouchDelta)>> = HashMap::new();
         for (k, &delta) in &st.pending {
             if k.owner_id == scope.owner_id
                 && k.home_id == scope.home_id
                 && k.agent_id == scope.agent_id
             {
                 by_id
-                    .entry(k.memory_id.as_str())
+                    .entry(k.memory_id.clone())
                     .or_default()
                     .push((k.expected_row_revision, delta));
             }
@@ -322,12 +372,19 @@ impl TouchBuffer {
                     && k.agent_id == scope.agent_id
                 {
                     by_id
-                        .entry(k.memory_id.as_str())
+                        .entry(k.memory_id.clone())
                         .or_default()
                         .push((k.expected_row_revision, delta));
                 }
             }
         }
+        (by_id, epoch)
+    }
+
+    fn apply_captured_overlay(
+        by_id: &ScopeOverlayMap,
+        snapshot: &mut MemorySnapshot,
+    ) {
         if by_id.is_empty() {
             return;
         }
@@ -342,24 +399,11 @@ impl TouchBuffer {
                 }
             }
             if !combined.is_empty() {
-                entry.usage.recall_count =
-                    entry.usage.recall_count.saturating_add(combined.recall_delta);
-                if combined.access_delta > 0 {
-                    entry.usage.access_count = entry
-                        .usage
-                        .access_count
-                        .max(1)
-                        .saturating_add(combined.access_delta);
-                }
-                if let Some(ts) = combined.latest_access_ts {
-                    entry.last_accessed_at_ms = entry.last_accessed_at_ms.max(ts);
-                    entry.usage.last_recalled_at_ms = Some(
-                        entry
-                            .usage
-                            .last_recalled_at_ms
-                            .map_or(ts, |old| old.max(ts)),
-                    );
-                }
+                apply_touch_delta_to_usage(
+                    &mut entry.last_accessed_at_ms,
+                    &mut entry.usage,
+                    combined,
+                );
             }
         }
     }
@@ -451,16 +495,8 @@ fn prepare_touch_tx<'a>(
             continue;
         }
         let mut usage: MemoryUsage = serde_json::from_str(&usage_json).unwrap_or_default();
-        let next_accessed = delta
-            .latest_access_ts
-            .map_or(old_accessed, |ts| old_accessed.max(ts));
-        usage.recall_count = usage.recall_count.saturating_add(delta.recall_delta);
-        if delta.access_delta > 0 {
-            usage.access_count = usage.access_count.max(1).saturating_add(delta.access_delta);
-        }
-        if let Some(ts) = delta.latest_access_ts {
-            usage.last_recalled_at_ms = Some(usage.last_recalled_at_ms.map_or(ts, |old| old.max(ts)));
-        }
+        let mut next_accessed = old_accessed;
+        apply_touch_delta_to_usage(&mut next_accessed, &mut usage, delta);
         tx.execute(
             "UPDATE private_memories SET last_accessed_at_ms=?1, usage_json=?2
              WHERE owner_id=?3 AND home_id=?4 AND agent_id=?5 AND id=?6 AND row_revision=?7",
@@ -597,9 +633,9 @@ pub struct Store {
     dream_min_interval_ms: i64,
     summary_enabled: bool,
     summary_max_bytes: usize,
+    max_private_memories: usize,
     default_lang: crate::lang::Lang,
     touches: Arc<TouchBuffer>,
-    langfuse: crate::langfuse::LangfuseClient,
 }
 impl Store {
     pub async fn open(path: impl AsRef<Path>) -> Result<Self> {
@@ -624,7 +660,7 @@ impl Store {
             let version:i64=conn.query_row("PRAGMA user_version",[],|r|r.get(0))?;
             let app_id:i64=conn.query_row("PRAGMA application_id",[],|r|r.get(0))?;
             if version>0&&app_id!=1095978290{return Err(Error::Invalid("foreign_database"));}
-            if version!=0 && version!=15 && version!=16 && version!=17 && version!=18 && version!=19 && version!=20 {return Err(Error::Invalid("unsupported_database_version"));}
+            if version!=0 && version!=15 && version!=16 && version!=17 && version!=18 && version!=19 && version!=20 && version!=21 {return Err(Error::Invalid("unsupported_database_version"));}
             let tables:i64=conn.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",[],|r|r.get(0))?;
             if version==0&&tables>0 {return Err(Error::Invalid("legacy_database_requires_migration"));}
             if version==0 {
@@ -636,6 +672,7 @@ impl Store {
                 migrate::migrate_v17_to_v18(&mut conn_ref)?;
                 migrate::migrate_v18_to_v19(&mut conn_ref)?;
                 migrate::migrate_v19_to_v20(&mut conn_ref)?;
+                migrate::migrate_v20_to_v21(&mut conn_ref)?;
                 conn = conn_ref;
             } else if version==16 {
                 let mut conn_ref = conn;
@@ -643,27 +680,37 @@ impl Store {
                 migrate::migrate_v17_to_v18(&mut conn_ref)?;
                 migrate::migrate_v18_to_v19(&mut conn_ref)?;
                 migrate::migrate_v19_to_v20(&mut conn_ref)?;
+                migrate::migrate_v20_to_v21(&mut conn_ref)?;
                 conn = conn_ref;
             } else if version==17 {
                 let mut conn_ref = conn;
                 migrate::migrate_v17_to_v18(&mut conn_ref)?;
                 migrate::migrate_v18_to_v19(&mut conn_ref)?;
                 migrate::migrate_v19_to_v20(&mut conn_ref)?;
+                migrate::migrate_v20_to_v21(&mut conn_ref)?;
                 conn = conn_ref;
             } else if version==18 {
                 let mut conn_ref = conn;
                 migrate::backfill_public_memory_keys(&mut conn_ref)?;
                 migrate::migrate_v18_to_v19(&mut conn_ref)?;
                 migrate::migrate_v19_to_v20(&mut conn_ref)?;
+                migrate::migrate_v20_to_v21(&mut conn_ref)?;
                 conn = conn_ref;
             } else if version==19 {
                 let mut conn_ref = conn;
                 migrate::backfill_public_memory_keys(&mut conn_ref)?;
                 migrate::migrate_v19_to_v20(&mut conn_ref)?;
+                migrate::migrate_v20_to_v21(&mut conn_ref)?;
+                conn = conn_ref;
+            } else if version==20 {
+                let mut conn_ref = conn;
+                migrate::backfill_public_memory_keys(&mut conn_ref)?;
+                migrate::migrate_v20_to_v21(&mut conn_ref)?;
                 conn = conn_ref;
             } else {
                 conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
                 migrate::backfill_public_memory_keys(&mut conn)?;
+                migrate::ensure_v21_columns(&mut conn)?;
             }
             let now = now_ms();
             conn.execute_batch(
@@ -696,9 +743,9 @@ impl Store {
             dream_min_interval_ms: DREAM_MIN_INTERVAL_MS,
             summary_enabled: true,
             summary_max_bytes: WINDOW_BYTES,
+            max_private_memories: DEFAULT_MAX_PRIVATE_MEMORIES,
             default_lang: crate::lang::Lang::En,
             touches,
-            langfuse: crate::langfuse::LangfuseClient::disabled(),
         };
         store.spawn_touch_flusher();
         Ok(store)
@@ -761,13 +808,6 @@ impl Store {
         self.summary_max_bytes = max_bytes.clamp(1024, 65536);
         self
     }
-    pub fn with_langfuse(mut self, langfuse: crate::langfuse::LangfuseClient) -> Self {
-        self.langfuse = langfuse;
-        self
-    }
-    pub fn langfuse(&self) -> &crate::langfuse::LangfuseClient {
-        &self.langfuse
-    }
     pub fn dream_enabled(&self) -> bool {
         self.dream_enabled
     }
@@ -776,6 +816,13 @@ impl Store {
     }
     pub fn summary_max_bytes(&self) -> usize {
         self.summary_max_bytes
+    }
+    pub fn with_max_private_memories(mut self, max_entries: usize) -> Self {
+        self.max_private_memories = max_entries;
+        self
+    }
+    pub fn max_private_memories(&self) -> usize {
+        self.max_private_memories
     }
     pub fn with_default_lang(mut self, lang: crate::lang::Lang) -> Self {
         self.default_lang = lang;
@@ -801,12 +848,15 @@ impl Store {
         now: i64,
         reinforce_score: bool,
     ) -> bool {
-        if ids.is_empty() || ids.len() > 5 || scope.validate().is_err() {
+        if ids.is_empty() || ids.len() > MAX_RECALL_TOUCH_BATCH || scope.validate().is_err() {
             return false;
         }
-        let items: Vec<(String, Option<i64>)> = ids.into_iter().map(|id| (id, None)).collect();
+        let items: Vec<(String, Option<i64>, bool)> = ids
+            .into_iter()
+            .map(|id| (id, None, reinforce_score))
+            .collect();
         self.touches
-            .enqueue_keys_with_epoch(&scope, &items, now, reinforce_score, None)
+            .enqueue_keys_with_epoch(&scope, &items, now, false, None)
             > 0
     }
     pub fn queue_touch_entries(
@@ -826,15 +876,32 @@ impl Store {
         reinforce_score: bool,
         expected_epoch: Option<u64>,
     ) -> bool {
-        if entries.is_empty() || entries.len() > 5 || scope.validate().is_err() {
+        let per_item: Vec<(String, i64, bool)> = entries
+            .iter()
+            .map(|(id, rev)| (id.clone(), *rev, reinforce_score))
+            .collect();
+        self.queue_touch_items_with_epoch(scope, &per_item, now, false, expected_epoch)
+    }
+    pub fn queue_touch_items_with_epoch(
+        &self,
+        scope: Scope,
+        entries: &[(String, i64, bool)],
+        now: i64,
+        degraded_cooled: bool,
+        expected_epoch: Option<u64>,
+    ) -> bool {
+        if entries.is_empty()
+            || entries.len() > MAX_RECALL_TOUCH_BATCH
+            || scope.validate().is_err()
+        {
             return false;
         }
-        let items: Vec<(String, Option<i64>)> = entries
+        let items: Vec<(String, Option<i64>, bool)> = entries
             .iter()
-            .map(|(id, rev)| (id.clone(), (*rev > 0).then_some(*rev)))
+            .map(|(id, rev, reinf)| (id.clone(), (*rev > 0).then_some(*rev), *reinf))
             .collect();
         self.touches
-            .enqueue_keys_with_epoch(&scope, &items, now, reinforce_score, expected_epoch)
+            .enqueue_keys_with_epoch(&scope, &items, now, degraded_cooled, expected_epoch)
             > 0
     }
     pub async fn flush_touches(&self) -> Result<()> {
@@ -861,7 +928,7 @@ impl Store {
         op: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static,
     ) -> Result<T> {
         let permit = tokio::time::timeout(
-            Duration::from_millis(500),
+            Duration::from_millis(5000),
             self.write_slots.clone().acquire_owned(),
         )
         .await
@@ -897,7 +964,7 @@ impl Store {
             return self.run_write(op).await;
         };
         let permit = tokio::time::timeout(
-            Duration::from_millis(200),
+            Duration::from_millis(5000),
             readers.permits.clone().acquire_owned(),
         )
         .await
@@ -966,21 +1033,50 @@ impl Store {
         manage_memory: bool,
         public_refs: Option<Value>,
     ) -> Result<Value> {
+        self.append_batch_with_options_and_refs(scope, vec![input], manage_memory, public_refs)
+            .await
+    }
+    pub async fn append_batch_with_options_and_refs(
+        &self,
+        scope: Scope,
+        inputs: Vec<MessageInput>,
+        manage_memory: bool,
+        public_refs: Option<Value>,
+    ) -> Result<Value> {
+        self.append_batch_with_session_context(scope, inputs, manage_memory, public_refs, false, None)
+            .await
+    }
+    pub async fn append_batch_with_session_context(
+        &self,
+        scope: Scope,
+        inputs: Vec<MessageInput>,
+        manage_memory: bool,
+        public_refs: Option<Value>,
+        voice_session: bool,
+        device_id: Option<String>,
+    ) -> Result<Value> {
         scope.validate()?;
-        input.validate()?;
+        if inputs.is_empty() || inputs.len() > 64 {
+            return Err(Error::Invalid("invalid_messages"));
+        }
+        for input in &inputs {
+            input.validate()?;
+        }
         let public = self.is_public_agent(&scope.agent_id);
         let summary_enabled = self.summary_enabled;
         let default_lang = self.default_lang;
         self.run_write(move |c| {
-            writes::append(
+            writes::append_batch(
                 c,
                 &scope,
-                &input,
+                &inputs,
                 public,
                 manage_memory,
                 summary_enabled,
                 default_lang,
                 public_refs.as_ref(),
+                voice_session,
+                device_id.as_deref(),
             )
         })
         .await
@@ -1057,11 +1153,15 @@ impl Store {
         scope.validate()?;
         let touches = self.touches.clone();
         self.run_read(move |c| {
-            let _barrier = touches.snapshot_barrier.read().map_err(|_| Error::Storage)?;
-            let tx = c.transaction()?;
+            let (tx, overlay, epoch) = {
+                let _barrier = touches.snapshot_barrier.read().map_err(|_| Error::Storage)?;
+                let tx = c.transaction()?;
+                let _ = queries::private_revision(&tx, &scope)?;
+                let (overlay, epoch) = touches.capture_scope_overlay(&scope);
+                (tx, overlay, epoch)
+            };
             let mut result = queries::private(&tx, &scope)?;
-            touches.overlay_snapshot(&scope, &mut result);
-            let epoch = touches.scope_epoch(&scope);
+            TouchBuffer::apply_captured_overlay(&overlay, &mut result);
             tx.commit()?;
             Ok((result, epoch))
         })
@@ -1077,8 +1177,13 @@ impl Store {
         scope.validate()?;
         let touches = self.touches.clone();
         self.run_read(move |c| {
-            let _barrier = touches.snapshot_barrier.read().map_err(|_| Error::Storage)?;
-            let tx = c.transaction()?;
+            let (tx, overlay, epoch) = {
+                let _barrier = touches.snapshot_barrier.read().map_err(|_| Error::Storage)?;
+                let tx = c.transaction()?;
+                let _ = queries::private_revision(&tx, &scope)?;
+                let (overlay, epoch) = touches.capture_scope_overlay(&scope);
+                (tx, overlay, epoch)
+            };
             let qrefs: Vec<&str> = queries_in.iter().map(String::as_str).collect();
             let mut result = queries::private_recall_candidates(
                 &tx,
@@ -1087,8 +1192,7 @@ impl Store {
                 &qrefs,
                 lang,
             )?;
-            touches.overlay_snapshot(&scope, &mut result);
-            let epoch = touches.scope_epoch(&scope);
+            TouchBuffer::apply_captured_overlay(&overlay, &mut result);
             tx.commit()?;
             Ok((result, epoch))
         })
@@ -1334,10 +1438,12 @@ impl Store {
     ) -> Result<Value> {
         let _flush_guard = self.touches.flush_lock.lock().await;
         let touches = self.touches.clone();
+        let max_private_memories = self.max_private_memories;
         self.run_write(move |c| {
             flush_pending_touches_on_conn(c, &touches)?;
             let _barrier = touches.snapshot_barrier.write().map_err(|_| Error::Storage)?;
-            let res = memory_crud::upsert_private_memory(c, &principal, &input)?;
+            let (res, evicted) =
+                memory_crud::upsert_private_memory(c, &principal, &input, max_private_memories)?;
             if let Some(id) = res
                 .get("memory")
                 .and_then(|m| m.get("id"))
@@ -1348,6 +1454,14 @@ impl Store {
                     &principal.home_id,
                     &principal.agent_id,
                     id,
+                );
+            }
+            for ev_id in &evicted {
+                touches.invalidate_memory(
+                    &principal.owner_id,
+                    &principal.home_id,
+                    &principal.agent_id,
+                    ev_id,
                 );
             }
             Ok(res)
@@ -1493,7 +1607,17 @@ impl Store {
         principal: CallerPrincipal,
         input: threads::UpsertThreadInput,
     ) -> Result<threads::PublicThread> {
-        self.run_write(move |c| threads::upsert_thread(c, &principal, &input))
+        self.upsert_public_thread_with_context(principal, input, false)
+            .await
+    }
+
+    pub async fn upsert_public_thread_with_context(
+        &self,
+        principal: CallerPrincipal,
+        input: threads::UpsertThreadInput,
+        voice_session: bool,
+    ) -> Result<threads::PublicThread> {
+        self.run_write(move |c| threads::upsert_thread(c, &principal, &input, voice_session))
             .await
     }
 
@@ -1541,23 +1665,46 @@ impl Store {
         thread_id: String,
         input: MessageInput,
     ) -> Result<Value> {
-        self.append_non_verified_public_message_with_refs(principal, thread_id, input, None)
+        self.append_non_verified_public_batch_with_refs(principal, thread_id, vec![input], None)
             .await
     }
-    pub async fn append_non_verified_public_message_with_refs(
+
+    pub async fn append_non_verified_public_batch_with_refs(
         &self,
         principal: CallerPrincipal,
         thread_id: String,
-        input: MessageInput,
+        inputs: Vec<MessageInput>,
         public_refs: Option<Value>,
     ) -> Result<Value> {
+        self.append_non_verified_public_batch_with_context(
+            principal,
+            thread_id,
+            inputs,
+            public_refs,
+            false,
+            None,
+        )
+        .await
+    }
+
+    pub async fn append_non_verified_public_batch_with_context(
+        &self,
+        principal: CallerPrincipal,
+        thread_id: String,
+        inputs: Vec<MessageInput>,
+        public_refs: Option<Value>,
+        voice_session: bool,
+        device_id: Option<String>,
+    ) -> Result<Value> {
         self.run_write(move |c| {
-            threads::append_non_verified_public_message(
+            threads::append_non_verified_public_batch(
                 c,
                 &principal,
                 &thread_id,
-                &input,
+                &inputs,
                 public_refs.as_ref(),
+                voice_session,
+                device_id.as_deref(),
             )
         })
         .await
@@ -1606,6 +1753,10 @@ impl Store {
         })
         .await
     }
+
+
+
+
     pub async fn claim_job(&self) -> Result<Option<JobSnapshot>> {
         let _flush_guard = self.touches.flush_lock.lock().await;
         let public_agent_id = self.public_agent_id.clone();
@@ -1656,6 +1807,7 @@ impl Store {
         let dream_min_interval_ms = self.dream_min_interval_ms;
         let summary_enabled = self.summary_enabled;
         let summary_max_bytes = self.summary_max_bytes;
+        let max_private_memories = self.max_private_memories;
         let touches = self.touches.clone();
         self.run_write(move |c| {
             flush_pending_touches_on_conn(c, &touches)?;
@@ -1686,6 +1838,7 @@ impl Store {
                 dream_min_interval_ms,
                 summary_enabled,
                 summary_max_bytes,
+                max_private_memories,
             )?;
             if let Some(before_rows) = private_before {
                 let mut stmt = c.prepare(
@@ -1744,7 +1897,7 @@ impl Store {
     }
     pub async fn touch(&self, scope: Scope, ids: Vec<String>) -> Result<()> {
         scope.validate()?;
-        if ids.len() > 5 {
+        if ids.len() > MAX_RECALL_TOUCH_BATCH {
             return Err(Error::Invalid("too_many_memory_ids"));
         }
         let now = now_ms();

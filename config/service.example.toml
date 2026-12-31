@@ -39,7 +39,7 @@ json_repair_retries = 2
 background_concurrency = 2
 # System prompt language: "auto" (zh for zh-Hans, en for en/de/it/fr/es), "zh", or "en".
 prompt_language = "auto"
-# System prompt version: "v2" (default, improved multilingual suite) or "v1" (archived legacy prompts).
+# System prompt version: "v2" (bilingual v2 prompt suite under prompts/v2/).
 prompt_version = "v2"
 # Hard total context window (input + output tokens) per model call (default: 4096, range: 1024..=131072).
 max_context_tokens = 4096
@@ -71,31 +71,6 @@ bm25_candidates = 12
 context_candidates = 4
 score_candidates = 3
 
-[langfuse]
-# Global master switch: false disables all Langfuse network traffic and prompt fetches.
-enabled = false
-host = "https://langfuse.ugreencloud.com"
-# Credentials are read strictly from environment variables (never hardcoded in config).
-public_key_env = "LANGFUSE_PUBLIC_KEY"
-secret_key_env = "LANGFUSE_SECRET_KEY"
-environment = "production"
-release = "0.2.0"
-# Capture scrubbed input/output content for trace debugging and bad-case replay.
-capture_content = true
-sample_rate = 1.0
-# Async fail-open batching parameters (never blocks foreground requests or background workers).
-batch_size = 32
-flush_interval_ms = 2000
-queue_capacity = 2048
-timeout_ms = 5000
-ca_cert_path = ""
-insecure_skip_verify = false
-# Unified Prompt Management: fetch active label from Langfuse with TTL cache and local fallback.
-prompt_management_enabled = false
-prompt_label = "production"
-prompt_cache_ttl_secs = 300
-prompt_name_prefix = "agent-session"
-
 [maintenance]
 deadline_ms = 120000
 poll_ms = 1000
@@ -108,3 +83,5 @@ dream_enabled = true
 summary_enabled = true
 # Byte threshold that triggers dialogue summary compression (default: 4096, range: 1024..=65536).
 summary_max_bytes = 4096
+# Per-user (owner_id, home_id, agent_id) non-KV private memory cap (default: 200, 0 disables).
+max_private_memories = 200

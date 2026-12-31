@@ -672,6 +672,33 @@ pub(crate) fn collect_historical(
             }
             continue;
         }
+        if c.name("short").is_some() {
+            let before_trim = before.trim_end();
+            let after_trim = after.trim_start();
+            let bad_prefix = before_trim
+                .ends_with(|ch: char| ch.is_ascii_alphabetic() || ch == '-' || ch == '#')
+                || [
+                    "第", "地铁", "轻轨", "轨道", "公交", "型号", "编号", "车位", "房间",
+                    "工位", "窗口", "柜台", "通道", "出口", "入口",
+                ]
+                .iter()
+                .any(|p| before_trim.ends_with(p));
+            let bad_suffix = [
+                "电池", "线", "楼", "栋", "幢", "单元", "室", "房", "门", "院", "车位",
+                "车厢", "站口", "出口", "入口", "航站楼", "登机口", "检票口", "汽油",
+                "柴油", "字", "码", "尺码", "桌", "台", "床", "路", "巷", "弄", "街",
+                "道", "口", "窗", "窗口", "柜", "箱", "仓", "井", "桥", "馆", "店",
+                "铺", "牌", "员工", "选手", "技师", "客服",
+            ]
+            .iter()
+            .any(|s| after_trim.starts_with(s));
+            if bad_prefix || bad_suffix {
+                if strict {
+                    return Err(());
+                }
+                continue;
+            }
+        }
         let range_start = found
             .last()
             .filter(|(_, end, _)| range_separator(&norm[*end..m.start()]))

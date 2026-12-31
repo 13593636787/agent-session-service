@@ -31,7 +31,6 @@
    - [5.2 场景 B：多 Agent 协同对话与认知记忆维护链路](#52-场景-b多-agent-协同对话与认知记忆维护链路)
    - [5.3 场景 C：UClaw 虚拟 `.md` 磁盘桥接、纯存储模式与统一双表读写](#53-场景-cuclaw-虚拟-md-磁盘桥接纯存储模式与统一双表读写)
    - [5.4 客户端接入最佳实践 Checklist](#54-客户端接入最佳实践-checklist)
-6. [Langfuse 全链路追踪透传头与配置说明](#6-langfuse-全链路追踪透传头与配置说明)
 
 ---
 
@@ -95,7 +94,9 @@
 - `x-openid`：非空字符串，长度 `1..=512`，无首尾空白与控制字符；服务端做 SHA-256 摘要生成 `owner_id`（`usr:<64位小写hex>`）。
 - `x-home-id`：非空字符串，长度 `1..=256`，无首尾空白与控制字符，与 `owner_id` 共同构成数据隔离分区。
 - `x-device-principal`：格式严格为 `dev:{home_id}:{sn}`（总长 `<= 256`，`home_id` 与 `sn` 均非空且 `<= 128` 字节，无空白与控制字符）。
-- **单值约束**：上述鉴权 Header **每个均只能出现一次**，重复、缺失、首尾空白或非法组合均 fail-closed 返回 `403 forbidden`。
+- `x-session-source`（可选）：枚举 `client` | `voice` | `audio` | `speaker`。传 `voice` / `audio` / `speaker` 时启用 **A36/A37 语音设备会话长期记忆只读门控**——允许正常写入公共/私有对话轮次与 `public_refs` 接力句柄、正常调用全部上下文与长期记忆只读召回接口，但自动对话写入强制跳过长期记忆提取（`manage_memory = 0`）、严禁向已存在的非语音线程（`threadType = "default" | "agent"`）混写语音消息（违规返回 `400 immutable_thread_type`）、`PUT /v1/threads` 默认创建 `threadType = "voice"` 线程，且显式调用 `PUT/DELETE /v1/memory/{public,private}` 直接返回 `403 forbidden`。
+- `x-device-id`（可选）：设备唯一标识（长度 `1..=128`，无首尾空白与控制字符），在创建或首次追加语音线程时自动绑定至 `public_threads.device_id`（响应字段 `deviceId`）。
+- **单值约束**：上述鉴权与会话来源 Header **每个均只能出现一次**，重复、缺失、首尾空白或非法组合均 fail-closed 返回 `403 forbidden`。
 
 **公共记忆双作用域规则（严格限定 6 类：`home` vs `user`）**：
 - **家庭级（`scope_type = "home"`，存储归属 `__home__`）**：`device_aliases`、`clarification_defaults`。同家庭下所有已认证用户、未过声纹语音与公共设备均可通过 `GET /v1/memory/public` 与 `POST /v1/memory/public/recall` 只读消费；显式 `PUT/DELETE /v1/memory/public` 仅限 `verified` + `public_writer = true`（`master-agent`），而 `POST /v1/messages`（`verified` + `manage_memory: true`）自动维护面向全部 Agent 开放并按 `home_id` 跨 Agent 串行防竞争。
@@ -126,14 +127,14 @@
 
 | HTTP 状态码 | 典型 `error.code` | 含义与处理建议 |
 | :---: | :--- | :--- |
-| `400` | `invalid_request` / `invalid_query` / `invalid_path` / `invalid_scope` / `invalid_thread_id` / `invalid_thread_type` / `immutable_thread_type` / `invalid_cursor` / `invalid_message` / `invalid_message_id` / `invalid_turn_id` / `invalid_lang` / `invalid_limit` / `invalid_offset` / `invalid_entry_scope` / `invalid_entry_kind` / `invalid_expiry` / `unsupported_public_category` / `invalid_singleton_memory_key` / `invalid_public_memory_value` / `invalid_memory_text` / `memory_text_too_large` / `invalid_validity_date` / `invalid_recall_triggers` / `missing_private_memory_selector` / `offset_and_before_mutually_exclusive` / `cannot_regenerate_message` / `raw_openid_mismatch` | 参数校验失败，请检查字段名（注意 `camelCase` / `snake_case`）、6 类公共分类白名单、纯文本要求或互斥约束 |
+| `400` | `invalid_request` / `invalid_query` / `invalid_path` / `invalid_scope` / `invalid_thread_id` / `invalid_thread_type` / `immutable_thread_type` / `invalid_cursor` / `invalid_message` / `invalid_messages` / `invalid_message_id` / `invalid_turn_id` / `invalid_public_refs` / `invalid_lang` / `invalid_limit` / `invalid_offset` / `invalid_entry_scope` / `invalid_entry_kind` / `invalid_expiry` / `unsupported_public_category` / `invalid_singleton_memory_key` / `invalid_public_memory_value` / `invalid_memory_text` / `memory_text_too_large` / `invalid_validity_date` / `invalid_recall_triggers` / `missing_private_memory_selector` / `offset_and_before_mutually_exclusive` / `cannot_regenerate_message` / `raw_openid_mismatch` | 参数校验失败，请检查字段名（注意 `camelCase` / `snake_case`）、6 类公共分类白名单、纯文本要求或互斥约束 |
 | `403` | `forbidden` | 鉴权 Header 缺失/非法、UID 不在白名单、安全档位不足、跨 Agent 越权、或非 `public_writer` 尝试写入公共线程/公共记忆 |
 | `404` | `not_found` | 目标 `thread_id`、`turn_id`、`message_id`、`memory_id`、`beforeMessageId` 或路径动作不存在 |
 | `409` | `idempotency_conflict` / `revision_conflict` / `tombstone_conflict` / `already_exists` / `turn_must_start_with_user` / `partition_busy` | 幂等键载荷不一致、CAS `expected_revision` 冲突、墓碑期重建冲突、主键已存在或写分区短暂繁忙 |
 | `413` | `body_too_large` | 请求体超过对应路由限流上限（`96 KiB` 或 `2 MiB`） |
 | `415` | `unsupported_media_type` | `Content-Type` 非 `application/json` |
 | `422` | `invalid_request` | JSON 请求体反序列化失败（含触发 `deny_unknown_fields` 传入未定义字段，或私有记忆 `text` 误传非字符串 JSON 对象） |
-| `429` | `capacity_exceeded` | 超出单轮 64 KiB、线程 256 条私有轨迹、临时会话 32 条/64 会话、私有记忆 200 条分区上限，或写连接短暂繁忙 |
+| `429` | `capacity_exceeded` | 超出单轮 64 KiB、线程 256 条私有轨迹、临时会话 32 条/64 会话，或写连接短暂繁忙 |
 | `502` | `model_unavailable` / `invalid_model_output` | 底层模型不可用或输出异常（召回接口自动降级返回 `200` 而非 `502`） |
 | `503` | `storage_unavailable` / `dependency_unavailable` | 存储不可用或 `/healthz?ready=true` 探针检测模型 Socket 不可达 |
 | `504` | `deadline_exceeded` | 触发服务端全局 `request_timeout_ms` 超时 |
@@ -150,7 +151,7 @@
   3. **默认降级为 `en`**：当输入为纯设备编号/数字/中性短串导致探针返回 `None` 时，统一降级按 `en` 处理。
 - **按语言路由的分词与词干流水线**：`zh-Hans` 采用 CJK 双字切分（bigram）+ 拉丁词元；`en`/`de`/`it`/`fr`/`es` 采用 **5 步拉丁归一化流水线**（NFKC/小写/德语 `ß` 展开与变音折叠 → 标点切分 → 停用词过滤 → `rust-stemmers` Snowball 词干化 → 去重词干集合）。
 - **系统提示词版本与语种配置（`service.toml` `[model]` 节）**：
-  - `prompt_version`：`"v2"`（默认，启用通用多语言提示词 `prompts/v2/*.md` 与 `prompts/v2/en/*.md`）或 `"v1"`（原版封存提示词）；
+  - `prompt_version`：`"v2"`（默认，启用通用中英双语提示词 `prompts/v2/*.md` 与 `prompts/v2/en/*.md`）；
   - `prompt_language`：`"auto"`（推荐，中文走中文提示词、其余 5 语走英文提示词）、`"zh"` 或 `"en"`。
 - **服务端多层容错与自愈重试保障**：内置畸形 JSON 修复、语义后处理兜底（缺核心字段的 `update` 自动降级为 `delete`、自然语言 locale 与音量规范化、永久记忆防覆写保护）以及带结构化诊断与温度递增（`0.0 → 0.15 → 0.30`）的重试引擎。
 
@@ -167,7 +168,7 @@
 | 3 | **公共会话线程** | `PUT /v1/threads` | Uliya App（经 `master-agent`） | **仅 `public_writer`** | 全部三档 | 2 MiB | 创建或更新公共线程元数据（标题、置顶专家、偏好；保护 `voice`/`audio` 类型不可变更） |
 | 4 | **公共会话线程** | `DELETE /v1/threads/{thread_id}` | Uliya App（经 `master-agent`） | **仅 `public_writer`** | 全部三档 | 96 KiB | 幂等级联删除单个线程及其公开消息、认知对话与摘要（保留跨线程长期记忆） |
 | 5 | **公共会话消息** | `GET /v1/threads/{thread_id}/messages` | Uliya App（经 `master-agent`） / 各 Agent | 全部 Agent Socket（只读） | 全部三档 | 96 KiB | 严格按 `(created_at_ms, ordinal, message_id)` 分页拉取线程公开消息（支持 `beforeMessageId`） |
-| 6 | **对话与轨迹写入** | `POST /v1/messages` | `master-agent` / `ha_agent` / `uclaw` | 全部 Agent Socket | `verified` 全功能；非 `verified` 仅 `public_writer` | 96 KiB | 统一写入对话消息（`user`/`tool`/`assistant`），`verified` + `manage_memory: true` 对全部 Agent 统一触发「公共优先 → 私有回退」记忆维护与 `autoDream`，`public_writer` 同步受 `[maintenance].summary_enabled` 控制触发滚动摘要 |
+| 6 | **对话与轨迹写入** | `POST /v1/messages` | `master-agent` / `ha_agent` / `uclaw` | 全部 Agent Socket | `verified` 全功能；非 `verified` 仅 `public_writer` | 2 MiB | 统一通过 `messages` 消息列表（`1..=64` 条单事务原子落库，单条消息亦传单元素数组，支持 `user`/`tool`/`assistant`）写入对话；`verified` + `manage_memory: true` 对全部 Agent 统一触发「公共优先 → 私有回退」记忆维护与 `autoDream`，`public_writer` 同步受 `[maintenance].summary_enabled` 控制触发滚动摘要并支持挂载 `public_refs` |
 | 7 | **对话与轨迹读写** | `GET /v1/private-entries` | `master-agent` / `ha_agent` / `uclaw` | 全部 Agent Socket（锁本 Agent） | 全部三档 | 2 MiB | 按 `threadId` 或 `ephemeralSessionId` 查询本 Agent 活跃未过期自由结构 JSON 轨迹（支持 `limit` 与 `entryKinds` 过滤） |
 | 8 | **对话与轨迹读写** | `POST /v1/private-entries` | `master-agent` / `ha_agent` / `uclaw` | 全部 Agent Socket（锁本 Agent） | 全部三档 | 2 MiB | 写入自由结构 JSON 私有轨迹（支持 `threadId` 或 30 分钟 TTL `ephemeralSessionId`），传 `clear: true` 按条件清理 |
 | 9 | **上下文召回** | `POST /v1/context/public` | `master-agent` / `ha_agent` / `uclaw` | 全部 Agent Socket（只读） | 仅 `verified` | 96 KiB | 召回公共滚动摘要（压缩阈值由 `[maintenance].summary_max_bytes` 动态配置，默认 4 KB）+ 最近 2 轮公开对话（无大模型开销） |
@@ -240,7 +241,7 @@ curl --unix-socket "$SOCK" "http://localhost/healthz?ready=true"
 - **主要调用方**：Uliya App（侧边栏会话列表分页，经由 `master-agent` 调用）；各 Agent 只读查询。
 - **权限与限流**：全部已鉴权 Agent（只读）；支持全部三档安全分级；仅返回当前 `security_tier` 下的线程。
 - **作用**：按 `(lastActivatedAtMs DESC, threadId DESC)` 稳定游标分页查询公共线程列表。
-- **Query 参数**：`limit`（默认 `20`，范围 `1..=100`）、`cursor`（上一页 `nextCursor`，格式 `{lastActivatedAtMs}:{threadId}`）、`threadType`（`default` / `voice` / `agent` / `audio`）、`homeId`（可选，须与鉴权头一致）。
+- **Query 参数**：`limit`（默认 `20`，范围 `1..=100`）、`cursor`（上一页 `nextCursor`，格式 `{lastActivatedAtMs}:{threadId}`）、`threadType`（`default` / `voice` / `agent` / `audio`）、`excludeVoice`（可选 `boolean`，传 `true` 时排除 `voice` 与 `audio` 线程，供 Uliya / 已登录 HDMI 客户端展示纯净客户端会话列表）、`deviceId`（可选 `string`，按绑定音箱/终端设备 ID 精确筛选线程）、`deletedSinceSeq`（可选 `integer >= 0`，增量拉取已删除线程墓碑列表供跨组件级联清理）、`homeId`（可选，须与鉴权头一致）。
 - **调用示例**：
 ```bash
 curl --unix-socket /run/agent-session/master.sock "${HEADERS[@]}" \
@@ -284,7 +285,8 @@ curl --unix-socket /run/agent-session/master.sock "${HEADERS[@]}" \
 | :--- | :--- | :---: | :--- |
 | `threadId` | `string` | 否 | 省略时服务端自动生成 `thr_<uuid>`；长度 `1..=256`，禁止 `/`, `\`, `?`, `#` 与控制字符 |
 | `homeId` | `string` | 否 | 若传须与鉴权头一致 |
-| `threadType` | `string` | 否 | 新建默认 `"default"`（枚举 `default` / `voice` / `agent` / `audio`）；更新时仅允许 `default` ↔ `agent` |
+| `threadType` | `string` | 否 | 新建默认 `"default"`（当 `x-session-source: voice` 时默认 `"voice"`；枚举 `default` / `voice` / `agent` / `audio`）；更新时仅允许 `default` ↔ `agent` |
+| `deviceId` | `string \| null` | 否 | 绑定的终端/音箱设备标识（`<= 128` 字节，省略时若请求头含 `x-device-id` 则自动填充；非空时在 `PublicThread` 响应中输出 `deviceId`） |
 | `title` | `string \| null` | 否 | 线程标题（`<= 512` 字节）；传 `null` 清空 |
 | `pinnedExpertId` | `string \| null` | 否 | 置顶专家标识（如 `"ha_agent"` / `"uclaw"`）；传 `null` 取消置顶 |
 | `preferences` | `object \| null` | 否 | 线程级偏好 JSON 对象（`<= 64 KiB`）；传 `null` 重置为 `{}` |
@@ -307,7 +309,7 @@ curl --unix-socket /run/agent-session/master.sock "${HEADERS[@]}" \
 #### 4) `DELETE /v1/threads/{thread_id}`
 - **主要调用方**：Uliya App（删除单个会话，经由 `master-agent` 调用）。
 - **权限与限流**：仅 `public_writer`；支持全部三档安全分级；Query 可选 `homeId`。
-- **作用**：幂等级联删除单个线程及其公开消息、认知对话（`turns`/`private_messages`/`public_messages`）、4 KB 滚动摘要与绑定轨迹；**保留**跨线程长期公共与私有记忆。
+- **作用**：单点幂等级联删除单个线程及其四层关联会话数据——公开线程与消息（`public_threads`/`public_thread_messages`）、认知对话（`turns`/`private_messages`/`public_messages`）、4 KB 滚动摘要（`summaries`）、全部 Agent 绑定该线程的自由私有轨迹（`agent_private_entries`）及该线程在途后台任务（自动置为 `canceled`），并写入 `thread_deletions` 持久化删除序号；**保留**跨线程长期公共与私有记忆。
 - **调用示例**：
 ```bash
 curl --unix-socket /run/agent-session/master.sock "${HEADERS[@]}" \
@@ -362,86 +364,136 @@ curl --unix-socket /run/agent-session/master.sock "${HEADERS[@]}" \
 
 ### 3.3 对话消息写入与 Agent 私有轨迹接口（2 个，各业务 Agent 直接调用）
 
-#### 6) `POST /v1/messages`（统一对话写入，支持三档安全分级与 `manage_memory` 开关）
-- **主要调用方**：`master-agent`（公开对话落库，自动镜像至公共线程表）、`ha_agent` 与 `uclaw`（写入自身私有对话以触发私有记忆维护与历史检索）。
-- **权限与限流**：全部已鉴权 Agent；`snake_case`；请求体上限 `96 KiB`。
-  - **`verified` 档位**：写入认知对话表与 FTS5 索引（`public_writer` 同时自动创建/镜像至 `public_threads` 与 `public_thread_messages`），并按 `manage_memory` 决定是否入队后台记忆与摘要任务；
-  - **`unverified_voice` / `device_public` 档位**：仅允许 `public_writer` 写入（其余 Agent 返回 `403`），仅落库当前档位的 `public_threads` / `public_thread_messages`（拒绝 `role = "tool"`），绝不进入认知表与记忆提取流水线。
-- **作用**：持久化单条对话消息，**严格按 `turn_id` 管理对话轮次边界**（与 `ha_agent::TurnId` 对齐），并在 `verified` + `manage_memory: true` 时异步入队后台记忆提取与摘要精炼任务。
+#### 6) `POST /v1/messages`（统一对话写入：`messages` 消息列表单事务原子写入）
+- **主要调用方**：`master-agent`（公开对话落库，自动镜像至公共线程表）、`ha_agent` 与 `uclaw`（写入自身私有对话以触发记忆维护与历史检索）。
+- **权限与限流**：全部已鉴权 Agent；`snake_case`（开启 `deny_unknown_fields`，传入已废弃的 `message` 单条字段或 `ordinal` 字段将直接返回 `422`）；请求体上限 **`2 MiB`**。
+  - **`verified` 档位**：写入认知对话表与 FTS5 索引（`public_writer` 同时自动创建/镜像至 `public_threads` 与 `public_thread_messages`；若携带 `x-session-source: voice|audio|speaker` 指向已存在的 `default`/`agent` 线程则返回 `400 immutable_thread_type`），并按 `manage_memory` 决定是否入队后台记忆与摘要任务；
+  - **`unverified_voice` / `device_public` 档位**：仅允许 `public_writer` 写入（其余 Agent 返回 `403 forbidden`），仅落库当前档位的 `public_threads` / `public_thread_messages`（拒绝 `role = "tool"`，返回 `400 invalid_role`），绝不进入认知表与记忆提取流水线。
+- **统一 `messages` 消息列表写入机制（`1..=64` 条，单事务原子写入）**：
+  1. 服务端仅接受 `messages` 数组方式写入：既支持一次请求提交完整一轮（如 `[user, tool..., assistant]`）或多轮有序消息，也支持流式场景每次传入单元素数组 `messages: [{...}]`；
+  2. 服务端在**同一个 SQLite 写事务**内按数组顺序完成全部校验、幂等去重、主表与 FTS5 索引写入（任一条非法或幂等冲突则整批原子回滚，绝不残留半轮脏数据；同轮内消息先后顺序由数组顺序与全局单调自增 `seq` 唯一确定）；
+  3. **完整轮次提交的记忆提取优势（推荐）**：当整轮 `[user, tool..., assistant]` 一次性通过 `messages` 原子落盘后，服务端按 `turn_id` 自动合并后台任务（每个 `turn_id` 仅入队 1 个 `summary` 任务，每条 `user` 消息的 `memory` 提取任务认领时**必然能同时读到同轮已落库的 `user` 原话、摘要化 `tool` 与 `assistant` 回复**，避免分步写 `user` 时 `assistant` 尚未到达导致指代选项或具名方案缺失）；
+  4. 若 `messages` 为空数组 `[]` 或超过 `64` 条，返回 `400 invalid_messages`。
 - **请求参数**：
 
 | 字段 | 类型 | 必填 | 默认值 | 约束与说明 |
 | :--- | :--- | :---: | :---: | :--- |
 | `thread_id` | `string` | 是 | - | 会话线程 ID，长度 `1..=256`，不可含控制字符 |
 | `agent_id` | `string` | 否 | Socket 绑定值 | 若传，必须等于当前 Socket 绑定的 `agent_id` |
-| `lang` | `string` | 否 | 自动探测 → `en` | 顶层可选语言码（6 语及 BCP-47 变体）；与 `message.lang` 同时传入且不一致时返回 `400 invalid_lang` |
-| `manage_memory` | `boolean` | 否 | `true` | 是否由 `agent-session-service` 自动托管该条对话的记忆与摘要维护：`true` 时对**全部 Agent（含 `master-agent`/`ha_agent`/`uclaw`）统一触发「公共优先 → 私有回退」记忆维护与 `autoDream`**，且在 `[maintenance].summary_enabled = true` 时为 `public_writer` 触发滚动摘要；`false` 时**仅做对话落库与 FTS5 索引**，跳过记忆/摘要入队并排除出 `autoDream` |
-| `message.message_id` | `string` | 是 | - | 消息全局唯一幂等 ID，长度 `1..=256`。相同 `(scope, message_id)` 且字段一致返回 `duplicate: true`；字段不同返回 `409 idempotency_conflict` |
-| `message.turn_id` | `string` | 是 | - | 轮次唯一标识，非空、≤ 128 UTF-8 字节、无空白与控制字符。同一轮次的 `user / tool / assistant` 必须使用相同 `turn_id` |
-| `message.role` | `string` | 是 | - | **必须明确指明消息角色**：`"user"` / `"tool"` / `"assistant"` |
-| `message.content` | `string` | 是 | - | 消息正文，去空白后不可为空；单条最大 `16384` 字节（16 KiB），同一 `turn_id` 下总正文最大 `65536` 字节（64 KiB） |
-| `message.lang` | `string` | 否 | 自动探测 → `en` | 可选；若与顶层 `lang` 均未传，自动探测并按该语言写入 FTS5 词干索引 |
-| `message.ordinal` | `uint32` | 否 | `0` | 可选，服务端按 `turn_id` 自动单调递增分配存储序号 |
+| `lang` | `string` | 否 | 自动探测 → `default_lang` | 顶层可选语言码（6 语及 BCP-47 变体）；与子项 `messages[i].lang` 同时传入且不一致时返回 `400 invalid_lang` |
+| `manage_memory` | `boolean` | 否 | `true` | 是否由服务自动托管本批对话的记忆与摘要维护：`true` 时对**全部 `verified` Agent 统一触发「公共优先 → 私有回退」记忆维护与 `autoDream`**，并在 `[maintenance].summary_enabled = true` 时为 `public_writer` 触发滚动摘要；`false` 时**仅做对话落库与 FTS5 索引**，跳过记忆/摘要入队并排除出 `autoDream` |
+| `public_refs` | `array<object>` | 否 | `null` | **仅限 `public_writer` 可传**（非 `public_writer` 传入返回 `403 forbidden`）：挂载本轮脱敏跨模式接力句柄（最多 8 项，含 `ref_id`/`kind`/`label` 等，单条序列化 `<= 4 KiB`）；自动挂载到批内**最后一条非 `tool` 消息**上 |
+| `messages` | `array<MessageInput>` | 是 | - | **有序消息列表**，长度 **`1..=64`**（单条消息写入亦传长度 `1` 的数组），按数组顺序在同一 SQLite 事务内原子落盘；元素结构见下方 `MessageInput` |
 
-**`message.role` 三种角色语义与 `turn_id` 轮次维护规则**：
+**`MessageInput` 消息元素字段（`messages[i]`）**：
+
+| 字段 | 类型 | 必填 | 默认值 | 约束与说明 |
+| :--- | :--- | :---: | :---: | :--- |
+| `message_id` | `string` | 是 | - | 消息唯一幂等 ID，长度 `1..=256`。相同 `(scope, message_id)` 且载荷一致返回 `duplicate: true`；载荷不一致返回 `409 idempotency_conflict` |
+| `turn_id` | `string` | 是 | - | 轮次唯一标识，非空、`<= 128` UTF-8 字节、无空白与控制字符。同一轮次的 `user / tool / assistant` 必须共享相同 `turn_id` |
+| `role` | `string` | 是 | - | 必须明确指明消息角色：`"user"` / `"tool"` / `"assistant"` |
+| `content` | `string` | 是 | - | 消息正文，去空白后不可为空；单条最大 `16384` 字节（16 KiB），同一 `turn_id` 下累计总正文最大 `65536` 字节（64 KiB） |
+| `lang` | `string` | 否 | 继承顶层 `lang` 或自动探测 | 可选单条语言码；若与顶层 `lang` 均未传，按该条文本自动探测并写入 FTS5 词干索引 |
+
+**`role` 三种角色语义与 `turn_id` 轮次维护规则**：
 
 | `role` | 轮次位置与边界规则 | 落盘与视图可见性 | 后台异步任务触发 |
 | :--- | :--- | :--- | :--- |
-| **`user`** | **开启或续写指定 `turn_id`**（`completed: false`）。每个 `turn_id` 必须先有至少一条 `user` 消息。 | 写入 `private_messages` + FTS5 索引；若为 `public_writer`（`master-agent`），同步写入 `public_messages` 与公共线程表。 | `manage_memory: true` 时立即入队 `memory` 任务（按 `home_id` 跨 Agent 串行），**全部 Agent 统一先走公共记忆前置过滤与提取**：若产生公共变更即落盘并终止；若未命中公共变更则自动回退至本 Agent 的私有前置过滤、私有记忆提取与 `autoDream` 判定。 |
-| **`tool`** | **轮次中间过程**，归属于同一 `turn_id`；若该 `turn_id` 尚无 `user`，返回 `409 turn_must_start_with_user`。 | 写入 `private_messages` + FTS5 索引；**不写入 `public_messages`**（公共上下文自动屏蔽工具细节）。 | 不结束轮次（`completed: false`），不单独入队 `memory` 或 `summary`。 |
-| **`assistant`** | 归属于同一 `turn_id`；若尚无 `user`，返回 `409 turn_must_start_with_user`。写入即推进完成态（`completed: true`）；同一 `turn_id` 可继续追加 `assistant`。 | 写入 `private_messages` + FTS5 索引；若为 `public_writer`，同步写入 `public_messages` 与公共线程表。 | 若为 `public_writer`、`manage_memory: true` 且服务端 `[maintenance].summary_enabled = true`，以该 `turn_id` 截至本条的完整轮次入队 `summary` 精炼任务；若 `summary_enabled = false` 则完全跳过入队与执行；不触发记忆抽取。 |
+| **`user`** | **开启或续写指定 `turn_id`**（`completed: false`）。每个 `turn_id` 首条消息必须为 `user`（同批首次开启某 `turn_id` 时亦须 `user` 在前）。 | 写入 `private_messages` + FTS5 索引；若为 `public_writer`（`master-agent`），同步写入 `public_messages` 与公共线程表。 | `manage_memory: true` 时入队该消息的 `memory` 任务（按 `home_id` 跨 Agent 串行），**全部 Agent 统一先走公共记忆前置过滤与提取**，未命中公共变更则回退至本 Agent 私有记忆提取（同时读取同轮已落库的 `assistant` 作只读背景）与 `autoDream`。 |
+| **`tool`** | **轮次中间过程**，归属于同一 `turn_id`；若该 `turn_id` 尚无 `user`，返回 `409 turn_must_start_with_user`。 | 写入 `private_messages` + FTS5 索引；**不写入 `public_messages`**（公共上下文与私有记忆提取均自动隔离原始 `tool` 大负载）。 | 不结束轮次（`completed: false`），不单独入队 `memory` 或 `summary`。 |
+| **`assistant`** | 归属于同一 `turn_id`；若尚无 `user`，返回 `409 turn_must_start_with_user`。写入即推进完成态（`completed: true`）；同一 `turn_id` 可继续追加 `assistant`。 | 写入 `private_messages` + FTS5 索引；若为 `public_writer`，同步写入 `public_messages` 与公共线程表。 | 若为 `public_writer`、`manage_memory: true` 且 `[maintenance].summary_enabled = true`，入队该 `turn_id` 的 `summary` 精炼任务（同批同 `turn_id` 自动合并为 1 个任务）；同轮提取按单次消息 Token 预算（4096 档 `1250` tokens）自动分段顺序提取，超长 `assistant` 续片支持作为独立批次提取其中已锚定的用户事实，绝不暴力截尾。 |
 
-- **调用示例（写入 `user` → `tool` → `assistant` 完整一轮）**：
+- **调用示例 A（推荐：`messages` 一次性原子写入完整一轮 `user → tool → assistant`）**：
 ```bash
-# 1. 写入 user（开启本轮）
-curl --unix-socket /run/agent-session/ha_agent.sock "${HEADERS[@]}" \
-  -X POST http://localhost/v1/messages \
-  -d '{
-    "thread_id": "thread-20261204-01",
-    "message": {
-      "message_id": "ha-msg-001",
-      "turn_id": "ha-turn-001",
-      "role": "user",
-      "content": "把宝宝房的空调打开调到26度",
-      "lang": "zh-Hans"
-    }
-  }'
-
-# 2. 写入 tool（记录工具调用与结果）
-curl --unix-socket /run/agent-session/ha_agent.sock "${HEADERS[@]}" \
-  -X POST http://localhost/v1/messages \
-  -d '{
-    "thread_id": "thread-20261204-01",
-    "message": {
-      "message_id": "ha-msg-002",
-      "turn_id": "ha-turn-001",
-      "role": "tool",
-      "content": "ha.climate.set_temperature(entity_id=climate.second_bedroom, temperature=26) => ok",
-      "lang": "zh-Hans"
-    }
-  }'
-
-# 3. 写入 assistant（闭环本轮）
-curl --unix-socket /run/agent-session/ha_agent.sock "${HEADERS[@]}" \
-  -X POST http://localhost/v1/messages \
-  -d '{
-    "thread_id": "thread-20261204-01",
-    "message": {
-      "message_id": "ha-msg-003",
-      "turn_id": "ha-turn-001",
-      "role": "assistant",
-      "content": "已为您打开次卧空调并设置为26度。",
-      "lang": "zh-Hans"
-    }
+curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}"   -X POST http://localhost/v1/messages   -d '{
+    "thread_id": "thread-20261229-01",
+    "lang": "zh-Hans",
+    "manage_memory": true,
+    "messages": [
+      {
+        "message_id": "uclaw-msg-001",
+        "turn_id": "uclaw-turn-001",
+        "role": "user",
+        "content": "帮我预订刚才说的周日莫干山民宿方案B，顺便记一下我对芝麻严重过敏。"
+      },
+      {
+        "message_id": "uclaw-msg-002",
+        "turn_id": "uclaw-turn-001",
+        "role": "tool",
+        "content": "booking.reserve(plan="B", destination="莫干山竹海民宿", day="Sunday") => confirmed"
+      },
+      {
+        "message_id": "uclaw-msg-003",
+        "turn_id": "uclaw-turn-001",
+        "role": "assistant",
+        "content": "已为您确认预订周日莫干山竹海民宿（方案B），并记下您的芝麻严重过敏禁忌。"
+      }
+    ]
   }'
 ```
-- **返回示例**（`200 OK`）：
+- **返回示例 A（`200 OK`）**：
 ```json
 {
+  "count": 3,
   "message_seq": 103,
   "duplicate": false,
   "completed": true,
-  "memory_extracted": false
+  "memory_extracted": false,
+  "results": [
+    {
+      "message_seq": 101,
+      "duplicate": false,
+      "completed": false,
+      "memory_extracted": false
+    },
+    {
+      "message_seq": 102,
+      "duplicate": false,
+      "completed": false,
+      "memory_extracted": false
+    },
+    {
+      "message_seq": 103,
+      "duplicate": false,
+      "completed": true,
+      "memory_extracted": false
+    }
+  ]
+}
+```
+> **返回字段说明**：`count` 为本批处理消息总数；`message_seq` 为批内最后一条消息的全局单调存储序号；`duplicate` 仅当批内**全部**消息均为幂等重复重放时为 `true`；`completed` 为批内最后一条消息落库后的轮次完成态；`results` 按输入数组顺序逐条返回对应的 `{message_seq, duplicate, completed, memory_extracted}`。
+
+- **调用示例 B（单条消息分步写入：传入单元素 `messages` 数组）**：
+```bash
+curl --unix-socket /run/agent-session/ha_agent.sock "${HEADERS[@]}"   -X POST http://localhost/v1/messages   -d '{
+    "thread_id": "thread-20261229-01",
+    "messages": [
+      {
+        "message_id": "ha-msg-001",
+        "turn_id": "ha-turn-001",
+        "role": "user",
+        "content": "把宝宝房的空调打开调到26度",
+        "lang": "zh-Hans"
+      }
+    ]
+  }'
+```
+- **返回示例 B（`200 OK`）**：
+```json
+{
+  "count": 1,
+  "message_seq": 104,
+  "duplicate": false,
+  "completed": false,
+  "memory_extracted": false,
+  "results": [
+    {
+      "message_seq": 104,
+      "duplicate": false,
+      "completed": false,
+      "memory_extracted": false
+    }
+  ]
 }
 ```
 
@@ -609,7 +661,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
           "memory_extracted": true,
           "message_id": "m-u1",
           "turn_id": "master-turn-001",
-          "ordinal": 0,
           "role": "user",
           "content": "我周六上午9点要从苏州北站坐高铁去上海，帮我查下天气。",
           "lang": "zh-Hans",
@@ -620,7 +671,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
           "memory_extracted": true,
           "message_id": "m-a1",
           "turn_id": "master-turn-001",
-          "ordinal": 1,
           "role": "assistant",
           "content": "周六上海多云，10~17度，建议带一件外套。",
           "lang": "zh-Hans",
@@ -667,7 +717,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
           "memory_extracted": true,
           "message_id": "uc-u1",
           "turn_id": "uclaw-turn-001",
-          "ordinal": 0,
           "role": "user",
           "content": "查询上海周六天气",
           "lang": "zh-Hans",
@@ -678,7 +727,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
           "memory_extracted": false,
           "message_id": "uc-t1",
           "turn_id": "uclaw-turn-001",
-          "ordinal": 1,
           "role": "tool",
           "content": "weather_api(city=Shanghai, day=Sat) => cloudy 10-17C",
           "lang": "zh-Hans",
@@ -689,7 +737,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
           "memory_extracted": true,
           "message_id": "uc-a1",
           "turn_id": "uclaw-turn-001",
-          "ordinal": 2,
           "role": "assistant",
           "content": "上海周六多云，10~17度。",
           "lang": "zh-Hans",
@@ -749,7 +796,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
           "memory_extracted": true,
           "message_id": "uc-u8",
           "turn_id": "uclaw-turn-008",
-          "ordinal": 0,
           "role": "user",
           "content": "耶加雪菲咖啡豆冲泡水温建议92度",
           "lang": "zh-Hans",
@@ -761,7 +807,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
           "memory_extracted": true,
           "message_id": "uc-a8",
           "turn_id": "uclaw-turn-008",
-          "ordinal": 1,
           "role": "assistant",
           "content": "好的，已记录耶加雪菲手冲建议水温92度。",
           "lang": "zh-Hans",
@@ -777,7 +822,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
       "memory_extracted": true,
       "message_id": "uc-u8",
       "turn_id": "uclaw-turn-008",
-      "ordinal": 0,
       "role": "user",
       "content": "耶加雪菲咖啡豆冲泡水温建议92度",
       "lang": "zh-Hans",
@@ -789,7 +833,6 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
       "memory_extracted": true,
       "message_id": "uc-a8",
       "turn_id": "uclaw-turn-008",
-      "ordinal": 1,
       "role": "assistant",
       "content": "好的，已记录耶加雪菲手冲建议水温92度。",
       "lang": "zh-Hans",
@@ -817,7 +860,7 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
 
 底层记忆统一收敛于两张表，每张表各暴露 **4 个正交接口**（全部采用 `snake_case`）：
 - **公共记忆（`shared_memories`，严格 6 类设备/助手执行偏好）**：`POST /v1/memory/public/recall`、`GET /v1/memory/public`、`PUT /v1/memory/public`、`DELETE /v1/memory/public`（写/删仅限 `public_writer` + `verified`）。
-- **私有记忆（`private_memories`，纯文本，每 Agent 上限 200 条）**：`POST /v1/memory/private/recall`、`GET /v1/memory/private`、`PUT /v1/memory/private`、`DELETE /v1/memory/private`（锁定 `verified` 与本 Agent；自动提取记忆与显式写入/虚拟 `.md` 记忆完全一视同仁）。
+- **私有记忆（`private_memories`，纯文本，无分区条数硬上限，底层基于 SQLite FTS5 按需检索）**：`POST /v1/memory/private/recall`、`GET /v1/memory/private`、`PUT /v1/memory/private`、`DELETE /v1/memory/private`（锁定 `verified` 与本 Agent；自动提取记忆与显式写入/虚拟 `.md` 记忆完全一视同仁）。
 
 #### 12) `POST /v1/memory/public/recall`
 - **主要调用方**：`ha_agent`（家居 Grounding 必调，含未过声纹语音与公共设备场景）、`master-agent`（读取回复风格与语种偏好）、`uclaw`。
@@ -940,7 +983,7 @@ curl --unix-socket /run/agent-session/master.sock "${HEADERS[@]}" \
 | `reply_preferences` | `user` | 必填 `text` |
 
 - **定位与 CAS 语义**：
-  - 传入 `memory_id` 时按 ID 原位更新（不存在返回 `404`）；省略 `memory_id` 时按 `(category, memory_key)` Upsert（无 `memory_key` 时直接新建）；
+  - 传入 `memory_id` 时按 ID 原位更新（不存在返回 `404`）；省略 `memory_id` 时按 `(category, memory_key)` Upsert（无 `memory_key` 时直接新建）；更新已有条目时自动刷新该条目的 `create_time` 为当日日期，确保最新修改配置在同键消歧中占优；
   - 可选 `expected_revision`：`0` 要求必须新建（若同键已存在或处于 7 天墓碑期分别返回 `409 revision_conflict` / `409 tombstone_conflict`），正整数要求精确匹配当前 `revision`。
 - **调用示例**：
 ```bash
@@ -1071,7 +1114,7 @@ curl --unix-socket /run/agent-session/uclaw.sock "${HEADERS[@]}" \
 
 #### 18) `PUT /v1/memory/private`（新增或 CAS 更新纯文本私有记忆）
 - **主要调用方**：`uclaw`（显式归档规则与 `kruntime` `MEMORY.md` 虚拟磁盘桥接）、`ha_agent`、`master-agent`。
-- **权限与限流**：全部已鉴权 Agent（锁本 Agent）；仅 `verified`；`snake_case`；请求体上限 `2 MiB`；`text` 须为**纯文本字符串（严禁 JSON 对象，传入非字符串返回 `422`）**且 `<= 16 KiB`；分区上限 200 条。
+- **权限与限流**：全部已鉴权 Agent（锁本 Agent）；仅 `verified` 且非语音只读会话（携带 `x-session-source: voice` 或 `source_thread_id` 指向 `voice`/`audio` 线程返回 `403 forbidden`）；`snake_case`；请求体上限 `2 MiB`；`text` 须为**纯文本字符串（严禁 JSON 对象，传入非字符串返回 `422`）**且 `<= 16 KiB`（单分区私有记忆默认统一上限 `200` 条，显式 `.md` KV 记忆与对话提取记忆完全一视同仁，统一按 `Tier 0..4` 5 级保留优先级过滤过期与久远未用条目并共享同一套召回链路）。
 - **作用**：统一完成新增与 CAS 更新：
   - 省略 `id` 与 `memory_key` 时直接新建一条记忆并自动分配 `pm_<uuid>`；
   - 传入 `id` 或 `(namespace, memory_key)` 时执行 Upsert（支持可选 `expected_revision`：`0` 要求必须新建，正整数要求精确匹配当前 `row_revision`，冲突返回 `409 revision_conflict`）；
@@ -1302,7 +1345,7 @@ curl --unix-socket /run/agent-session/admin.sock \
 
 ### 4.3 私有记忆召回：超时控制与降级方案
 
-`POST /v1/memory/private/recall` 用于为私有 Agent（如 `uclaw`、`ha_agent`）召回跨 `thread_id` 的个人长期事实/偏好（按 `(owner_id, home_id, agent_id)` 严格隔离，上限 200 条，自动过滤已过期的 `validity_date` 记忆；写入阶段 `validity_date` 兼容 6 语相对/绝对日期及单日日内时段/时刻/日内范围，并统一规整为 `YYYY/MM/DD`）。
+`POST /v1/memory/private/recall` 用于为私有 Agent（如 `uclaw`、`ha_agent`）召回跨 `thread_id` 的个人长期事实/偏好（按 `(owner_id, home_id, agent_id)` 严格隔离，无分区条数硬上限，自动过滤已过期的 `validity_date` 记忆；写入阶段 `validity_date` 兼容 6 语相对/绝对日期及单日日内时段/时刻/日内范围，并统一规整为 `YYYY/MM/DD`）。
 
 #### 1) `timeout_ms` 超时参数规则
 
@@ -1321,7 +1364,7 @@ curl --unix-socket /run/agent-session/admin.sock \
 - **降级方案（`retrieval_method: "bm25_decay_fallback"`）与本地 LLM 熔断器**：
   - 触发条件：`timeout_ms <= 0`（`model_bypassed`）、大模型超时（`deadline_exceeded`）、**熔断器打开（`model_circuit_open`）**、模型不可用或输出非法（`model_unavailable` / `invalid_model_output`），或召回期间记忆被并发修改（`memory_changed_during_recall`）；
   - **LLM 熔断器**：连续 **3 次**模型超时/不可用自动触发熔断（初始冷却 **20s**，探测失败指数退避），熔断期间 **10ms 内直走降级**；
-  - **降级算法（`< 5ms`）**：采用固定尺度有界乘法弱增益 $H_i = B_{\text{eff}}(i) \cdot (1 + 0.12 \cdot U_i)$ 与尺度无关分支准入（6 语追问虚词清洗 + 按 $\text{IDF}_{\max}(N)$ 归一化）；当前句明确命中（$\max \tilde{B}_{\text{cur}} \ge 0.18$ 且未触发弱单中文 bigram 覆盖）时走分支 A（上限 3 条，防串话题），否则走分支 B 折权上文通道（$\tilde{B}_{\text{ctx}} \ge 0.22$，上限 2 条）。降级命中仅递增审计字段 `recall_count`，绝不污染热度分。
+  - **降级算法（`< 5ms`，零前置正则拦截）**：无 `skip_recall` 前置过滤，调用即执行检索；采用固定尺度有界乘法弱增益 $H_i = B_{\text{eff}}(i) \cdot (1 + 0.12 \cdot U_i)$、6 语过去/今天/未来相对日期窗口匹配（剥离日期残词）、多槽位自适应截断（`3 → 6/10/12` 条）、二跳实体桥接与 6 语开放式推荐/饮食安全画像补充（含 `.md` KV 平权）；所有返回条目递增 `recall_count`，满足五重锚点门禁与 6 小时冷却的核心主字段命中同步记录有效访问强化。
 
 ---
 
@@ -1339,7 +1382,7 @@ curl --unix-socket /run/agent-session/admin.sock \
 
 #### 2) 正常路径与超时降级方案
 
-- **正常路径（`retrieval_method: "model"`）**：轻量策略先跳过纯寒暄/指令（返回 `retrieval_required: false`）；否则调用大模型 `search_plan` 提取 `date_term` 与 `keywords`，严格解析 6 语日期泛词与具体单日的日内时段/具体时刻/日内范围（如 `"昨天下午"`、`"上周三上午九点半"`、`"11月5号上午9点到11点半"` 等），结合 SQLite FTS5 与窄窗口/0 命中补召回返回完整轮次。
+- **正常路径（`retrieval_method: "model"`）**：零 `skip_context_recall` 前置拦截，调用即直接通过大模型 `search_plan` 提取 `date_term` 与 `keywords`，严格解析 6 语日期泛词与具体单日的日内时段/具体时刻/日内范围（如 `"昨天下午"`、`"上周三上午九点半"`、`"11月5号上午9点到11点半"` 等），结合 SQLite FTS5 与窄窗口/0 命中补召回返回完整轮次。
 - **全错误自动降级与直绕方案（`retrieval_method: "fts5_bm25_fallback"`）**：模型超时、熔断、不可用、输出异常或 `timeout_ms <= 0` 时，自动执行 5 步确定性降级：6 语日期泛词提取与单日时段/时刻吸收（含包含去重与防误伤守卫）→ 原始 Query 剥离日期与虚词清理并按语言词干分词 → 多轮隐式指代实体补全（最近 2 轮提取至多 4 个实体词，防话题切换泄露）→ SQLite FTS5 + BM25 检索与跨实体过滤 → 按相关性挑选并严格满足 `max_turns` / `max_bytes` 预算。
 
 ---
@@ -1352,7 +1395,7 @@ curl --unix-socket /run/agent-session/admin.sock \
 
 1. **打开 App / 侧边栏加载**：调用 `GET /v1/threads?limit=20` 拉取当前档位线程列表；新建或重命名会话时调用 `PUT /v1/threads`；删除会话时调用 `DELETE /v1/threads/{thread_id}`。
 2. **进入某个会话页**：调用 `GET /v1/threads/{thread_id}/messages?limit=50&order=asc` 拉取历史消息；用户向上滑动看更早记录时传 `beforeMessageId=<顶部消息ID>&order=asc`。
-3. **发送与接收消息**：`master-agent` 统一通过 `POST /v1/messages` 写入 `role="user"` 与 `role="assistant"` 消息（`verified` 档位下同步落库公开线程表与认知表，并按 `manage_memory` 决定是否触发 4 KB 摘要与 6 类公共记忆提取；非 `verified` 档位仅写入对应档位的公开线程表）。
+3. **发送与接收消息**：`master-agent` 统一通过 `POST /v1/messages` 的 `messages` 数组写入对话（推荐在回复生成后通过 `messages: [user, assistant]` 单事务整轮原子落盘；流式分步落盘时亦分别传单元素 `messages: [{...}]` 数组）（`verified` 档位下同步落库公开线程表与认知表，并按 `manage_memory` 决定是否触发 4 KB 摘要与 6 类公共记忆提取；非 `verified` 档位仅写入对应档位的公开线程表）。
 4. **设置页管理 6 类公共记忆**：调用 `GET /v1/memory/public` 拉取全量 6 类公共偏好与墓碑，编辑/新增调用 `PUT /v1/memory/public`，删除调用 `DELETE /v1/memory/public?memory_id=...`（清空调用 `?all=true`）。
 
 ---
@@ -1375,7 +1418,7 @@ sequenceDiagram
     rect rgb(235, 245, 255)
         Note over Master,Session: 阶段 1：公开用户消息落盘与公开上下文/记忆召回
         Master->>Session: POST /v1/messages (role="user", 原始 Query)
-        Session-->>Master: 200 {message_seq, completed: false}（verified 下自动同步公共线程并入队公共记忆提取）
+        Session-->>Master: 200 {count: 1, message_seq, completed: false, results}（verified 下自动同步公共线程并入队公共记忆提取）
         par 拉取公开上下文与认知偏好
             Master->>Session: POST /v1/context/public (thread_id)
             Session-->>Master: 200 {summary(4KB滚动摘要), recent_turns(最近2轮)}
@@ -1434,7 +1477,7 @@ sequenceDiagram
         Note over Master: 结合 reply_preferences + locale_preference 汇总生成最终回复
         Master-->>User: 返回最终答复
         Master->>Session: POST /v1/messages (role="assistant", 最终答复)
-        Session-->>Master: 200 {message_seq, completed: true}（verified 下自动同步公共线程并触发 4 KB 摘要精炼）
+        Session-->>Master: 200 {count: 1, message_seq, completed: true, results}（verified 下自动同步公共线程并触发 4 KB 摘要精炼）
     end
 ```
 
@@ -1458,50 +1501,6 @@ sequenceDiagram
 2. **注意 JSON 命名风格**：`/v1/threads*`、`/v1/private-entries` 使用 **`camelCase`**；`/v1/messages`、`/v1/context/*`、`/v1/memory/public*`、`/v1/memory/private*` 统一使用 **`snake_case`**，且全部开启 `deny_unknown_fields`。
 3. **按需控制 `manage_memory`**：需要由服务自动维护记忆与摘要时保持默认 `true`；仅需存储与检索对话（如 UClaw 自主维护 `.md` 记忆）时显式传 `false`。
 4. **正确选择三档安全头**：手机 App 登录态和声纹通过的语音传 `user + verified`；绑定设备但未过声纹的语音传 `user + device_bound_unverified`；无登录态公共设备传 `device_public + public_unverified + x-device-principal`，切勿混传 `x-openid` 与 `x-device-principal`。
-5. **幂等键稳定复用**：`message_id` 与 `idempotencyKey` 在网络重试时务必复用同一值，服务端自动返回 `duplicate: true` 防止重复落库。
+5. **优先使用 `messages` 批量原子落盘完整轮次并稳定复用幂等键**：在轮次闭环时推荐通过 `POST /v1/messages` 的 `messages: [user, tool..., assistant]` 一次性单事务提交整轮消息，使后台 `extract_private` 稳定获取完整轮次上下文；网络重试时复用相同 `message_id` / `idempotencyKey`，服务端自动按条幂等返回 `duplicate: true`。
 6. **合理设置 `timeout_ms` 与优雅降级**：实时语音场景私有召回可传 `timeout_ms: 1500~3000` 或 `0`（直走毫秒级降级）；遇到 `degraded: true` 或 `truncated: true` 时直接使用返回的降级/截断结果并记录观测字段。
 7. **显式透传 `lang`**：已知语种时在写入与召回请求中显式透传 `lang`（`zh-Hans`/`en`/`de`/`it`/`fr`/`es`），提升多语言日期解析与词干检索精度。
-
----
-
-## 6. Langfuse 全链路追踪透传头与配置说明
-
-当服务端配置 `[langfuse].enabled = true` 并通过环境变量注入 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` 后，所有 UDS HTTP 接口及后台维护链路自动接入 Langfuse（默认目标地址 `https://langfuse.ugreencloud.com`）；当 `enabled = false`（默认值）时，所有追踪与远端 Prompt 拉取完全静默关闭。对于公共会话与轨迹接口，服务端默认仅上报脱敏后的元数据与计数，不直接透出富载荷正文。
-
-### 6.1 可选追踪透传请求头与响应头
-
-上游调用方（如 `ha_agent`、`master-agent`、`uclaw` 或批量评测脚本）可在任意业务接口请求中附加以下**可选** HTTP 头，将自身链路与 `agent-session-service` 内部 Span / LLM Generation 归并到同一条 Langfuse Trace：
-
-| Header 名称 | 方向 | 必填 | 说明 |
-| :--- | :---: | :---: | :--- |
-| `x-langfuse-trace-id` | 请求 / 响应 | 否 | 指定本次请求归属的 Langfuse Trace ID（最高优先级）；服务端无论是否收到均在响应头中回传最终 `x-langfuse-trace-id` 便于调用方关联评测或排障。 |
-| `x-trace-id` | 请求 | 否 | 次优先级 Trace ID（在未传 `x-langfuse-trace-id` 时生效）。 |
-| `traceparent` | 请求 | 否 | 标准 W3C Trace Context（`00-<32hex-trace-id>-<16hex-span-id>-<flags>`），自动提取 `trace_id` 与父 `span_id`。 |
-| `x-langfuse-parent-span-id` | 请求 | 否 | 指定上游父 Span/Observation ID，使服务内生成的子 Span 与 LLM Generation 正确嵌套。 |
-| `x-langfuse-session-id` | 请求 | 否 | 自定义 Langfuse Session ID；省略时服务自动使用 `"{owner_id}:{home_id}:{thread_id}"` 将整段会话及异步维护/Dream 聚合在同一个 Session 下。 |
-| `x-langfuse-tags` | 请求 | 否 | 逗号分隔的自定义标签（如 `eval,run:v2-nightly,lang:zh-Hans`），会自动与服务端内置标签（`module:*`、`agent:*`、`lang:*`、`badcase`）合并去重。 |
-| `x-langfuse-run-name` | 请求 | 否 | 实验批次名（如 `v2-nightly-01`），自动写入 Trace 标签 `run:<name>` 便于按实验筛选对比。 |
-
-### 6.2 `[langfuse]` 服务配置项（`config/service.example.toml`）
-
-```toml
-[langfuse]
-enabled = false                                  # 全局总开关（默认 false，零网络/零开销）
-host = "https://langfuse.ugreencloud.com"        # Langfuse 服务地址
-public_key_env = "LANGFUSE_PUBLIC_KEY"           # 仅从环境变量读取公钥（严禁硬编码）
-secret_key_env = "LANGFUSE_SECRET_KEY"           # 仅从环境变量读取私钥
-environment = "production"                       # 环境标识（production / staging / eval）
-release = "0.2.0"                                # 服务版本标识
-capture_content = true                           # 是否上报脱敏后的输入/输出载荷（凭据强制 [REDACTED_CREDENTIAL]）
-sample_rate = 1.0                                # 确定性哈希采样率（0.0 ~ 1.0）
-batch_size = 32                                  # 异步批上报条数
-flush_interval_ms = 2000                         # 定时冲刷间隔（ms）
-queue_capacity = 2048                            # 内存有界队列上限（满队列丢弃，绝不阻塞业务）
-timeout_ms = 5000                                # 上报/拉取 HTTP 超时（ms）
-ca_cert_path = ""                                # 可选自签 CA 证书路径
-insecure_skip_verify = false                     # 仅测试环境按需开启
-prompt_management_enabled = false                # 是否开启 Langfuse 统一 Prompt 托管拉取（失败自动回退本地）
-prompt_label = "production"                      # 拉取的 Prompt 标签（如 production / staging / v1-archived）
-prompt_cache_ttl_secs = 300                      # Prompt 本地内存缓存 TTL（秒）
-prompt_name_prefix = "agent-session"             # Prompt 名称前缀（实际名称: <prefix>/<task>/<zh|en>）
-```

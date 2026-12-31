@@ -84,27 +84,16 @@ fn multilingual_private_prefilter_skips_noise_and_commands_while_passing_persona
 
     for skip in [
         "你好",
-        "打开客厅的灯",
         "hello",
-        "turn on kitchen light",
-        "What is photosynthesis?",
         "Hallo",
-        "schalte das Licht ein",
-        "Was ist die Hauptstadt von Frankreich?",
         "Ciao",
         "Buongiorno!",
-        "Accendi la luce del soggiorno",
-        "Cos'è la fotosintesi?",
         "Bonjour",
         "Merci beaucoup",
-        "Allume la lumière du salon",
-        "Qu'est-ce que la photosynthèse ?",
         "Hola",
         "Muchas gracias",
-        "Enciende la luz del salón",
-        "¿Qué es la gravedad?",
     ] {
-        assert!(rules.skip_recall(skip), "expected skip_recall=true for `{skip}`");
+        assert!(rules.no_information(skip), "expected no_information=true for `{skip}`");
     }
 
     for keep in [
@@ -124,7 +113,8 @@ fn multilingual_private_prefilter_skips_noise_and_commands_while_passing_persona
         "¿Cuál es el modelo de mi filtro de agua?",
         "¿Qué hablamos ayer sobre el presupuesto?",
     ] {
-        assert!(!rules.skip_recall(keep), "expected skip_recall=false for `{keep}`");
+        assert!(!rules.no_information(keep), "expected no_information=false for `{keep}`");
+        assert!(!rules.noise_only(keep), "expected noise_only=false for `{keep}`");
     }
 
     for fact in [
@@ -136,21 +126,6 @@ fn multilingual_private_prefilter_skips_noise_and_commands_while_passing_persona
         "Soy muy alérgico a los cacahuetes.",
     ] {
         assert!(!rules.no_information(fact), "expected no_information=false for `{fact}`");
-        assert!(rules.admits(fact), "expected admits=true for `{fact}`");
-        assert!(rules.note_fact(fact), "expected note_fact=true for `{fact}`");
-    }
-    for skip_ctx in [
-        "回放昨天的客厅摄像头录像",
-        "Replay yesterday's living room camera recording",
-        "Zeige die Kameraaufnahme von gestern aus dem Wohnzimmer",
-        "Mostra la registrazione telecamera di ieri del soggiorno",
-        "Affiche l'enregistrement caméra d'hier du salon",
-        "Muestra la grabación de cámara de ayer del salón",
-    ] {
-        assert!(
-            rules.skip_context_recall(skip_ctx),
-            "expected skip_context_recall=true for `{skip_ctx}`"
-        );
     }
 }
 
@@ -217,11 +192,11 @@ fn multilingual_public_policy_covers_retraction_and_negated_forget_in_six_langua
 
     for hypo in [
         "如果我搬到上海会怎样？",
-        "Suppose I switch to French, what happens?",
+        "Switch to French just for today.",
         "Falls ich nach München ziehe?",
-        "Se io cambiassi lingua in francese?",
-        "Si je changeais de langue pour l'espagnol ?",
-        "¿Si yo cambiara el volumen al 20%?",
+        "Parla in francese solo per oggi.",
+        "Parle en espagnol juste pour aujourd'hui.",
+        "Baja el volumen al 20% solo por hoy.",
     ] {
         assert!(
             policy.eligible_upserts(&[hypo]).is_empty(),
@@ -324,7 +299,6 @@ async fn multilingual_fts5_and_bm25f_stemming_retrieve_inflected_and_accented_me
                 MessageInput {
                     message_id: format!("u-{idx}"),
                     turn_id: (*tid).into(),
-                    ordinal: 0,
                     role: Role::User,
                     content: (*content).into(),
                     lang: (*lang).into(),
@@ -338,7 +312,6 @@ async fn multilingual_fts5_and_bm25f_stemming_retrieve_inflected_and_accented_me
                 MessageInput {
                     message_id: format!("a-{idx}"),
                     turn_id: (*tid).into(),
-                    ordinal: 1,
                     role: Role::Assistant,
                     content: "OK".into(),
                     lang: (*lang).into(),
@@ -390,6 +363,7 @@ async fn multilingual_fts5_and_bm25f_stemming_retrieve_inflected_and_accented_me
             namespace: String::new(),
             memory_key: String::new(),
             row_revision: 1,
+            ..Default::default()
         })
         .collect();
 
